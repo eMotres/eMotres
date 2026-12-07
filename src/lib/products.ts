@@ -3,8 +3,15 @@ export interface PerformanceSpecs {
   currentLabel?: string;
   /** Row label of the efficiency, when it is not the bench system efficiency. */
   efficiencyLabel?: string;
+  /** What the power row is: 'input' = electrical input (bench), 'shaftSim' = shaft power from simulation, not bench-tested. */
+  powerKind?: 'input' | 'shaftSim';
+  /** Mark the torque row as simulation (no bench test yet). */
+  torqueSim?: boolean;
+  /** Note shown under the specification table. */
+  note?: string;
   continuous: {
     power: string;
+    shaftPower?: string;
     torque: string;
     speed: string;
     current: string;
@@ -13,6 +20,7 @@ export interface PerformanceSpecs {
   };
   peak: {
     power: string;
+    shaftPower?: string;
     torque: string;
     speed: string;
     current: string;
@@ -117,7 +125,7 @@ export const products: Product[] = [
     priceBadge: 'Pre-production sample',
     priceNote: 'Hand-built and individually bench-tested.',
     priceComingSoon: 'Series price €60 — coming soon at production volume.',
-    keyClaim: '8 kW/kg — more than 3× the continuous power and thrust of any comparable 3115-class motor.',
+    keyClaim: '8.1 kW/kg continuous shaft power (1,014 W for 30 min, independent test) — about 3× the continuous power of a standard 3115-class motor (e.g. T-Motor V3115 or Hobbywing).',
     inStock: false, // → set true + add stripePaymentLink to sell CIANO14 directly (see src/lib/store.ts)
     imageUrl: '/ciano14-40-12-v2.png',
     category: 'Air-cooled',
@@ -138,12 +146,15 @@ export const products: Product[] = [
       { label: 'Protection', value: 'Open frame' },
       { label: 'Dimensions (D×L)', value: '40 × 47 mm' },
       { label: 'Weight', value: '0.125 kg' },
-      { label: 'Max Temperature', value: '150 °C' },
+      { label: 'Max winding temperature', value: '150 °C recommended continuous · insulation class 220 °C' },
       { label: 'Warranty', value: '1 year' },
     ],
     performanceSpecs: {
+      powerKind: 'input',
+      note: 'Power, current and efficiency in this table are from the BLDC-ESC bench sweep; power is electrical input (DC current × bus voltage), shaft power = torque × speed. Independent measurement (FOURnamics, nCTRL ESC, 24.6 V / 55 A): 1,014 W continuous shaft power held for 30 minutes — 8.11 kW/kg.',
       continuous: {
         power: '1,038 W',
+        shaftPower: '≈767 W',
         torque: '0.56 Nm',
         speed: '13,081 rpm',
         current: '44 A',
@@ -152,6 +163,7 @@ export const products: Product[] = [
       },
       peak: {
         power: '1,402 W',
+        shaftPower: '≈1,065 W',
         torque: '0.70 Nm',
         speed: '14,524 rpm',
         current: '62 A',
@@ -270,7 +282,7 @@ export const products: Product[] = [
     technology: 'AeroStator Core',
     power: '1.11 kW',
     status: 'Pre-production samples — ready within one month',
-    description: 'The CIANO14 40_20 is the longer-stack version of the CIANO14 40_12: the same 40 mm, 14-pole / 12-slot AeroStator Core motor with a 20 mm stack instead of 12 mm, for 1.11 kW at the rated point and 1.42 kW at the peak point.',
+    description: 'The CIANO14 40_20 is the longer-stack version of the CIANO14 40_12: the same 40 mm, 14-pole / 12-slot AeroStator Core motor with a 20 mm stack instead of 12 mm, for 1.11 kW at the rated point and 1.42 kW at the peak point (simulation, bench test pending).',
     applications: 'Propeller applications.',
     kvOptions: ['KV 490'],
     voltageOptions: ['36–50 V (12S LiPo)'],
@@ -284,7 +296,7 @@ export const products: Product[] = [
       { label: 'Protection', value: 'Open frame' },
       { label: 'Dimensions (D×L)', value: '40 × 57 mm' },
       { label: 'Weight', value: '0.18 kg' },
-      { label: 'Max Temperature', value: '150 °C' },
+      { label: 'Max winding temperature', value: '150 °C recommended continuous · insulation class 220 °C' },
       { label: 'Warranty', value: '1 year' },
     ],
     // Simulation values from the application (die "CIANO14 40 new", configuration L20, coupled EM-thermal points of
@@ -292,6 +304,8 @@ export const products: Product[] = [
     performanceSpecs: {
       currentLabel: 'Phase current (RMS)',
       efficiencyLabel: 'Efficiency (motor, simulation)',
+      powerKind: 'shaftSim',
+      torqueSim: true,
       continuous: {
         power: '1,110 W',
         torque: '0.82 Nm',
@@ -336,8 +350,10 @@ export const products: Product[] = [
       { label: 'Warranty', value: '1 year' },
     ],
     performanceSpecs: {
+      powerKind: 'input',
       continuous: {
         power: '8,104 W',
+        shaftPower: '≈6,960 W',
         torque: '29 Nm',
         speed: '2,293 rpm',
         current: '108 A',
@@ -346,6 +362,7 @@ export const products: Product[] = [
       },
       peak: {
         power: '14,405 W',
+        shaftPower: '12,280 W',
         torque: '43.4 Nm',
         speed: '2,700 rpm',
         current: '211 A',

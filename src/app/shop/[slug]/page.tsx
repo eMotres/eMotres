@@ -48,8 +48,24 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   const ps = product.performanceSpecs;
   const perfRows = ps
     ? [
-        { label: 'Power', cont: ps.continuous.power, peak: ps.peak.power },
-        { label: 'Torque', cont: ps.continuous.torque, peak: ps.peak.torque },
+        {
+          label:
+            ps.powerKind === 'input'
+              ? 'Electrical input power'
+              : ps.powerKind === 'shaftSim'
+                ? 'Shaft power (simulation, bench test pending)'
+                : 'Power',
+          cont: ps.continuous.power,
+          peak: ps.peak.power,
+        },
+        ...(ps.continuous.shaftPower && ps.peak.shaftPower
+          ? [{ label: 'Shaft power', cont: ps.continuous.shaftPower, peak: ps.peak.shaftPower }]
+          : []),
+        {
+          label: ps.torqueSim ? 'Torque (simulation, bench test pending)' : 'Torque',
+          cont: ps.continuous.torque,
+          peak: ps.peak.torque,
+        },
         ...(ps.continuous.thrust && ps.peak.thrust
           ? [{ label: 'Thrust', cont: ps.continuous.thrust, peak: ps.peak.thrust }]
           : []),
@@ -269,6 +285,9 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                 </tbody>
               </table>
             </div>
+            {ps?.note && (
+              <p className="text-xs text-text-secondary leading-relaxed mt-3">{ps?.note}</p>
+            )}
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8">

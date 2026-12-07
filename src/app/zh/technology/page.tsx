@@ -162,16 +162,19 @@ const cooling = {
 
 const patents = {
   granted: [
-    { office: 'PCT', number: 'PCT/IB2023/057129', desc: '国际 · 2023年7月12日' },
-    { office: 'PCT', number: 'PCT/IB2025/058444', desc: '陶瓷绝缘 · 2025年8月21日' },
-    { office: 'PCT', number: 'PCT/IB2025/060049', desc: '电机线圈 · 2025年10月6日' },
     { office: 'SI', number: 'SI No. 26604', desc: '斯洛文尼亚 · 短期专利 · 2025年7月31日' },
     { office: 'CN', number: 'ZL 202390000194.8', desc: '中国 · 实用新型 · 2025年5月2日' },
     { office: 'DE', number: 'DE 21 2023 000 117', desc: '德国 · 实用新型 · 2024年10月18日' },
     { office: 'FR', number: 'FR No. 24 07270', desc: '法国 · 实用证书 · 2025年7月11日' },
   ],
-  pending: [
+  international: [
+    { office: 'PCT', number: 'PCT/IB2023/057129', desc: '国际申请 · 2023年7月12日' },
+    { office: 'PCT', number: 'PCT/IB2025/058444', desc: '陶瓷绝缘 · 2025年8月21日' },
+    { office: 'PCT', number: 'PCT/IB2025/060049', desc: '电机线圈 · 2025年10月6日' },
     { office: 'PCT', number: 'PCT/IB2026/053894', desc: '核心 AeroStator Core™ 拓扑 · 2026年4月20日' },
+  ],
+  pending: [
+    { office: 'EP', number: 'EP 4287460', desc: '欧洲专利申请 · 审查中' },
     { office: 'ES', number: 'ESU202490013', desc: '西班牙 · 审查中' },
     { office: 'IN', number: '202517116950', desc: '印度 · 2025年11月25日提交' },
   ],
@@ -391,8 +394,8 @@ export default function TechnologyPage() {
           <span className="text-xs font-semibold uppercase tracking-widest text-brand">知识产权</span>
           <h2 className="text-3xl font-extrabold text-text-primary mt-3 mb-2">专利组合</h2>
           <p className="text-text-secondary mb-10">
-            {patents.granted.length} 项已授权 / 注册 · {patents.pending.length} 项审查中 · 6 个司法管辖区 · EPO
-            创造性步骤已确认。
+            {patents.granted.length} 项已授权 / 注册 · {patents.international.length} 项国际（PCT）申请 ·{' '}
+            {patents.pending.length} 项国家 / 地区申请审查中 · EPO 创造性步骤已确认。
           </p>
 
           <div className="grid md:grid-cols-2 gap-8">
@@ -421,6 +424,23 @@ export default function TechnologyPage() {
               </h3>
               <div className="space-y-3">
                 {patents.pending.map((p) => (
+                  <div key={p.number} className="flex items-start gap-3 bg-surface-secondary rounded-xl border border-border px-4 py-3">
+                    <span className="flex-shrink-0 text-[11px] font-bold text-text-secondary bg-surface-tertiary rounded-md px-2 py-1 w-12 text-center">
+                      {p.office}
+                    </span>
+                    <div>
+                      <div className="text-sm font-semibold text-text-primary font-mono">{p.number}</div>
+                      <div className="text-xs text-text-secondary">{p.desc}</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <h3 className="text-sm font-semibold uppercase tracking-wider text-text-secondary mt-8 mb-4">
+                🌐 国际（PCT）申请
+              </h3>
+              <div className="space-y-3">
+                {patents.international.map((p) => (
                   <div key={p.number} className="flex items-start gap-3 bg-surface-secondary rounded-xl border border-border px-4 py-3">
                     <span className="flex-shrink-0 text-[11px] font-bold text-text-secondary bg-surface-tertiary rounded-md px-2 py-1 w-12 text-center">
                       {p.office}
