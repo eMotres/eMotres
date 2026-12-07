@@ -82,22 +82,22 @@ const cianoMotors: {
     slug: 'ciano-40-12',
     name: 'CIANO14 40_12',
     tagline: 'Compact precision',
-    power: '1,400 W',
-    torque: '0.70 Nm',
+    power: '1,038 / 1,402 W',
+    torque: '0.56 / 0.70 Nm',
     weight: '0.125 kg',
     voltage: '15–25 V',
     protection: 'Open frame',
     price: '€100',
     priceTag: 'sample',
-    highlight: '3× continuous power & thrust vs class',
+    highlight: '≈3× the continuous power of a 3115-class motor',
     imageUrl: '/ciano14-40-12-v2.png',
   },
   {
     slug: 'ciano-150-30',
     name: 'CIANO42 150_30',
     tagline: 'Mid-range aviation',
-    power: '14,400 W',
-    torque: '43.5 Nm',
+    power: '8,104 / 14,405 W',
+    torque: '29 / 43.4 Nm',
     weight: '3 kg',
     voltage: '47–76 V',
     protection: 'Open frame',
@@ -147,7 +147,7 @@ export default function Home() {
             </h1>
 
             <p className="text-lg text-text-secondary max-w-2xl mx-auto leading-relaxed mb-6">
-              Four patented technologies in one motor architecture — the stator platform behind every{' '}
+              Six patented technologies in one motor architecture — the stator platform behind every{' '}
               <span className="font-semibold text-text-primary">eMotres</span> motor. The highest torque density
               electric motor available on the market, built for drones, UAVs, aviation and robotics.
             </p>
@@ -158,9 +158,9 @@ export default function Home() {
                   <path d="M13 2L3 14h7l-1 8 10-12h-7l1-8z" />
                 </svg>
                 <p className="text-sm sm:text-base font-bold text-text-primary leading-snug">
-                  CIANO14: <span className="text-brand">8 kW/kg</span> — more than{' '}
-                  <span className="text-brand">3× the continuous power</span> of any competitor in its class. Same
-                  size, 3× the sustained output.
+                  CIANO14: <span className="text-brand">8.1 kW/kg</span> continuous shaft power (1,014 W for 30 min,
+                  independent test) — about <span className="text-brand">3× the continuous power</span> of a standard
+                  3115-class motor (e.g. T-Motor V3115 or Hobbywing).
                 </p>
               </div>
             </div>
@@ -250,8 +250,8 @@ export default function Home() {
                   {/* Specs grid */}
                   <div className="grid grid-cols-2 gap-3 mt-4">
                     {[
-                      { k: 'Power', v: motor.power },
-                      { k: 'Torque', v: motor.torque },
+                      { k: 'Input power (cont. / peak)', v: motor.power },
+                      { k: 'Torque (cont. / peak)', v: motor.torque },
                       { k: 'Weight', v: motor.weight },
                       { k: 'Voltage', v: motor.voltage },
                     ].map(spec => (
@@ -307,10 +307,10 @@ export default function Home() {
             <div className="md:w-2/5 mb-12 md:mb-0 md:sticky md:top-24">
               <span className="text-xs font-semibold uppercase tracking-widest text-brand">What&apos;s inside</span>
               <h2 className="text-3xl font-extrabold text-text-primary mt-3 mb-4">
-                Four technologies.<br />One stator.
+                Six technologies.<br />One stator.
               </h2>
               <p className="text-text-secondary leading-relaxed mb-6">
-                Every eMotres motor integrates four patented innovations that work together to push torque density beyond what conventional designs can achieve.
+                Every eMotres motor integrates six patented innovations — the four below, plus two patented firsts at the coil — that work together to push torque density beyond what conventional designs can achieve.
               </p>
               <Link
                 href="/technology"

@@ -162,16 +162,19 @@ const cooling = {
 
 const patents = {
   granted: [
-    { office: 'PCT', number: 'PCT/IB2023/057129', desc: 'International · Jul 12 2023' },
-    { office: 'PCT', number: 'PCT/IB2025/058444', desc: 'Ceramic insulation · Aug 21 2025' },
-    { office: 'PCT', number: 'PCT/IB2025/060049', desc: 'Coil for electric machine · Oct 6 2025' },
     { office: 'SI', number: 'SI No. 26604', desc: 'Slovenia · Short-term patent · Jul 31 2025' },
     { office: 'CN', number: 'ZL 202390000194.8', desc: 'China · Utility model · May 2 2025' },
     { office: 'DE', number: 'DE 21 2023 000 117', desc: 'Germany · Utility model · Oct 18 2024' },
     { office: 'FR', number: 'FR No. 24 07270', desc: 'France · Utility certificate · Jul 11 2025' },
   ],
-  pending: [
+  international: [
+    { office: 'PCT', number: 'PCT/IB2023/057129', desc: 'International application · Jul 12 2023' },
+    { office: 'PCT', number: 'PCT/IB2025/058444', desc: 'Ceramic insulation · Aug 21 2025' },
+    { office: 'PCT', number: 'PCT/IB2025/060049', desc: 'Coil for electric machine · Oct 6 2025' },
     { office: 'PCT', number: 'PCT/IB2026/053894', desc: 'Core AeroStator Core™ topology · Apr 20 2026' },
+  ],
+  pending: [
+    { office: 'EP', number: 'EP 4287460', desc: 'European patent application · In examination' },
     { office: 'ES', number: 'ESU202490013', desc: 'Spain · In examination' },
     { office: 'IN', number: '202517116950', desc: 'India · Filed Nov 25 2025' },
   ],
@@ -395,7 +398,8 @@ export default function TechnologyPage() {
           <span className="text-xs font-semibold uppercase tracking-widest text-brand">Intellectual property</span>
           <h2 className="text-3xl font-extrabold text-text-primary mt-3 mb-2">Patent portfolio</h2>
           <p className="text-text-secondary mb-10">
-            {patents.granted.length} granted / registered · {patents.pending.length} pending · 6 jurisdictions ·
+            {patents.granted.length} granted / registered · {patents.international.length} international (PCT) applications ·{' '}
+            {patents.pending.length} national / regional applications pending ·
             EPO inventive step confirmed.
           </p>
 
@@ -425,6 +429,23 @@ export default function TechnologyPage() {
               </h3>
               <div className="space-y-3">
                 {patents.pending.map((p) => (
+                  <div key={p.number} className="flex items-start gap-3 bg-surface-secondary rounded-xl border border-border px-4 py-3">
+                    <span className="flex-shrink-0 text-[11px] font-bold text-text-secondary bg-surface-tertiary rounded-md px-2 py-1 w-12 text-center">
+                      {p.office}
+                    </span>
+                    <div>
+                      <div className="text-sm font-semibold text-text-primary font-mono">{p.number}</div>
+                      <div className="text-xs text-text-secondary">{p.desc}</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <h3 className="text-sm font-semibold uppercase tracking-wider text-text-secondary mt-8 mb-4">
+                🌐 International (PCT) applications
+              </h3>
+              <div className="space-y-3">
+                {patents.international.map((p) => (
                   <div key={p.number} className="flex items-start gap-3 bg-surface-secondary rounded-xl border border-border px-4 py-3">
                     <span className="flex-shrink-0 text-[11px] font-bold text-text-secondary bg-surface-tertiary rounded-md px-2 py-1 w-12 text-center">
                       {p.office}

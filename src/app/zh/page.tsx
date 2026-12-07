@@ -84,15 +84,15 @@ const cianoMotors: {
     name: 'CIANO14 40_12',
     tagline: '紧凑精密',
     specs: [
-      { k: '功率', v: '1,400 W' },
-      { k: '扭矩', v: '0.70 Nm' },
+      { k: '电输入功率（持续 / 峰值）', v: '1,038 / 1,402 W' },
+      { k: '扭矩（持续 / 峰值）', v: '0.56 / 0.70 Nm' },
       { k: '重量', v: '0.125 kg' },
       { k: '电压', v: '15–25 V' },
     ],
     protection: '开放式结构',
     price: priceOf('ciano-40-12'),
     priceTag: '样品',
-    highlight: '同级别 3 倍持续功率与推力',
+    highlight: '约为 3115 级电机持续功率的 3 倍',
     imageUrl: '/ciano14-40-12-v2.png',
   },
   {
@@ -100,8 +100,8 @@ const cianoMotors: {
     name: 'CIANO42 150_30',
     tagline: '中功率航空',
     specs: [
-      { k: '功率', v: '14,400 W' },
-      { k: '扭矩', v: '43.5 Nm' },
+      { k: '电输入功率（持续 / 峰值）', v: '8,104 / 14,405 W' },
+      { k: '扭矩（持续 / 峰值）', v: '29 / 43.4 Nm' },
       { k: '重量', v: '3 kg' },
       { k: '电压', v: '47–76 V' },
     ],
@@ -155,7 +155,7 @@ export default function HomeZh() {
             </h1>
 
             <p className="text-lg text-text-secondary max-w-2xl mx-auto leading-relaxed mb-6">
-              四项专利技术，集成于同一电机架构——它是每一台{' '}
+              六项专利技术，集成于同一电机架构——它是每一台{' '}
               <span className="font-semibold text-text-primary">eMotres</span> 电机背后的定子平台。市场上扭矩密度最高的电机，专为无人机、UAV、航空与机器人打造。
             </p>
 
@@ -165,8 +165,8 @@ export default function HomeZh() {
                   <path d="M13 2L3 14h7l-1 8 10-12h-7l1-8z" />
                 </svg>
                 <p className="text-sm sm:text-base font-bold text-text-primary leading-snug">
-                  CIANO14：<span className="text-brand">8 kW/kg</span> —— 持续功率超过同级别任何竞品的{' '}
-                  <span className="text-brand">3×</span>。同样的尺寸，3 倍的持续输出。
+                  CIANO14：<span className="text-brand">8.1 kW/kg</span> 持续轴功率（1,014 W 持续 30 分钟，独立测试）——约为标准
+                  3115 级电机（如 T-Motor V3115 或 Hobbywing）持续功率的 <span className="text-brand">3 倍</span>。
                 </p>
               </div>
             </div>
@@ -282,9 +282,9 @@ export default function HomeZh() {
           <div className="md:flex md:items-start md:gap-16">
             <div className="md:w-2/5 mb-12 md:mb-0 md:sticky md:top-24">
               <span className="text-xs font-semibold uppercase tracking-widest text-brand">核心技术</span>
-              <h2 className="text-3xl font-extrabold text-text-primary mt-3 mb-4">四项技术，<br />一个定子。</h2>
+              <h2 className="text-3xl font-extrabold text-text-primary mt-3 mb-4">六项技术，<br />一个定子。</h2>
               <p className="text-text-secondary leading-relaxed mb-6">
-                每一台 eMotres 电机都集成四项专利创新，协同将扭矩密度推升至传统设计无法企及的水平。
+                每一台 eMotres 电机都集成六项专利创新——下列四项，外加两项位于线圈的专利首创——协同将扭矩密度推升至传统设计无法企及的水平。
               </p>
               <Link href="/zh/technology/" className="inline-flex items-center gap-2 text-sm font-semibold text-brand hover:gap-3 transition-all">
                 完整技术介绍

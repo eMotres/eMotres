@@ -49,8 +49,24 @@ export default async function ProductPageZh({ params }: { params: Promise<{ slug
   const ps = product.performanceSpecs;
   const perfRows = ps
     ? [
-        { label: '功率', cont: ps.continuous.power, peak: ps.peak.power },
-        { label: '扭矩', cont: ps.continuous.torque, peak: ps.peak.torque },
+        {
+          label:
+            ps.powerKind === 'input'
+              ? '电输入功率'
+              : ps.powerKind === 'shaftSim'
+                ? '轴功率（仿真，台架测试待进行）'
+                : '功率',
+          cont: ps.continuous.power,
+          peak: ps.peak.power,
+        },
+        ...(ps.continuous.shaftPower && ps.peak.shaftPower
+          ? [{ label: '轴功率', cont: ps.continuous.shaftPower, peak: ps.peak.shaftPower }]
+          : []),
+        {
+          label: ps.torqueSim ? '扭矩（仿真，台架测试待进行）' : '扭矩',
+          cont: ps.continuous.torque,
+          peak: ps.peak.torque,
+        },
         ...(ps.continuous.thrust && ps.peak.thrust
           ? [{ label: '推力', cont: ps.continuous.thrust, peak: ps.peak.thrust }]
           : []),
@@ -271,6 +287,9 @@ export default async function ProductPageZh({ params }: { params: Promise<{ slug
                 </tbody>
               </table>
             </div>
+            {ps?.note && (
+              <p className="text-xs text-text-secondary leading-relaxed mt-3">{ps?.note}</p>
+            )}
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
