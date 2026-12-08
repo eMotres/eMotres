@@ -55,6 +55,9 @@ SMTP_PASS = os.environ.get("SMTP_PASS", "").strip()
 SMTP_NOAUTH = os.environ.get("SMTP_NOAUTH", "").strip() in ("1", "true", "True", "yes")
 MAIL_TO = os.environ.get("MAIL_TO", "sales@emotres.com")
 MAIL_FROM = os.environ.get("MAIL_FROM", "").strip() or SMTP_USER or MAIL_TO
+# Extra recipients (comma separated) of leads sent from the Chinese site (locale "zh"): put in Cc so they get
+# the lead straight away; Reply-To stays the customer.  Kept in the server env file, not in the repository.
+MAIL_CC_ZH = [a.strip() for a in os.environ.get("MAIL_CC_ZH", "").split(",") if a.strip()]
 
 # Mail sending mode, decided once at startup:
 #   "auth"    — SMTP_USER + SMTP_PASS set -> STARTTLS, login, send (app password required).
@@ -229,6 +232,8 @@ def build_message(record: dict) -> EmailMessage:
     msg["Subject"] = subject_line
     msg["From"] = MAIL_FROM
     msg["To"] = MAIL_TO
+    if record.get("locale") == "zh" and MAIL_CC_ZH:
+        msg["Cc"] = ", ".join(MAIL_CC_ZH)
     msg["Reply-To"] = record["email"]
     msg.set_content(body, charset="utf-8")
     return msg
