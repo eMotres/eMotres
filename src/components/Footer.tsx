@@ -35,8 +35,8 @@ const Footer = () => {
             <Link href={home} className="text-2xl font-bold text-white mb-4 inline-block">eMotres</Link>
             <p className="text-sm leading-relaxed mb-4">
               MOTRES D.O.O<br />
-              Reg. No.: 7255691000<br />
-              VAT: SI22399933
+              {t.regNo}7255691000<br />
+              {t.vat}SI22399933
             </p>
             <p className="text-sm leading-relaxed mb-4">
               Kotnikova 34<br />
