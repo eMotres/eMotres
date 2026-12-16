@@ -38,6 +38,10 @@ export const ui = {
       delivery: 'Delivery & Returns',
       privacy: 'Privacy Policy',
       rights: 'All rights reserved.',
+      // The trailing space is the separator before the number; the Chinese
+      // labels end in a full-width colon, which already carries its own space.
+      regNo: 'Reg. No.: ',
+      vat: 'VAT: ',
     },
   },
   zh: {
@@ -64,6 +68,8 @@ export const ui = {
       delivery: '配送与退货',
       privacy: '隐私政策',
       rights: '保留所有权利。',
+      regNo: '注册号：',
+      vat: '增值税号：',
     },
   },
 } as const;

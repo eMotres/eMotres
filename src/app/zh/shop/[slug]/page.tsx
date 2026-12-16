@@ -149,7 +149,7 @@ export default async function ProductPageZh({ params }: { params: Promise<{ slug
                 {categoryZh[product.category]}
               </span>
               <span className="text-xs text-text-secondary bg-surface-secondary px-3 py-1 rounded-full">
-                SKU: {product.sku}
+                产品编号：{product.sku}
               </span>
             </div>
 
