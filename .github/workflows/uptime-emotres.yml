@@ -1,0 +1,48 @@
+# External uptime check of the marketing site (emotres.com), independent of wherever
+# it is hosted. It runs on GitHub every 5 minutes and FAILS when the site does not
+# answer correctly three times in a row. A failed scheduled run makes GitHub e-mail
+# the account that last changed this file (Settings > Notifications > Actions).
+#
+# It deliberately checks more than "is it up", because the move off Firebase Hosting
+# onto the EU server has two failure modes that a plain 200 would not catch:
+#   * the site answers but serves the AeroStator application instead (the EU server
+#     still carries an old nginx block that used to send emotres.com to the app);
+#   * the site answers but the redirects from firebase.json were lost.
+# The canonical tag, a product marker and one redirect cover all three.
+name: uptime-emotres
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: uptime-emotres
+  cancel-in-progress: false
+
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: emotres.com serves the site, not something else
+        run: |
+          check() {
+            home=$(curl -fsS --max-time 20 https://emotres.com/) || { echo "home did not answer"; return 1; }
+            echo "$home" | grep -q 'rel="canonical" href="https://emotres.com/"' || { echo "home has no canonical of ours"; return 1; }
+            echo "$home" | grep -qi 'AeroStator Core' && { echo "home is serving the APPLICATION, not the site"; return 1; }
+            curl -fsS --max-time 20 https://emotres.com/shop/ciano-40-12/ | grep -q 'CIANO14 40_12' \
+              || { echo "the product page lost its content"; return 1; }
+            loc=$(curl -sS -o /dev/null -w '%{redirect_url}' --max-time 20 https://emotres.com/motors)
+            [ "$loc" = "https://emotres.com/shop/" ] || { echo "the /motors redirect is gone (got '$loc')"; return 1; }
+            return 0
+          }
+          for i in 1 2 3; do
+            check && { echo "ok"; exit 0; }
+            echo "attempt $i failed"; sleep 30
+          done
+          echo "::error::emotres.com failed the site checks three times in 90 s"
+          exit 1
