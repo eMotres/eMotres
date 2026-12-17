@@ -4,14 +4,15 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { ui, localeFromPathname } from '@/i18n/dictionaries';
+import LanguageSwitcher from '@/components/LanguageSwitcher';
 
 const navLinks: { href: string; key: keyof typeof ui.en.nav; zh: boolean }[] = [
-  { href: '/shop', key: 'shop', zh: true },
-  { href: '/technology', key: 'technology', zh: true },
-  { href: '/motor-development-services', key: 'services', zh: true },
-  { href: '/news', key: 'news', zh: true },
-  { href: '/blog', key: 'blog', zh: true },
-  { href: '/faq', key: 'faq', zh: true },
+  { href: '/shop/', key: 'shop', zh: true },
+  { href: '/technology/', key: 'technology', zh: true },
+  { href: '/motor-development-services/', key: 'services', zh: true },
+  { href: '/news/', key: 'news', zh: true },
+  { href: '/blog/', key: 'blog', zh: true },
+  { href: '/faq/', key: 'faq', zh: true },
 ];
 
 const Navbar = () => {
@@ -20,13 +21,13 @@ const Navbar = () => {
   const pathname = usePathname();
   const locale = localeFromPathname(pathname || '/');
   const t = ui[locale];
-  const home = locale === 'zh' ? '/zh' : '/';
+  const home = locale === 'zh' ? '/zh/' : '/';
   // On /zh, link to the Chinese pages. `zh: false` hides an entry that has no Chinese version.
   const links = navLinks
     .filter(l => locale === 'en' || l.zh)
     .map(l => ({ ...l, url: locale === 'zh' ? `/zh${l.href}` : l.href }));
-  const contactHref = locale === 'zh' ? '/zh/contact-us' : '/contact-us';
-  const quoteHref = locale === 'zh' ? '/zh/get-a-quote' : '/get-a-quote';
+  const contactHref = locale === 'zh' ? '/zh/contact-us/' : '/contact-us/';
+  const quoteHref = locale === 'zh' ? '/zh/get-a-quote/' : '/get-a-quote/';
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8);
@@ -62,6 +63,7 @@ const Navbar = () => {
 
           {/* Desktop CTA */}
           <div className="hidden md:flex items-center gap-3">
+            <LanguageSwitcher className="text-sm font-medium text-text-secondary hover:text-text-primary transition-colors" />
             <Link
               href={contactHref}
               className="text-sm font-medium text-text-secondary hover:text-text-primary transition-colors"
@@ -118,6 +120,10 @@ const Navbar = () => {
             >
               {t.contact}
             </Link>
+            <LanguageSwitcher
+              onClick={() => setIsOpen(false)}
+              className="text-sm font-medium text-text-secondary hover:text-text-primary px-3 py-2 rounded-md hover:bg-surface-secondary transition-colors"
+            />
             <Link
               href={quoteHref}
               onClick={() => setIsOpen(false)}
