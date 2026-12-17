@@ -1,0 +1,23 @@
+emotres.com DNS zone as held by the neoserv nameservers, captured 2026-12-17,
+before moving the zone to Cloudflare. Reproduce every record below exactly;
+MX, SPF, DKIM and DMARC carry the mail for the domain.
+
+emotres.com                     A      199.36.158.100            # Firebase Hosting (changes at cutover)
+emotres.com                     MX     0 smtp.google.com         # MAIL - do not lose
+emotres.com                     TXT    v=spf1 include:_spf.google.com ~all
+emotres.com                     TXT    hosting-site=emotres-35963423-468eb   # Firebase domain ownership; keep while Firebase is the rollback
+emotres.com                     NS     freedns1..4.neoserv.si    # replaced by the Cloudflare nameservers
+www.emotres.com                 CNAME  emotres-35963423-468eb.web.app        # Firebase (changes at cutover)
+eu1.emotres.com                 A      176.9.84.229              # EU server, currently the staging host
+erp-eu.emotres.com              A      176.9.84.229              # ERP
+_dmarc.emotres.com              TXT    v=DMARC1; p=none; rua=mailto:vadim@motresres.com
+google._domainkey.emotres.com   TXT    v=DKIM1; k=rsa; p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAskNWRsqh/8Kenttaue/eiBjPRD5h2yKd8jdcBdCEDWk8JgSqAwg1yoxri1UXTOppxvdquTzw7vCw9FvigvH2nJpp7jPF8+2pMtgKh9P+uIaz9/1dCoXRWwI+W4FmmX3rCUCch+y7rEaEvRGeIbCLzg9WauCiN23Ax5xlKuOJ5e73I+kNXAuXF4Mbb5tiXlQm6KiItyHs7EbuyoPr06aq0FUbvSiv8lOfd48bAKwNs12MLaHhpsvEekV9BWl0Qkg2naQw1AMUALAoj4fkTQE61FMslHMsMuBoXkfV0LKS1QDUHJ00SlzzJh5bZyCBU62z/qBAoQa6ib1dkNN7oXXCqQIDAQAB
+
+No CAA record exists, so any CA may issue for the domain.
+Search Console ownership does not depend on DNS here: it is proven by the meta
+tag in the layout and by public/googled61e57a98afde1a1.html.
+
+Cloudflare note: the application on aerostator.com must stay DNS-only (grey
+cloud). The free tier cuts a proxied request at 100 s and a diameter-200 PWM
+transient runs 93 minutes. The static site carries no such requests, so
+emotres.com may be proxied.
