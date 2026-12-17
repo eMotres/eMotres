@@ -8,7 +8,12 @@
 #   * the site answers but serves the AeroStator application instead (the EU server
 #     still carries an old nginx block that used to send emotres.com to the app);
 #   * the site answers but the redirects from firebase.json were lost.
-# The canonical tag, a product marker and one redirect cover all three.
+# The canonical tag, the site title, a product marker and one redirect cover all three.
+#
+# The application is recognised by its own tagline, not by the words "AeroStator
+# Core": that is the name of our patented technology and it appears legitimately
+# in the marketing site's own meta description, which made the first version of
+# this check fail against a perfectly healthy site.
 name: uptime-emotres
 
 on:
@@ -33,7 +38,8 @@ jobs:
           check() {
             home=$(curl -fsS --max-time 20 https://emotres.com/) || { echo "home did not answer"; return 1; }
             echo "$home" | grep -q 'rel="canonical" href="https://emotres.com/"' || { echo "home has no canonical of ours"; return 1; }
-            echo "$home" | grep -qi 'AeroStator Core' && { echo "home is serving the APPLICATION, not the site"; return 1; }
+            echo "$home" | grep -q '<title>[^<]*| eMotres</title>' || { echo "home has lost the site title"; return 1; }
+            echo "$home" | grep -qi 'From idea to product' && { echo "home is serving the APPLICATION, not the site"; return 1; }
             curl -fsS --max-time 20 https://emotres.com/shop/ciano-40-12/ | grep -q 'CIANO14 40_12' \
               || { echo "the product page lost its content"; return 1; }
             loc=$(curl -sS -o /dev/null -w '%{redirect_url}' --max-time 20 https://emotres.com/motors)
