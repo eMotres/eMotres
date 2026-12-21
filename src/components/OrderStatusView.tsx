@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import type { Locale } from '@/i18n/dictionaries';
-import { fetchOrder, ShopApiError, type OrderView } from '@/lib/shopApi';
+import { fetchOrder, proformaUrl, ShopApiError, type OrderView } from '@/lib/shopApi';
 import { readPlacedOrders, tokenFor } from '@/lib/orders';
 import { formatEur } from '@/lib/pricing';
 import { getProductBySku } from '@/lib/products';
@@ -23,6 +23,7 @@ const t = {
     vat: 'of which VAT',
     lines: 'What you ordered',
     delivery: 'Delivery',
+    proforma: 'Proforma invoice (printable)',
     keep: 'Keep this link — it is the only way back to this order.',
     notFound: 'We cannot find that order. Check the link, or write to sales@emotres.com with your order reference.',
     offline: 'The shop service cannot be reached right now. Your order is not lost — try this link again in a minute.',
@@ -49,6 +50,7 @@ const t = {
     vat: '其中增值税',
     lines: '订单内容',
     delivery: '运费',
+    proforma: '形式发票（可打印）',
     keep: '请保存此链接 —— 这是再次打开该订单的唯一方式。',
     notFound: '找不到该订单。请检查链接，或将订单编号发送至 sales@emotres.com。',
     offline: '暂时无法连接商店服务。您的订单没有丢失，请稍后重新打开此链接。',
@@ -212,6 +214,17 @@ export default function OrderStatusView({ locale = 'en' }: { locale?: Locale }) 
           {vatReason(order.vatTreatment.kind, order.destinationCountry, locale, order.vatTreatment.reason)}
         </p>
         <p className="text-xs text-text-secondary mt-2">{s.keep}</p>
+
+        {/* The document the buyer's accounting asks for. It opens in its own
+            tab because it is meant to be printed, not browsed. */}
+        <a
+          href={proformaUrl(order.reference, tokenParam || tokenFor(order.reference) || '', locale)}
+          target="_blank"
+          rel="noopener"
+          className="inline-block mt-4 font-semibold text-brand hover:underline"
+        >
+          {s.proforma} →
+        </a>
       </div>
 
       <Link href={`${prefix}/shop/`} className="inline-block text-brand font-semibold hover:underline">

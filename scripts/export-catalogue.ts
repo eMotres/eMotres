@@ -1,4 +1,5 @@
-// Generates shop-service/catalogue.json from the site's product catalogue.
+// Generates shop-service/catalogue.json and shop-service/countries.json from
+// the site's own data.
 //
 // The shop service must never scrape the website or keep its own copy of the
 // prices: one source of truth, src/lib/products.ts, exported into the shape
@@ -15,14 +16,19 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { products } from '../src/lib/products.ts';
+import { COUNTRIES } from '../src/lib/countries.ts';
+import { productTitleZh } from '../src/lib/products.zh.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const outPath = join(here, '..', 'shop-service', 'catalogue.json');
+const countriesPath = join(here, '..', 'shop-service', 'countries.json');
 
 const items = products.map(p => ({
   sku: p.sku,
   slug: p.slug,
   title: p.title,
+  /** The Chinese title, so a Chinese customer's paperwork is not half English. */
+  titleZh: productTitleZh(p.slug, p.title),
   /** Net EUR, excluding VAT. null = not sold online, quote only. */
   priceNetEur: p.priceNetEur ?? null,
   /** Item code in the ERP. Falls back to the catalogue SKU until the ERP
@@ -49,3 +55,16 @@ const sellable = items.filter(i => i.priceNetEur !== null).length;
 console.log(
   `catalogue.json written: ${items.length} item(s), ${sellable} with a net price`,
 );
+
+// The documents print a country name, not a code: "Berlin, Germany" rather
+// than "Berlin, DE". The names come from the same list the checkout offers,
+// so a country cannot be selectable on the form and unknown on the proforma.
+const countries = Object.fromEntries(
+  COUNTRIES.map(c => [c.code, { en: c.en, zh: c.zh }]),
+);
+writeFileSync(
+  countriesPath,
+  JSON.stringify({ generatedAt: new Date().toISOString(), source: 'src/lib/countries.ts', countries }, null, 2) + '\n',
+  'utf8',
+);
+console.log(`countries.json written: ${Object.keys(countries).length} countries`);

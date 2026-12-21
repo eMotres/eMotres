@@ -277,6 +277,7 @@ export default function CheckoutView({ locale = 'en' }: { locale?: Locale }) {
             country: form.country,
           },
           note: form.note.trim() || undefined,
+          locale,
         },
       });
       rememberOrder(created.reference, created.accessToken);

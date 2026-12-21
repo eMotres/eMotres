@@ -98,6 +98,8 @@ export interface OrderRequest extends QuoteRequest {
       country?: string;
     };
     note?: string;
+    /** Which language the shop was being used in, so the mail matches it. */
+    locale?: 'en' | 'zh';
   };
 }
 
@@ -197,6 +199,14 @@ export function placeOrder(req: OrderRequest, bearer?: string): Promise<OrderCre
     body: JSON.stringify(req),
     headers: bearer ? { Authorization: `Bearer ${bearer}` } : {},
   });
+}
+
+/** The printable proforma for an order — the customer's own, behind their token. */
+export function proformaUrl(reference: string, token: string, locale: 'en' | 'zh'): string {
+  return (
+    `${SHOP_API}/orders/${encodeURIComponent(reference)}/proforma` +
+    `?token=${encodeURIComponent(token)}&lang=${locale}`
+  );
 }
 
 export function fetchOrder(reference: string, token: string): Promise<OrderView> {

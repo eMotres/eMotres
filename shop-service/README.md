@@ -149,6 +149,57 @@ then `signInAvailable` is false and checkout uses the guest flow. That work
 belongs to the AeroStator repository (`Motor_Ai_Simulation`), which this repo
 must not touch.
 
+## Documents
+
+**This service never issues an invoice.** It issues a *proforma* (predračun):
+a request for payment, not a tax document. The invoice is the accounting
+system's job — one numbering sequence, one place that reports VAT, one place
+that knows about fiscal verification. A shop printing its own invoice numbers
+would be a second sequence nobody reconciles, and the first VAT return would
+find it. The order reaches the ERP through the outbox; the invoice comes back
+from there.
+
+`documents.py` renders two things, in English and Chinese:
+
+- the **proforma**, at `GET /api/shop/orders/<ref>/proforma?token=…&lang=en|zh`
+  — the customer's own document, behind the customer's own token, `no-store`
+  and `noindex`;
+- the **order confirmation** mail.
+
+Both print the product's name in the document's language and the country's
+name rather than its code (`countries.json`, generated from the same list the
+checkout offers, so a country cannot be selectable on the form and unknown on
+the paperwork).
+
+Two details that are easy to get wrong and expensive to get wrong:
+
+- **Bank details are never hard-coded.** With `BANK_IBAN` unset the proforma
+  says the payment details will follow, instead of printing a number somebody
+  guessed. A proforma with the wrong IBAN sends a customer's money to a
+  stranger.
+- **The exemption clause is the one for goods.** Intra-EU business sales cite
+  Article 138(1) of Directive 2006/112/EC (1. točka 46. člena ZDDV-1), exports
+  cite Article 146 (52. člen). Article 196 — the reverse charge for *services*
+  — is the one that gets written by mistake, and a test fails if it reappears.
+
+Output is HTML, not PDF: a PDF carrying both Slovenian and Chinese needs
+embedded fonts and a library, and this service has no dependencies by design.
+The page prints to PDF from any browser, and the document an accountant files
+is the ERP's invoice.
+
+## Mail
+
+Off by default. `mailer.py` follows the forms-service pattern (SMTP login, or
+an IP-allowlisted relay with no secret), and sends nothing at all until
+`SHOP_MAIL_ENABLED=1` — a shop that mails customers the moment it is deployed
+is a shop that mails customers before anyone has read what it says.
+
+The confirmation goes through the outbox like the ERP hand-off, so a slow mail
+server cannot fail an order that is already recorded. With mail off, the
+confirmation event is logged loudly and closed rather than queued: a year of
+confirmations firing the day somebody sets `SMTP_USER` would be worse than not
+sending them.
+
 ## ERP hand-off
 
 Orders are pushed to the ERP through an **outbox** table: the order is written
@@ -197,7 +248,8 @@ and never touch the ERP.
 
 ```bash
 sudo mkdir -p /opt/motres/shop /srv/motres/shop
-sudo cp shop_service.py catalogue.json /opt/motres/shop/
+sudo cp shop_service.py documents.py eurosender.py mailer.py vies.py \
+        catalogue.json countries.json /opt/motres/shop/
 sudo chown -R www-data:www-data /srv/motres/shop
 
 sudo cp shop.env.example /etc/motres/shop.env

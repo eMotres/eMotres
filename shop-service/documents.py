@@ -1,0 +1,434 @@
+"""
+documents.py — the paper an order produces.
+
+**This service never issues an invoice.** It issues a *proforma* (predračun),
+which is a request for payment and not a tax document. The invoice (račun) is
+the accounting system's job: one numbering sequence, one place that reports
+VAT, one place that knows about fiscal verification. A shop that printed its
+own invoice numbers would be a second sequence nobody reconciles, and the
+first VAT return would find it. The ERP already has `invoices` and `minimax`
+endpoints; the order reaches it through the outbox, and the invoice comes back
+from there.
+
+So what is here: a proforma, and the confirmation the customer gets when the
+order is recorded. Both in English and Chinese, because the shop sells in both.
+
+Output is HTML, not PDF. A PDF with Slovenian and Chinese text needs embedded
+fonts and a library, and this service has no dependencies by design; the page
+prints to PDF from any browser, and the document that an accountant files is
+the ERP's invoice anyway.
+
+The exemption clauses below are the ones for GOODS, which is what we ship:
+
+  * intra-EU supply to a VAT-registered business → Article 138(1) of Directive
+    2006/112/EC, 1. točka 46. člena ZDDV-1. NOT Article 196, which is the
+    reverse charge for services and is what gets written by mistake.
+  * export outside the EU → Article 146 of Directive 2006/112/EC,
+    1. točka 52. člena ZDDV-1.
+"""
+
+from __future__ import annotations
+
+import html
+import json
+import logging
+import os
+from datetime import datetime, timedelta, timezone
+
+log = logging.getLogger("shop.documents")
+
+# --------------------------------------------------------------------------
+# Who is selling. Overridable, but the defaults are the company's real
+# registration details as published on emotres.com.
+# --------------------------------------------------------------------------
+
+SELLER = {
+    "name": os.environ.get("SELLER_NAME", "MOTRES d.o.o."),
+    "street": os.environ.get("SELLER_STREET", "Kotnikova ulica 34"),
+    "city": os.environ.get("SELLER_CITY", "1000 Ljubljana"),
+    "country": os.environ.get("SELLER_COUNTRY", "Slovenia"),
+    "reg": os.environ.get("SELLER_REG_NO", "7255691000"),
+    "vat": os.environ.get("SELLER_VAT_ID", "SI22399933"),
+    "email": os.environ.get("SELLER_EMAIL", "sales@emotres.com"),
+    "web": os.environ.get("SELLER_WEB", "emotres.com"),
+}
+
+# Bank details are NOT hard-coded. A proforma carrying the wrong IBAN sends a
+# customer's money to a stranger, so an unset IBAN prints "we will send the
+# payment details" instead of a number somebody guessed.
+BANK = {
+    "holder": os.environ.get("BANK_HOLDER", SELLER["name"]),
+    "name": os.environ.get("BANK_NAME", "").strip(),
+    "iban": os.environ.get("BANK_IBAN", "").strip(),
+    "bic": os.environ.get("BANK_BIC", "").strip(),
+}
+
+PROFORMA_VALID_DAYS = int(os.environ.get("PROFORMA_VALID_DAYS", "14"))
+
+# Country names, generated from the same list the checkout offers
+# (scripts/export-catalogue.ts). A document prints "Germany", not "DE"; and
+# because the list is generated, a country cannot be selectable on the form
+# and unknown on the paperwork.
+COUNTRIES_PATH = os.environ.get(
+    "SHOP_COUNTRIES_PATH", os.path.join(os.path.dirname(os.path.abspath(__file__)), "countries.json")
+)
+
+
+def _load_countries() -> dict:
+    try:
+        with open(COUNTRIES_PATH, encoding="utf-8") as fh:
+            return json.load(fh).get("countries", {})
+    except (OSError, ValueError) as exc:
+        log.warning("country names unavailable (%s) — documents will show codes", exc)
+        return {}
+
+
+COUNTRIES = _load_countries()
+
+
+def country_name(code: str, lang: str) -> str:
+    """The country's name, or its code when we have no name for it."""
+    entry = COUNTRIES.get((code or "").upper())
+    return (entry or {}).get(lang) or (entry or {}).get("en") or (code or "")
+SITE_URL = os.environ.get("SITE_URL", "https://emotres.com").rstrip("/")
+
+
+def bank_configured() -> bool:
+    return bool(BANK["iban"])
+
+
+# --------------------------------------------------------------------------
+# Wording
+# --------------------------------------------------------------------------
+
+T = {
+    "en": {
+        "proforma": "Proforma invoice",
+        "not_invoice": (
+            "This is a proforma invoice — a request for payment, not a tax invoice. "
+            "The invoice follows once payment is received."
+        ),
+        "issued": "Issued",
+        "valid_until": "Valid until",
+        "reference": "Order reference",
+        "seller": "Seller",
+        "buyer": "Buyer",
+        "reg_no": "Reg. No.",
+        "vat_id": "VAT ID",
+        "description": "Description",
+        "qty": "Qty",
+        "unit_net": "Unit price, net",
+        "line_net": "Net",
+        "delivery": "Delivery",
+        "goods_net": "Goods, net",
+        "vat": "VAT",
+        "total": "Total payable",
+        "payment": "Payment",
+        "pay_by_transfer": (
+            "Pay by bank transfer to the account below, quoting the order reference "
+            "as the payment reference."
+        ),
+        "pay_pending": (
+            "Payment details will be sent to you by e-mail. Nothing is charged "
+            "automatically."
+        ),
+        "holder": "Account holder",
+        "bank": "Bank",
+        "iban": "IBAN",
+        "bic": "BIC/SWIFT",
+        "payment_ref": "Payment reference",
+        "lead_time": "Lead time",
+        "questions": "Questions about this order",
+        "exempt_eu": (
+            "Exempt from VAT — intra-Community supply of goods, Article 138(1) of "
+            "Council Directive 2006/112/EC (1. točka 46. člena ZDDV-1). VAT is "
+            "accounted for by the recipient."
+        ),
+        "exempt_export": (
+            "Exempt from VAT — export of goods, Article 146 of Council Directive "
+            "2006/112/EC (1. točka 52. člena ZDDV-1). Import duty and local taxes "
+            "in the destination country are payable by the buyer."
+        ),
+        "confirm_subject": "Your eMotres order {ref}",
+        "confirm_greeting": "Thank you for your order.",
+        "confirm_body": (
+            "We have recorded it. Nothing has been charged — payment instructions "
+            "are below and in the proforma invoice."
+        ),
+        "confirm_view": "View your order",
+        "confirm_proforma": "Proforma invoice",
+        "confirm_sign": "eMotres — MOTRES d.o.o., Ljubljana, Slovenia",
+    },
+    "zh": {
+        "proforma": "形式发票",
+        "not_invoice": "这是形式发票（付款通知），并非税务发票。收到付款后我们将开具正式发票。",
+        "issued": "开具日期",
+        "valid_until": "有效期至",
+        "reference": "订单编号",
+        "seller": "卖方",
+        "buyer": "买方",
+        "reg_no": "公司注册号",
+        "vat_id": "增值税号",
+        "description": "品名",
+        "qty": "数量",
+        "unit_net": "单价（不含税）",
+        "line_net": "金额（不含税）",
+        "delivery": "运费",
+        "goods_net": "货品（不含税）",
+        "vat": "增值税",
+        "total": "应付合计",
+        "payment": "付款",
+        "pay_by_transfer": "请通过银行转账支付至以下账户，并在汇款备注中注明订单编号。",
+        "pay_pending": "付款说明将通过邮件发送给您。我们不会自动扣款。",
+        "holder": "账户名称",
+        "bank": "开户行",
+        "iban": "IBAN",
+        "bic": "BIC/SWIFT",
+        "payment_ref": "汇款备注",
+        "lead_time": "交期",
+        "questions": "订单相关问题请联系",
+        "exempt_eu": (
+            "免征增值税 —— 欧盟内部货物供应，依据欧盟理事会第 2006/112/EC 号指令第 138(1) 条"
+            "（斯洛文尼亚 ZDDV-1 第 46 条第 1 款）。增值税由收货方申报。"
+        ),
+        "exempt_export": (
+            "免征增值税 —— 货物出口，依据欧盟理事会第 2006/112/EC 号指令第 146 条"
+            "（斯洛文尼亚 ZDDV-1 第 52 条第 1 款）。目的国的进口关税及当地税费由买方承担。"
+        ),
+        "confirm_subject": "您的 eMotres 订单 {ref}",
+        "confirm_greeting": "感谢您的订购。",
+        "confirm_body": "订单已记录。我们尚未收取任何款项 —— 付款说明见下方及形式发票。",
+        "confirm_view": "查看您的订单",
+        "confirm_proforma": "形式发票",
+        "confirm_sign": "eMotres —— MOTRES d.o.o.，卢布尔雅那，斯洛文尼亚",
+    },
+}
+
+
+def exemption_note(kind: str, lang: str) -> str:
+    """The clause that has to appear on a document charging no VAT."""
+    t = T[lang]
+    if kind == "eu-business-reverse-charge":
+        return t["exempt_eu"]
+    if kind == "export":
+        return t["exempt_export"]
+    return ""
+
+
+# --------------------------------------------------------------------------
+# Rendering
+# --------------------------------------------------------------------------
+
+
+def _eur(cents: int) -> str:
+    sign = "-" if cents < 0 else ""
+    cents = abs(int(cents))
+    return f"{sign}€{cents // 100}.{cents % 100:02d}"
+
+
+def _esc(value) -> str:
+    return html.escape("" if value is None else str(value))
+
+
+def _address_lines(customer: dict, lang: str = "en") -> list[str]:
+    address = customer.get("address") or {}
+    lines = [customer.get("company") or customer.get("name") or ""]
+    if customer.get("company") and customer.get("name"):
+        lines.append(customer["name"])
+    for key in ("line1", "line2"):
+        if address.get(key):
+            lines.append(address[key])
+    town = " ".join(x for x in (address.get("postcode"), address.get("city")) if x)
+    if town:
+        lines.append(town)
+    if address.get("country"):
+        lines.append(country_name(address["country"], lang))
+    if customer.get("vatId"):
+        lines.append(f"{T[lang]['vat_id']}: {customer['vatId']}")
+    return [l for l in lines if l]
+
+
+def proforma_html(order: dict, lang: str = "en", title_for=None) -> str:
+    """
+    One self-contained page. No scripts, no external requests, prints well.
+
+    `title_for(sku, lang)` lets the caller supply the product's name in the
+    document's language; the order line keeps the title it was sold under,
+    which is the English one. Without it the stored title is used.
+    """
+    lang = lang if lang in T else "en"
+    t = T[lang]
+    customer = order.get("customer") or {}
+    created = order.get("createdAt") or ""
+    try:
+        issued = datetime.fromisoformat(created.replace("Z", "+00:00"))
+    except ValueError:
+        issued = datetime.now(timezone.utc)
+    valid_until = issued + timedelta(days=PROFORMA_VALID_DAYS)
+
+    rows = []
+    for line in order.get("lines", []):
+        qty = line.get("quantity", 1)
+        net = line.get("net_cents", line.get("netCents", 0))
+        unit = net // qty if qty else net
+        title = line.get("title")
+        if title_for:
+            title = title_for(line.get("sku"), lang) or title
+        rows.append(
+            f"<tr><td>{_esc(title)}<br><span class=sku>"
+            f"{_esc(line.get('sku'))}</span></td>"
+            f"<td class=num>{qty}</td>"
+            f"<td class=num>{_eur(unit)}</td>"
+            f"<td class=num>{_eur(net)}</td></tr>"
+        )
+
+    shipping = order.get("shipping") or {}
+    if shipping.get("netCents"):
+        rows.append(
+            f"<tr><td>{_esc(t['delivery'])}"
+            + (f" <span class=sku>{_esc(shipping.get('service'))}</span>" if shipping.get("service") else "")
+            + f"</td><td class=num>1</td><td class=num>{_eur(shipping['netCents'])}</td>"
+            f"<td class=num>{_eur(shipping['netCents'])}</td></tr>"
+        )
+
+    treatment = order.get("vatTreatment") or {}
+    note = exemption_note(treatment.get("kind", ""), lang)
+    rate_bp = treatment.get("rateBp")
+    vat_label = t["vat"] if not rate_bp else f"{t['vat']} {rate_bp / 100:g}%"
+
+    if bank_configured():
+        pay_block = (
+            f"<p>{_esc(t['pay_by_transfer'])}</p><table class=kv>"
+            f"<tr><th>{_esc(t['holder'])}</th><td>{_esc(BANK['holder'])}</td></tr>"
+            + (f"<tr><th>{_esc(t['bank'])}</th><td>{_esc(BANK['name'])}</td></tr>" if BANK["name"] else "")
+            + f"<tr><th>{_esc(t['iban'])}</th><td>{_esc(BANK['iban'])}</td></tr>"
+            + (f"<tr><th>{_esc(t['bic'])}</th><td>{_esc(BANK['bic'])}</td></tr>" if BANK["bic"] else "")
+            + f"<tr><th>{_esc(t['payment_ref'])}</th><td>{_esc(order.get('reference'))}</td></tr>"
+            "</table>"
+        )
+    else:
+        pay_block = f"<p>{_esc(t['pay_pending'])}</p>"
+
+    seller_lines = "<br>".join(
+        _esc(x)
+        for x in (
+            SELLER["name"], SELLER["street"], f"{SELLER['city']}, {SELLER['country']}",
+            f"{t['reg_no']}: {SELLER['reg']}", f"{t['vat_id']}: {SELLER['vat']}",
+        )
+    )
+    buyer_lines = "<br>".join(_esc(x) for x in _address_lines(customer, lang)) or "&mdash;"
+
+    return f"""<!DOCTYPE html>
+<html lang="{'zh-CN' if lang == 'zh' else 'en'}">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{_esc(t['proforma'])} {_esc(order.get('reference'))}</title>
+<style>
+ body {{ font: 14px/1.5 -apple-system, "Segoe UI", system-ui, sans-serif; color: #111;
+        max-width: 760px; margin: 2rem auto; padding: 0 1.5rem; }}
+ h1 {{ font-size: 1.5rem; margin: 0 0 .25rem; }}
+ .muted {{ color: #666; font-size: .85rem; }}
+ .cols {{ display: flex; gap: 2.5rem; margin: 1.5rem 0; }}
+ .cols > div {{ flex: 1; }}
+ h2 {{ font-size: .8rem; text-transform: uppercase; letter-spacing: .06em;
+       color: #666; margin: 0 0 .4rem; }}
+ table {{ width: 100%; border-collapse: collapse; margin: 1rem 0; }}
+ th, td {{ text-align: left; padding: .5rem .4rem; border-bottom: 1px solid #e5e5e5;
+           vertical-align: top; }}
+ .num {{ text-align: right; white-space: nowrap; }}
+ .sku {{ color: #777; font-size: .8rem; }}
+ .totals td {{ border: none; padding: .2rem .4rem; }}
+ .totals .grand td {{ border-top: 2px solid #111; font-weight: 700; font-size: 1.1rem;
+                      padding-top: .5rem; }}
+ .kv th {{ width: 11rem; font-weight: 600; border: none; }}
+ .kv td {{ border: none; }}
+ .note {{ background: #f6f6f4; border-left: 3px solid #999; padding: .75rem 1rem;
+          margin: 1rem 0; }}
+ footer {{ margin-top: 2.5rem; color: #666; font-size: .85rem; }}
+ @media print {{ body {{ margin: 0; max-width: none; }} }}
+</style>
+<h1>{_esc(t['proforma'])}</h1>
+<p class="muted">{_esc(t['reference'])}: <strong>{_esc(order.get('reference'))}</strong>
+ &middot; {_esc(t['issued'])}: {issued:%Y-%m-%d}
+ &middot; {_esc(t['valid_until'])}: {valid_until:%Y-%m-%d}</p>
+<div class="note">{_esc(t['not_invoice'])}</div>
+<div class="cols">
+  <div><h2>{_esc(t['seller'])}</h2>{seller_lines}</div>
+  <div><h2>{_esc(t['buyer'])}</h2>{buyer_lines}</div>
+</div>
+<table>
+ <thead><tr>
+  <th>{_esc(t['description'])}</th>
+  <th class=num>{_esc(t['qty'])}</th>
+  <th class=num>{_esc(t['unit_net'])}</th>
+  <th class=num>{_esc(t['line_net'])}</th>
+ </tr></thead>
+ <tbody>{''.join(rows)}</tbody>
+</table>
+<table class="totals">
+ <tr><td>{_esc(t['goods_net'])}</td>
+     <td class=num>{_eur(order.get('netCents', 0) - shipping.get('netCents', 0))}</td></tr>
+ <tr><td>{_esc(t['delivery'])}</td><td class=num>{_eur(shipping.get('netCents', 0))}</td></tr>
+ <tr><td>{_esc(vat_label)}</td><td class=num>{_eur(order.get('vatCents', 0))}</td></tr>
+ <tr class="grand"><td>{_esc(t['total'])}</td>
+     <td class=num>{_eur(order.get('grossCents', 0))}</td></tr>
+</table>
+{f'<div class="note">{_esc(note)}</div>' if note else ''}
+<h2>{_esc(t['payment'])}</h2>
+{pay_block}
+<footer>{_esc(t['questions'])}: {_esc(SELLER['email'])} &middot; {_esc(SELLER['web'])}</footer>
+</html>
+"""
+
+
+def confirmation_email(
+    order: dict, lang: str = "en", token: str = "", title_for=None
+) -> tuple[str, str, str]:
+    """(subject, plain text, html) for the mail sent when an order is recorded."""
+    lang = lang if lang in T else "en"
+    t = T[lang]
+    ref = order.get("reference", "")
+    prefix = "/zh" if lang == "zh" else ""
+    order_url = f"{SITE_URL}{prefix}/order/?ref={ref}&token={token}"
+    proforma_url = f"{SITE_URL}/api/shop/orders/{ref}/proforma?token={token}&lang={lang}"
+
+    lines = [
+        f"{(title_for(l.get('sku'), lang) if title_for else None) or l.get('title')}"
+        f" x {l.get('quantity')}  {_eur(l.get('gross_cents', l.get('grossCents', 0)))}"
+        for l in order.get("lines", [])
+    ]
+    shipping = order.get("shipping") or {}
+    if shipping.get("grossCents"):
+        lines.append(f"{t['delivery']}  {_eur(shipping['grossCents'])}")
+
+    text = "\n".join(
+        [
+            t["confirm_greeting"],
+            "",
+            t["confirm_body"],
+            "",
+            f"{t['reference']}: {ref}",
+            *lines,
+            f"{t['total']}: {_eur(order.get('grossCents', 0))}",
+            "",
+            f"{t['confirm_view']}: {order_url}",
+            f"{t['confirm_proforma']}: {proforma_url}",
+            "",
+            t["confirm_sign"],
+        ]
+    )
+
+    body_rows = "".join(f"<tr><td>{_esc(l)}</td></tr>" for l in lines)
+    html_body = f"""<!DOCTYPE html><html><meta charset="utf-8">
+<body style="font:14px/1.6 -apple-system,'Segoe UI',system-ui,sans-serif;color:#111">
+<p><strong>{_esc(t['confirm_greeting'])}</strong></p>
+<p>{_esc(t['confirm_body'])}</p>
+<p>{_esc(t['reference'])}: <strong>{_esc(ref)}</strong></p>
+<table style="border-collapse:collapse">{body_rows}</table>
+<p><strong>{_esc(t['total'])}: {_eur(order.get('grossCents', 0))}</strong></p>
+<p><a href="{_esc(order_url)}">{_esc(t['confirm_view'])}</a><br>
+<a href="{_esc(proforma_url)}">{_esc(t['confirm_proforma'])}</a></p>
+<p style="color:#666">{_esc(t['confirm_sign'])}</p>
+</body></html>"""
+
+    return t["confirm_subject"].format(ref=ref), text, html_body

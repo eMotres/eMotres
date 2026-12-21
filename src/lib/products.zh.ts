@@ -9,7 +9,10 @@
 // Nothing here is imported by the English pages, so their output is unchanged.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { DynoTest, MotorComparison, Product, getProductBySlug } from './products';
+// Types are imported separately so Node's type stripping can erase them:
+// scripts/export-catalogue.ts runs this file directly, with no bundler.
+import type { DynoTest, MotorComparison, Product } from './products.ts';
+import { getProductBySlug } from './products.ts';
 
 /** Everything in a dyno test except the measured points (which are language-neutral). */
 export type DynoTestZh = Omit<DynoTest, 'points'>;

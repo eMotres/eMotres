@@ -30,7 +30,8 @@ Path(os.environ["SHOP_CATALOGUE_PATH"]).write_text(
             "items": [
                 {
                     "sku": "CIANO14 40_12",
-                    "title": "CIANO14 40_12",
+                    "title": "CIANO14 40_12 — Compact High-Torque Motor",
+                    "titleZh": "CIANO14 40_12 — 紧凑型高扭矩电机",
                     "priceNetEur": 150,
                     "erpSku": "CIANO14 40_12",
                     "leadTime": "made to order (~1.5 months)",
@@ -44,7 +45,8 @@ Path(os.environ["SHOP_CATALOGUE_PATH"]).write_text(
                 },
                 {
                     "sku": "CIANO14 40_20",
-                    "title": "CIANO14 40_20",
+                    "title": "CIANO14 40_20 — High-Voltage Compact Motor",
+                    "titleZh": "CIANO14 40_20 — 高压紧凑型电机",
                     "priceNetEur": None,
                     "erpSku": "CIANO14 40_20",
                     "leadTime": "made to order (~1.5 months)",
@@ -299,9 +301,12 @@ class Orders(unittest.TestCase):
             rows = conn.execute(
                 "SELECT kind, attempts, done_at FROM outbox WHERE order_id = ?", (order_id,)
             ).fetchall()
-        self.assertEqual(len(rows), 1)
-        self.assertEqual(rows[0]["kind"], "order.created")
-        self.assertIsNone(rows[0]["done_at"])
+        kinds = sorted(r["kind"] for r in rows)
+        # One hand-off to the ERP and one confirmation to the customer — and
+        # the replay adds neither a second order nor a second of either.
+        self.assertEqual(kinds, ["order.confirmation", "order.created"])
+        created = next(r for r in rows if r["kind"] == "order.created")
+        self.assertIsNone(created["done_at"])
 
 
 class Outbox(unittest.TestCase):
@@ -310,9 +315,9 @@ class Outbox(unittest.TestCase):
         with fake_shipping():
             svc.create_order(body)
 
-        # No ERP is configured, so every push fails.
-        sent = svc.run_outbox_once()
-        self.assertEqual(sent, 0)
+        # No ERP is configured, so the ERP push fails. (The confirmation in the
+        # same sweep does not: with mail off it is logged, not retried.)
+        svc.run_outbox_once()
 
         with svc.connect() as conn:
             row = conn.execute(
@@ -687,6 +692,123 @@ class VatIdIsCheckedNotBelieved(unittest.TestCase):
             order["grossCents"],
             "lines plus carriage must equal the total",
         )
+
+
+class OrderDocuments(unittest.TestCase):
+    def _order(self, country="SI", customer_type="consumer", vat_id=None, ref="doc-0001"):
+        body = cart(country=country, customer_type=customer_type, vat_id=vat_id)
+        body["requestId"] = f"documents-{ref}"
+        body["customer"] = {
+            **CUSTOMER,
+            "company": "Example GmbH",
+            "vatId": vat_id,
+            "address": {"line1": "Teststrasse 1", "postcode": "10115",
+                        "city": "Berlin", "country": country},
+        }
+        with fake_shipping(), fake_vies("valid", country):
+            created = svc.create_order(body)
+        return svc.get_order(created["reference"], created["accessToken"])
+
+    def test_the_proforma_says_it_is_not_an_invoice(self):
+        # It is a request for payment. The invoice comes from the ERP, which
+        # owns the numbering sequence and the VAT reporting.
+        page = svc.documents.proforma_html(self._order(ref="0001"), "en")
+        self.assertIn("not a tax invoice", page)
+        self.assertIn("Proforma invoice", page)
+
+    def test_it_adds_up_to_what_was_ordered(self):
+        order = self._order(ref="0002")
+        page = svc.documents.proforma_html(order, "en")
+        self.assertIn(svc.documents._eur(order["grossCents"]), page)
+        self.assertIn(order["reference"], page)
+
+    def test_an_intra_eu_business_sale_cites_article_138_not_196(self):
+        # Article 196 is the reverse charge for SERVICES. We ship goods, and
+        # the wrong citation on an exempt invoice is the auditor's first find.
+        note = svc.documents.exemption_note("eu-business-reverse-charge", "en")
+        self.assertIn("138(1)", note)
+        self.assertNotIn("196", note)
+        self.assertIn("46. člena ZDDV-1", note)
+
+    def test_an_export_cites_article_146(self):
+        note = svc.documents.exemption_note("export", "en")
+        self.assertIn("146", note)
+        self.assertIn("52. člena ZDDV-1", note)
+
+    def test_a_domestic_sale_carries_no_exemption_clause(self):
+        self.assertEqual(svc.documents.exemption_note("domestic", "en"), "")
+
+    def test_it_never_invents_bank_details(self):
+        # A proforma with a guessed IBAN sends a customer's money to a stranger.
+        order = self._order(ref="0003")
+        with unittest.mock.patch.dict(svc.documents.BANK, {"iban": ""}):
+            page = svc.documents.proforma_html(order, "en")
+        self.assertNotIn("IBAN", page)
+        self.assertIn("Payment details will be sent", page)
+
+        with unittest.mock.patch.dict(svc.documents.BANK, {"iban": "SI56123456789012345"}):
+            page = svc.documents.proforma_html(order, "en")
+        self.assertIn("SI56123456789012345", page)
+        self.assertIn(order["reference"], page)
+
+    def test_the_chinese_document_names_the_product_in_chinese(self):
+        # The order line keeps the title it was sold under, which is English.
+        # The document is for the customer, so it uses the catalogue's own
+        # Chinese name instead.
+        order = self._order(ref="0008")
+        page = svc.documents.proforma_html(order, "zh", svc.catalogue_title)
+        self.assertIn("紧凑型高扭矩电机", page)
+        english = svc.documents.proforma_html(order, "en", svc.catalogue_title)
+        self.assertIn("Compact High-Torque Motor", english)
+
+    def test_a_document_prints_the_country_name_not_its_code(self):
+        order = self._order(country="DE", ref="0007")
+        page = svc.documents.proforma_html(order, "en")
+        self.assertIn("Germany", page)
+        zh = svc.documents.proforma_html(order, "zh")
+        self.assertIn("德国", zh)
+
+    def test_an_unknown_country_code_falls_back_to_the_code(self):
+        self.assertEqual(svc.documents.country_name("ZZ", "en"), "ZZ")
+
+    def test_the_chinese_proforma_is_chinese(self):
+        page = svc.documents.proforma_html(self._order(ref="0004"), "zh")
+        self.assertIn("形式发票", page)
+        self.assertIn('lang="zh-CN"', page)
+
+    def test_a_buyer_name_cannot_inject_markup(self):
+        order = self._order(ref="0005")
+        order["customer"]["company"] = '<script>alert(1)</script>'
+        page = svc.documents.proforma_html(order, "en")
+        self.assertNotIn("<script>", page)
+        self.assertIn("&lt;script&gt;", page)
+
+    def test_the_confirmation_links_to_the_order_and_the_proforma(self):
+        order = self._order(ref="0006")
+        subject, text, html_body = svc.documents.confirmation_email(order, "en", "tok123")
+        self.assertIn(order["reference"], subject)
+        self.assertIn("/order/?ref=", text)
+        self.assertIn("/proforma?token=tok123", text)
+        self.assertIn(order["reference"], html_body)
+
+
+class MailIsOffUntilSwitchedOn(unittest.TestCase):
+    def test_it_does_not_send_by_default(self):
+        self.assertFalse(svc.mailer.configured())
+        self.assertIn("off", svc.mailer.describe())
+
+    def test_sending_with_mail_off_raises_rather_than_pretending(self):
+        with self.assertRaises(svc.mailer.MailError):
+            svc.mailer.send("someone@example.com", "s", "t")
+
+    def test_a_confirmation_with_mail_off_is_logged_not_retried(self):
+        # Queueing a year of confirmations to fire the day SMTP is configured
+        # would be worse than not sending them.
+        error = svc.send_confirmation(
+            {"reference": "EM-000000-XXXXXX", "token": "t", "email": "a@b.com",
+             "locale": "en"}
+        )
+        self.assertIsNone(error)
 
 
 class ViesParsing(unittest.TestCase):

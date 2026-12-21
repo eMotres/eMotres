@@ -1,0 +1,182 @@
+{
+  "generatedAt": "2026-12-21T15:26:01.218Z",
+  "source": "src/lib/countries.ts",
+  "countries": {
+    "SI": {
+      "en": "Slovenia",
+      "zh": "斯洛文尼亚"
+    },
+    "AT": {
+      "en": "Austria",
+      "zh": "奥地利"
+    },
+    "BE": {
+      "en": "Belgium",
+      "zh": "比利时"
+    },
+    "BG": {
+      "en": "Bulgaria",
+      "zh": "保加利亚"
+    },
+    "HR": {
+      "en": "Croatia",
+      "zh": "克罗地亚"
+    },
+    "CY": {
+      "en": "Cyprus",
+      "zh": "塞浦路斯"
+    },
+    "CZ": {
+      "en": "Czechia",
+      "zh": "捷克"
+    },
+    "DK": {
+      "en": "Denmark",
+      "zh": "丹麦"
+    },
+    "EE": {
+      "en": "Estonia",
+      "zh": "爱沙尼亚"
+    },
+    "FI": {
+      "en": "Finland",
+      "zh": "芬兰"
+    },
+    "FR": {
+      "en": "France",
+      "zh": "法国"
+    },
+    "DE": {
+      "en": "Germany",
+      "zh": "德国"
+    },
+    "GR": {
+      "en": "Greece",
+      "zh": "希腊"
+    },
+    "HU": {
+      "en": "Hungary",
+      "zh": "匈牙利"
+    },
+    "IE": {
+      "en": "Ireland",
+      "zh": "爱尔兰"
+    },
+    "IT": {
+      "en": "Italy",
+      "zh": "意大利"
+    },
+    "LV": {
+      "en": "Latvia",
+      "zh": "拉脱维亚"
+    },
+    "LT": {
+      "en": "Lithuania",
+      "zh": "立陶宛"
+    },
+    "LU": {
+      "en": "Luxembourg",
+      "zh": "卢森堡"
+    },
+    "MT": {
+      "en": "Malta",
+      "zh": "马耳他"
+    },
+    "NL": {
+      "en": "Netherlands",
+      "zh": "荷兰"
+    },
+    "PL": {
+      "en": "Poland",
+      "zh": "波兰"
+    },
+    "PT": {
+      "en": "Portugal",
+      "zh": "葡萄牙"
+    },
+    "RO": {
+      "en": "Romania",
+      "zh": "罗马尼亚"
+    },
+    "SK": {
+      "en": "Slovakia",
+      "zh": "斯洛伐克"
+    },
+    "ES": {
+      "en": "Spain",
+      "zh": "西班牙"
+    },
+    "SE": {
+      "en": "Sweden",
+      "zh": "瑞典"
+    },
+    "CH": {
+      "en": "Switzerland",
+      "zh": "瑞士"
+    },
+    "GB": {
+      "en": "United Kingdom",
+      "zh": "英国"
+    },
+    "NO": {
+      "en": "Norway",
+      "zh": "挪威"
+    },
+    "RS": {
+      "en": "Serbia",
+      "zh": "塞尔维亚"
+    },
+    "TR": {
+      "en": "Türkiye",
+      "zh": "土耳其"
+    },
+    "UA": {
+      "en": "Ukraine",
+      "zh": "乌克兰"
+    },
+    "US": {
+      "en": "United States",
+      "zh": "美国"
+    },
+    "CA": {
+      "en": "Canada",
+      "zh": "加拿大"
+    },
+    "AE": {
+      "en": "United Arab Emirates",
+      "zh": "阿联酋"
+    },
+    "IN": {
+      "en": "India",
+      "zh": "印度"
+    },
+    "CN": {
+      "en": "China",
+      "zh": "中国"
+    },
+    "JP": {
+      "en": "Japan",
+      "zh": "日本"
+    },
+    "KR": {
+      "en": "South Korea",
+      "zh": "韩国"
+    },
+    "SG": {
+      "en": "Singapore",
+      "zh": "新加坡"
+    },
+    "AU": {
+      "en": "Australia",
+      "zh": "澳大利亚"
+    },
+    "NZ": {
+      "en": "New Zealand",
+      "zh": "新西兰"
+    },
+    "BR": {
+      "en": "Brazil",
+      "zh": "巴西"
+    }
+  }
+}

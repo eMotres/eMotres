@@ -32,7 +32,9 @@ import uuid
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+import documents
 import eurosender
+import mailer
 import vies
 
 # --------------------------------------------------------------------------
@@ -778,6 +780,15 @@ def create_order(data: dict, identity: dict | None = None) -> dict:
                 ),
             )
         enqueue(conn, order_id, "order.created", {"reference": reference, **quote})
+        # The confirmation is queued, not sent inline: a slow or unreachable
+        # mail server must not fail an order that is already recorded.
+        enqueue(
+            conn,
+            order_id,
+            "order.confirmation",
+            {"reference": reference, "token": token, "email": email,
+             "locale": str(customer.get("locale") or "en")},
+        )
 
     return {"reference": reference, "accessToken": token, "replay": False}
 
@@ -813,6 +824,9 @@ def get_order(reference: str, token: str) -> dict | None:
     customer = json.loads(row["customer"])
     return {
         "reference": row["reference"],
+        # The buyer's own details, behind their own token: the proforma has to
+        # be addressed to somebody.
+        "customer": customer,
         "status": row["status"],
         # The delivery country, so the page can explain the VAT in the
         # customer's own language instead of echoing our English reason.
@@ -845,11 +859,52 @@ def push_event(row: sqlite3.Row) -> str | None:
     try:
         if row["kind"] == "order.created":
             erp_call("POST", "/sales-orders", payload)
+        elif row["kind"] == "order.confirmation":
+            return send_confirmation(payload)
         else:
             log.warning("no ERP mapping for event %s — leaving it queued", row["kind"])
             return f"unmapped event kind {row['kind']}"
     except ErpError as exc:
         return str(exc)
+    return None
+
+
+def catalogue_title(sku: str, lang: str) -> str | None:
+    """The product's name in the document's language, from the catalogue."""
+    item = CATALOGUE.get(sku) if CATALOGUE else None
+    if not item:
+        return None
+    return item.get("titleZh") if lang == "zh" else item.get("title")
+
+
+def send_confirmation(payload: dict) -> str | None:
+    """
+    Mail the customer their order. Returns an error string to retry, or None.
+
+    With mail switched off this is not an error and not a retry: the order is
+    recorded and has reached the ERP, and queueing a year of confirmations to
+    fire the day someone sets SMTP_USER would be worse than not sending them.
+    It is logged loudly instead.
+    """
+    if not mailer.configured():
+        log.warning(
+            "order %s: confirmation NOT sent, mail is %s",
+            payload.get("reference"), mailer.describe(),
+        )
+        return None
+
+    order = get_order(payload["reference"], payload["token"])
+    if order is None:
+        log.error("order %s vanished before its confirmation", payload.get("reference"))
+        return None
+
+    subject, text, html_body = documents.confirmation_email(
+        order, payload.get("locale", "en"), payload.get("token", ""), catalogue_title
+    )
+    try:
+        mailer.send(payload["email"], subject, text, html_body)
+    except mailer.MailError as exc:
+        return f"mail: {exc}"
     return None
 
 
@@ -923,6 +978,18 @@ class ShopHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(raw)
 
+    def _send_html(self, code: int, body: str) -> None:
+        raw = body.encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(raw)))
+        # A document addressed to one person, reachable only with their token.
+        self.send_header("Cache-Control", "private, no-store")
+        self.send_header("X-Robots-Tag", "noindex, nofollow")
+        self._cors()
+        self.end_headers()
+        self.wfile.write(raw)
+
     def _read_json(self) -> dict:
         try:
             length = int(self.headers.get("Content-Length", "0"))
@@ -952,7 +1019,12 @@ class ShopHandler(BaseHTTPRequestHandler):
         path = path.rstrip("/") or "/"
 
         if path == "/api/shop/health":
-            self._send(200, {"ok": True, "signInAvailable": sso_available()})
+            self._send(200, {
+                "ok": True,
+                "signInAvailable": sso_available(),
+                "mail": mailer.describe(),
+                "bankDetails": documents.bank_configured(),
+            })
             return
 
         if path == "/api/shop/me":
@@ -969,6 +1041,20 @@ class ShopHandler(BaseHTTPRequestHandler):
         if path == "/api/shop/catalogue":
             CATALOGUE.reload()
             self._send(200, {"items": CATALOGUE.all()})
+            return
+
+        if path.startswith("/api/shop/orders/") and path.endswith("/proforma"):
+            reference = urllib.parse.unquote(
+                path[len("/api/shop/orders/"):-len("/proforma")]
+            )
+            query = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+            token = (query.get("token") or [""])[0]
+            lang = (query.get("lang") or ["en"])[0]
+            order = get_order(reference, token)
+            if order is None:
+                self._send(404, {"error": "not found"})
+                return
+            self._send_html(200, documents.proforma_html(order, lang, catalogue_title))
             return
 
         if path.startswith("/api/shop/orders/"):
