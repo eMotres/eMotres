@@ -686,7 +686,12 @@ def build_quote(data: dict) -> dict:
     raw_vat_id = str(data.get("vatId", "")).strip()
     if len(raw_vat_id) > 32:
         raise Invalid("vatId is too long to be a VAT number")
-    vat_check: dict | None = None
+    # A consumer gives no VAT number, and "no number" is one of the four
+    # answers the ERP accepts — an absent field is not. Say it plainly.
+    vat_check: dict = {
+        "status": "not-provided", "country": None, "number": None,
+        "name": None, "address": None, "detail": None, "cached": False,
+    }
     vat_id_validated: bool | None = None
     if customer_type == "business" and raw_vat_id:
         vat_check = vies_status(raw_vat_id)

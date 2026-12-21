@@ -636,7 +636,10 @@ class VatIdIsCheckedNotBelieved(unittest.TestCase):
         body = cart(country="DE", customer_type="consumer", vat_id="DE123456789")
         with fake_shipping(), fake_vies("valid", "DE"):
             q = svc.build_quote(body)
-        self.assertIsNone(q["vatIdCheck"])
+        # A consumer's VAT number buys nothing: the check is not even run, and
+        # the answer says so in the one word the ERP accepts for it.
+        self.assertEqual(q["vatIdCheck"]["status"], "not-provided")
+        self.assertIsNone(q["vatIdCheck"]["number"])
         self.assertEqual(q["vatTreatment"]["kind"], "eu-consumer-origin")
 
     def test_a_decided_answer_is_cached_and_an_unverified_one_is_not(self):
