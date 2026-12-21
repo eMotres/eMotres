@@ -1029,3 +1029,32 @@ class ViesParsing(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
+
+
+class StockView(unittest.TestCase):
+    """What the page is allowed to say about availability."""
+
+    def test_unknown_stock_is_not_zero(self):
+        # An ERP that cannot be read must leave the page silent, never print
+        # "0 in stock" and talk a customer out of ordering.
+        with unittest.mock.patch.object(svc, "erp_on_hand", return_value=None):
+            svc._stock_cache.clear()
+            items = svc.stock_view()
+        self.assertTrue(items)
+        self.assertTrue(all(i["onHand"] is None for i in items))
+
+    def test_quantity_is_read_from_qty_or_quantity(self):
+        for field in ("qty", "quantity"):
+            with self.subTest(field=field):
+                with unittest.mock.patch.object(
+                    svc, "erp_call",
+                    return_value=[{"sku": "CIANO14 40_12", field: 3}],
+                ):
+                    self.assertEqual(svc.erp_on_hand("CIANO14 40_12"), 3.0)
+
+    def test_stock_is_cached(self):
+        svc._stock_cache.clear()
+        with unittest.mock.patch.object(svc, "erp_on_hand", return_value=2.0) as call:
+            svc.stock_of("CIANO14 40_12")
+            svc.stock_of("CIANO14 40_12")
+        self.assertEqual(call.call_count, 1)

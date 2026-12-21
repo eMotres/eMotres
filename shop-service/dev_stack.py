@@ -41,6 +41,7 @@ import sys
 import tempfile
 import threading
 import time
+import urllib.parse
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -93,6 +94,19 @@ VIES_KNOWN = {
     ("SI", "22399933"): {"name": "MOTRES D.O.O.", "address": "KOTNIKOVA ULICA 34, 1000 LJUBLJANA"},
     ("DE", "123456789"): {"name": "EXAMPLE GMBH", "address": "TESTSTRASSE 1, 10115 BERLIN"},
     ("AT", "U12345678"): {"name": "BEISPIEL GMBH", "address": "TESTGASSE 1, 1010 WIEN"},
+}
+
+
+# What the ERP stand-in says is on the shelf. Override from the shell to see
+# the product page with and without a stock line:
+#   DEV_STOCK="CIANO14 40_12=4,CIANO14 40_20=0" python dev_stack.py
+DEV_STOCK = {
+    sku.strip(): float(qty)
+    for sku, _, qty in (
+        part.partition("=")
+        for part in os.environ.get("DEV_STOCK", "CIANO14 40_12=0,CIANO14 40_20=0").split(",")
+        if part.strip()
+    )
 }
 
 
@@ -155,6 +169,18 @@ class Stub(BaseHTTPRequestHandler):
             return
         if self.role == "erp" and self.path.startswith("/received"):
             self._json(200, {"count": len(RECEIVED), "orders": RECEIVED})
+            return
+        if self.role == "erp" and self.path.startswith("/inventory/on-hand"):
+            # Same shape as the real ERP's shop module: [{"sku", "qty"}], and
+            # an unknown sku is simply absent. DEV_STOCK lets a run show the
+            # page both ways — empty shelf and goods in stock.
+            query = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+            rows = [
+                {"sku": sku, "qty": float(DEV_STOCK.get(sku, 0))}
+                for sku in query.get("sku", [])
+                if sku in DEV_STOCK
+            ]
+            self._json(200, rows)
             return
         self._json(404, {"error": "not here"})
 

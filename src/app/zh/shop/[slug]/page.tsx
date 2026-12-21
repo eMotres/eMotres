@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { products } from '@/lib/products';
 import { categoryZh, getProductZhBySlug, productPriceZh, productTitleZh } from '@/lib/products.zh';
 import DynoTests from '@/components/DynoTests';
+import StockLine from '@/components/StockLine';
 import MotorComparisonSection from '@/components/MotorComparison';
 import BuyButton from '@/components/BuyButton';
 import AddToCart from '@/components/AddToCart';
@@ -188,9 +189,9 @@ export default async function ProductPageZh({ params }: { params: Promise<{ slug
               )}
 
 
-              {/* A stock count belongs here once there is stock to count
-                  (owner, 2026-12-21). Until then the page promises nothing
-                  about a date, and the price shown is the price. */}
+              {/* The stock count the owner asked for, read from the ERP in the
+                  browser. It prints nothing until there is something to print. */}
+              <StockLine sku={product.sku} locale="zh" />
             </div>
 
             {product.keyClaim && (

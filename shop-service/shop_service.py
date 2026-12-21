@@ -398,13 +398,54 @@ def erp_on_hand(sku: str) -> float | None:
         return None
     if isinstance(rows, dict):
         rows = rows.get("items", [])
-    total = 0.0
+    # The ERP's shop module answers [{"sku": ..., "qty": 0.0}]; other callers
+    # and the development stand-in say "quantity". Accept either, and treat a
+    # row we cannot read as unknown rather than as nothing in stock.
+    total = None
     for row in rows or []:
+        if not isinstance(row, dict):
+            continue
+        value = row.get("qty", row.get("quantity"))
         try:
-            total += float(row.get("quantity", 0))
+            total = (total or 0.0) + float(value)
         except (TypeError, ValueError):
             continue
     return total
+
+
+# A page view must not become an ERP request: the number moves when goods are
+# received, not by the second. None is remembered too — an ERP that is down
+# should not be asked again by every visitor.
+STOCK_TTL = 120.0
+_stock_cache: dict[str, tuple[float, float | None]] = {}
+_stock_lock = threading.Lock()
+
+
+def stock_of(sku: str) -> float | None:
+    now = time.time()
+    with _stock_lock:
+        hit = _stock_cache.get(sku)
+        if hit and now - hit[0] < STOCK_TTL:
+            return hit[1]
+    value = erp_on_hand(sku)
+    with _stock_lock:
+        _stock_cache[sku] = (now, value)
+    return value
+
+
+def stock_view() -> list[dict]:
+    """What the shop may say about availability, for the sellable products.
+
+    `onHand` is null when the ERP could not be read, and that is NOT zero: the
+    page shows a quantity only for a positive number, so a silent ERP shows
+    nothing rather than "out of stock".
+    """
+    items = []
+    for item in (CATALOGUE.all() if CATALOGUE else []):
+        if item.get("priceNetEur") is None:
+            continue
+        items.append({"sku": item["sku"], "onHand": stock_of(item["sku"])})
+    return items
 
 
 # --------------------------------------------------------------------------
@@ -1241,6 +1282,11 @@ class ShopHandler(BaseHTTPRequestHandler):
                 self._send(200, {"signedIn": True, "account": identity_from_token(token)})
             except AuthError as exc:
                 self._send(401, {"error": str(exc)})
+            return
+
+        if path == "/api/shop/stock":
+            CATALOGUE.reload()
+            self._send(200, {"items": stock_view()})
             return
 
         if path == "/api/shop/catalogue":
