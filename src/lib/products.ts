@@ -166,10 +166,12 @@ export const products: Product[] = [
     imageUrl: '/ciano14-40-12-v2.png',
     category: 'Air-cooled',
     technology: 'AeroStator Core',
-    // Peak electrical power measured on the dynamometer (1402 W at 14,524 rpm,
-    // see dynoTest below). Was "4 kW", which matched neither the bench sweep nor
-    // the continuous shaft figure in keyClaim. Corrected by the owner 2026-12-21.
-    power: '1.4 kW',
+    // Highest SHAFT power ever measured on this motor: 1,461 W at 14,255 rpm on
+    // the FOURnamics nCTRL bench. The same quantity is quoted for the 40_20, so
+    // the two can be compared; before 2026-12-21 this said 1.4 kW (peak
+    // electrical input of one sweep) while the 40_20 said 1.11 kW (simulated
+    // shaft), which made the shorter motor look like the stronger one.
+    power: '1.46 kW',
     status: 'Pre-production samples — ready within one month',
     description: 'The CIANO14 40_12 is a compact precision motor built on the AeroStator Core platform. Tangential magnet polarization delivers exceptional torque density in a minimal footprint — ideal for racing UAVs and precision aerial systems.',
     applications: 'Racing drones, precision UAVs, light aerial robotics. Compatible with 10″–12″ propellers.',
@@ -327,7 +329,10 @@ export const products: Product[] = [
     imageUrl: '/ciano14-40-20.png',
     category: 'Air-cooled',
     technology: 'AeroStator Core',
-    power: '1.11 kW',
+    // Highest measured shaft power, FOC at 48 V (1,631 W at 14,314 rpm). The
+    // simulated rating of 1.11 kW is the thermally limited continuous point and
+    // stays in the description and the table below, where it says "simulation".
+    power: '1.63 kW',
     status: 'Pre-production samples — ready within one month',
     description: 'The CIANO14 40_20 is the longer-stack version of the CIANO14 40_12: the same 40 mm, 14-pole / 12-slot AeroStator Core motor with a 20 mm stack instead of 12 mm, for 1.11 kW at the rated point and 1.42 kW at the peak point (simulation, bench test pending).',
     applications: 'Propeller applications.',
