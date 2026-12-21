@@ -187,6 +187,28 @@ embedded fonts and a library, and this service has no dependencies by design.
 The page prints to PDF from any browser, and the document an accountant files
 is the ERP's invoice.
 
+## Checking the whole path before switching it on
+
+`acceptance.py` walks a purchase from end to end against a running
+`dev_stack.py` and prints every step with the figure it expects:
+
+```
+python dev_stack.py        # one terminal
+python acceptance.py       # another
+```
+
+The unit tests prove each piece with the rest faked out; this proves the
+pieces are wired to each other — a real request to the real service, which
+calls the carrier, the VAT check and the ERP, and writes a real database.
+50 checks, covering the catalogue, VAT at home and across the border, a VAT
+id that does not exist, what the shop refuses to sell, the order and its
+replay, the documents in both languages, the ERP hand-off and the whole
+withdrawal. Run it before turning the shop on, and after touching anything
+in it.
+
+The stand-ins are all local, VIES included: an acceptance run must not send
+somebody else's VAT number to the Commission every time it executes.
+
 ## Withdrawal from the contract
 
 A consumer who buys here can withdraw within 14 days, and Slovenian law is

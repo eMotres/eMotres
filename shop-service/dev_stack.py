@@ -49,6 +49,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SHOP_PORT = int(os.environ.get("DEV_SHOP_PORT", "8099"))
 CARRIER_PORT = int(os.environ.get("DEV_CARRIER_PORT", "8097"))
 ERP_PORT = int(os.environ.get("DEV_ERP_PORT", "8098"))
+VIES_PORT = int(os.environ.get("DEV_VIES_PORT", "8096"))
 
 # A fallback parcel for a priced product that has none. Both 40-series motors
 # now carry their own (bare weight + 20 g, the owner's rule of 2026-12-21), so
@@ -83,6 +84,16 @@ CARRIER_RATE = {
 }
 
 RECEIVED: list[dict] = []
+
+# What the stand-in VIES says. Anything else is "not valid", which is also what
+# the real service says about an invented number. Using the real VIES for an
+# acceptance run would mean sending somebody else's VAT number to the
+# Commission every time the suite runs.
+VIES_KNOWN = {
+    ("SI", "22399933"): {"name": "MOTRES D.O.O.", "address": "KOTNIKOVA ULICA 34, 1000 LJUBLJANA"},
+    ("DE", "123456789"): {"name": "EXAMPLE GMBH", "address": "TESTSTRASSE 1, 10115 BERLIN"},
+    ("AT", "U12345678"): {"name": "BEISPIEL GMBH", "address": "TESTGASSE 1, 1010 WIEN"},
+}
 
 
 class Stub(BaseHTTPRequestHandler):
@@ -129,6 +140,19 @@ class Stub(BaseHTTPRequestHandler):
         self._json(201, {"id": f"ERP-{len(RECEIVED):04d}"})
 
     def do_GET(self) -> None:  # noqa: N802
+        if self.role == "vies":
+            # /ms/{MS}/vat/{NUM}, the shape the real REST API answers in.
+            parts = [p for p in self.path.split("/") if p]
+            ms, number = (parts[-3], parts[-1]) if len(parts) >= 3 else ("", "")
+            known = VIES_KNOWN.get((ms.upper(), number.upper()))
+            print(f"  >>> VIES asked about {ms}{number} -> {'valid' if known else 'invalid'}")
+            self._json(200, {
+                "countryCode": ms.upper(), "vatNumber": number,
+                "isValid": bool(known), "userError": "VALID" if known else "INVALID",
+                "name": (known or {}).get("name", ""),
+                "address": (known or {}).get("address", ""),
+            })
+            return
         if self.role == "erp" and self.path.startswith("/received"):
             self._json(200, {"count": len(RECEIVED), "orders": RECEIVED})
             return
@@ -184,8 +208,10 @@ def main() -> int:
 
     carrier = serve(CARRIER_PORT, "carrier")
     erp = serve(ERP_PORT, "erp")
+    vies = serve(VIES_PORT, "vies")
     print(f"  carrier stub   http://127.0.0.1:{CARRIER_PORT}  (stands in for Eurosender)")
     print(f"  ERP stub       http://127.0.0.1:{ERP_PORT}/received  (stands in for the ERP)")
+    print(f"  VIES stub      http://127.0.0.1:{VIES_PORT}  (stands in for the Commission)")
 
     env = {
         **os.environ,
@@ -195,6 +221,7 @@ def main() -> int:
         "EUROSENDER_BASE_URL": f"http://127.0.0.1:{CARRIER_PORT}",
         "EUROSENDER_API_KEY": "development-stand-in",
         "ERP_BASE_URL": f"http://127.0.0.1:{ERP_PORT}",
+        "VIES_URL": f"http://127.0.0.1:{VIES_PORT}",
         "ERP_TOKEN": "development-stand-in",
         # Push to the ERP quickly so the hand-off is visible while watching.
         "OUTBOX_INTERVAL": "2",
@@ -221,8 +248,9 @@ def main() -> int:
     print("   production build stays off.)")
     print()
     print("  Then: http://localhost:3000/shop/ciano-40-12/ -> add to cart -> checkout.")
-    print("  VIES is the real one: a real company VAT number will verify, an")
-    print("  invented one will not.")
+    print("  VIES is a stand-in, so an acceptance run never sends somebody")
+    print("  else's VAT number to the Commission. These verify:")
+    print("    SI22399933 (MOTRES), DE123456789, ATU12345678. Anything else does not.")
     print("  Ctrl-C stops everything.")
     print("=============================================================")
 
@@ -231,6 +259,7 @@ def main() -> int:
         shop.terminate()
         carrier.shutdown()
         erp.shutdown()
+        vies.shutdown()
 
     signal.signal(signal.SIGINT, lambda *a: stop())
     try:
