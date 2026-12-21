@@ -166,10 +166,8 @@ export const products: Product[] = [
     imageUrl: '/ciano14-40-12-v2.png',
     category: 'Air-cooled',
     technology: 'AeroStator Core',
-    // CONTINUOUS shaft power, which is what a customer sizes on: 1,014 W held
-    // for 30 minutes in the independent test (see keyClaim). The 40_20 quotes
-    // the same quantity, so the pair can be compared. Peak is higher - 1,461 W
-    // measured on the nCTRL bench - and lives in the table, not the headline.
+    // Electrical input at the continuous bench point, 1,038 W (table below).
+    // The 40_20 quotes the same quantity, 1.4 kW, so the two compare.
     power: '1.0 kW continuous',
     status: 'Pre-production samples — ready within one month',
     description: 'The CIANO14 40_12 is a compact precision motor built on the AeroStator Core platform. Tangential magnet polarization delivers exceptional torque density in a minimal footprint — ideal for racing UAVs and precision aerial systems.',
@@ -328,14 +326,12 @@ export const products: Product[] = [
     imageUrl: '/ciano14-40-20.png',
     category: 'Air-cooled',
     technology: 'AeroStator Core',
-    // CONTINUOUS shaft power, the same quantity as the 40_12's 1.0 kW.
-    // 1.4 kW is the owner's approximation for the longer stack (2026-12-21,
-    // "мы еще не измеряли ее это бут апроксимацией"), not a measurement and
-    // not the simulated rated point of 1,110 W at 13,000 rpm that the table
-    // on the same page still shows. He asked for no footnote about it.
+    // Electrical input at the continuous bench point, 1,343.7 W (table below),
+    // the same quantity as the 40_12's 1.0 kW. The owner picked both points of
+    // the table from the FOC 48 V sweep on 2026-12-21.
     power: '1.4 kW continuous',
     status: 'Pre-production samples — ready within one month',
-    description: 'The CIANO14 40_20 is the longer-stack version of the CIANO14 40_12: the same 40 mm, 14-pole / 12-slot AeroStator Core motor with a 20 mm stack instead of 12 mm, for 1.11 kW at the rated point and 1.42 kW at the peak point (simulation, bench test pending).',
+    description: 'The CIANO14 40_20 is the longer-stack version of the CIANO14 40_12: the same 40 mm, 14-pole / 12-slot AeroStator Core motor with a 20 mm stack instead of 12 mm, for 1,187 W at the shaft at the continuous point and 1,631 W at the peak point, measured on the bench with an FOC controller at 48 V.',
     applications: 'Propeller applications.',
     kvOptions: ['KV 490'],
     voltageOptions: ['36–50 V (12S LiPo)'],
@@ -355,24 +351,34 @@ export const products: Product[] = [
     // Simulation values from the application (die "CIANO14 40 new", configuration L20, coupled EM-thermal points of
     // 2026-10-19): motor only, phase current RMS. The bench sweeps below are a
     // different thing: propeller load, motor + controller, transient steps.
+    // The two points the owner chose from the FOC 48 V bench sweep (2026-12-21)
+    // to stand for continuous and peak. Bench quantities throughout: DC bus
+    // volts and amps, efficiency of motor AND controller together. The
+    // simulated rated point this table used to show (1,110 W shaft at 13,000
+    // rpm, motor only, phase RMS) is gone - it was a different thing measured
+    // a different way, and two of them on one page cannot both be the rating.
     performanceSpecs: {
-      currentLabel: 'Phase current (RMS)',
-      efficiencyLabel: 'Efficiency (motor, simulation)',
-      powerKind: 'shaftSim',
-      torqueSim: true,
+      currentLabel: 'DC current',
+      efficiencyLabel: 'Efficiency (motor + controller, measured)',
+      powerKind: 'input',
+      note: 'Measured on the propeller bench with an FOC controller at 48 V (10x4.5 propeller). Power is electrical input (DC current x bus voltage); shaft power = torque x speed. Steps are a few seconds each and the stand logged no winding temperature, so the continuous point is the owner\u2019s choice of a point the motor runs at, not an endurance result.',
       continuous: {
-        power: '1,110 W',
-        torque: '0.82 Nm',
-        speed: '13,000 rpm',
-        current: '37 A',
-        efficiency: '92.8%',
+        power: '1,344 W',
+        shaftPower: '1,187 W',
+        torque: '0.87 Nm',
+        speed: '13,012 rpm',
+        current: '28.4 A',
+        efficiency: '88.3%',
+        thrust: '4,390 g',
       },
       peak: {
-        power: '1,420 W',
-        torque: '0.94 Nm',
-        speed: '14,400 rpm',
-        current: '42 A',
-        efficiency: '92.5%',
+        power: '1,849 W',
+        shaftPower: '1,631 W',
+        torque: '1.09 Nm',
+        speed: '14,314 rpm',
+        current: '39.6 A',
+        efficiency: '88.2%',
+        thrust: '5,420 g',
       },
     },
     // Two factory-stand sweeps of 2026-12-16 (DET G10-10KGF-5). Short steps,

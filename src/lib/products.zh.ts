@@ -143,8 +143,10 @@ export const productsZh: Record<string, ProductZh> = {
     status: '预生产样机 —— 一个月内可交付',
     priceBadge: '预生产样机',
     description:
-      'CIANO14 40_20 是 CIANO14 40_12 的加长铁芯版本：同样是 40 mm、14 极 / 12 槽的 AeroStator Core 电机，铁芯长度由 12 mm 增至 20 mm，额定点功率 1.11 kW，峰值点功率 1.42 kW（仿真值，台架测试待进行）。',
+      'CIANO14 40_20 是 CIANO14 40_12 的加长铁芯版本：同样是 40 mm、14 极 / 12 槽的 AeroStator Core 电机，铁芯长度由 12 mm 增至 20 mm；在 48 V FOC 控制器台架实测中，持续工作点轴功率 1,187 W，峰值点轴功率 1,631 W。',
     applications: '螺旋桨应用。',
+    performanceNote:
+      '数据为 48 V FOC 控制器螺旋桨台架实测（10×4.5 螺旋桨）。功率为电输入功率（直流电流 × 母线电压），轴功率 = 扭矩 × 转速。每个台阶仅持续数秒，台架未记录绕组温度，因此「持续」一栏是所选的工作点，而非耐久试验结果。',
     specs: [
       { label: 'SKU', value: 'CIANO14 40_20' },
       { label: '槽极配置', value: '14 极 / 12 槽' },
