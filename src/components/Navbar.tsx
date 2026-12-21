@@ -28,6 +28,13 @@ const Navbar = () => {
   const contactHref = locale === 'zh' ? '/zh/contact-us' : '/contact-us';
   const quoteHref = locale === 'zh' ? '/zh/get-a-quote' : '/get-a-quote';
 
+  // Product pages carry their own call to action and, once the shop is live,
+  // a cart — so the header's quote button is dropped there to leave one clear
+  // next step (owner, 2026-12-21). It stays everywhere else, the /shop listing
+  // included. trailingSlash is on, hence the trimming.
+  const path = (pathname || '/').replace(/\/+$/, '');
+  const isProductPage = /^(?:\/zh)?\/shop\/[^/]+$/.test(path);
+
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8);
     window.addEventListener('scroll', onScroll, { passive: true });
@@ -68,12 +75,14 @@ const Navbar = () => {
             >
               {t.contact}
             </Link>
-            <Link
-              href={quoteHref}
-              className="text-sm font-semibold bg-brand text-white px-4 py-2 rounded-lg hover:bg-brand-dark transition-colors"
-            >
-              {t.quote}
-            </Link>
+            {!isProductPage && (
+              <Link
+                href={quoteHref}
+                className="text-sm font-semibold bg-brand text-white px-4 py-2 rounded-lg hover:bg-brand-dark transition-colors"
+              >
+                {t.quote}
+              </Link>
+            )}
           </div>
 
           {/* Mobile hamburger */}
@@ -118,13 +127,15 @@ const Navbar = () => {
             >
               {t.contact}
             </Link>
-            <Link
-              href={quoteHref}
-              onClick={() => setIsOpen(false)}
-              className="mt-2 text-sm font-semibold bg-brand text-white text-center px-4 py-2.5 rounded-lg hover:bg-brand-dark transition-colors"
-            >
-              {t.quote}
-            </Link>
+            {!isProductPage && (
+              <Link
+                href={quoteHref}
+                onClick={() => setIsOpen(false)}
+                className="mt-2 text-sm font-semibold bg-brand text-white text-center px-4 py-2.5 rounded-lg hover:bg-brand-dark transition-colors"
+              >
+                {t.quote}
+              </Link>
+            )}
           </div>
         </div>
       )}

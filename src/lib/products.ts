@@ -128,10 +128,15 @@ export const products: Product[] = [
     priceComingSoon: 'Series price €60 — coming soon at production volume.',
     keyClaim: '8 kW/kg — more than 3× the continuous power and thrust of any comparable 3115-class motor.',
     inStock: false, // → set true + add stripePaymentLink to sell CIANO14 directly (see src/lib/store.ts)
+    // €150 is the NET price, excluding VAT (confirmed by the owner 2026-12-21).
+    priceNetEur: 150,
     imageUrl: '/ciano14-40-12.png',
     category: 'Air-cooled',
     technology: 'AeroStator Core',
-    power: '4 kW',
+    // Peak electrical power measured on the dynamometer (1402 W at 14,524 rpm,
+    // see dynoTest below). Was "4 kW", which matched neither the bench sweep nor
+    // the page's own 8 kW/kg claim at 0.125 kg. Corrected by the owner 2026-12-21.
+    power: '1.4 kW',
     status: 'Engineering samples — made to order (~1.5 months)',
     description: 'The CIANO14 40_12 is a compact precision motor built on the AeroStator Core platform. Tangential magnet polarization delivers exceptional torque density in a minimal footprint — ideal for racing UAVs and precision aerial systems.',
     applications: 'Racing drones, precision UAVs, light aerial robotics. Compatible with 10″–12″ propellers.',

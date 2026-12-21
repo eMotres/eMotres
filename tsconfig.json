@@ -10,6 +10,10 @@
     "module": "esnext",
     "moduleResolution": "bundler",
     "resolveJsonModule": true,
+    // Tests run on Node's own runner, which strips the types but resolves ESM
+    // strictly and so needs the explicit ".ts" in the import. Safe here because
+    // noEmit is on: nothing is compiled, Next bundles the app itself.
+    "allowImportingTsExtensions": true,
     "isolatedModules": true,
     "jsx": "react-jsx",
     "incremental": true,
