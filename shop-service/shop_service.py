@@ -292,6 +292,22 @@ CREATE TABLE IF NOT EXISTS outbox (
 
 CREATE INDEX IF NOT EXISTS outbox_pending ON outbox(done_at, next_try_at);
 
+-- A withdrawal from the contract (ZVPot-1 art. 134, the EU 14-day right).
+-- Kept as its own record rather than only a status on the order, because the
+-- law wants the consumer told back exactly WHAT they submitted and WHEN
+-- (art. 138.a(4)) — so the submitted text and timestamp have to survive
+-- verbatim, not be reconstructed later from an order that has moved on.
+CREATE TABLE IF NOT EXISTS withdrawals (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    order_id     INTEGER NOT NULL UNIQUE REFERENCES orders(id),
+    name         TEXT NOT NULL,
+    email        TEXT NOT NULL,
+    note         TEXT,
+    statement    TEXT NOT NULL,           -- what the consumer submitted, verbatim
+    statutory    INTEGER NOT NULL,        -- 1 = the consumer right, 0 = a business asking
+    submitted_at TEXT NOT NULL            -- date AND time: the law asks for both
+);
+
 -- What VIES answered about a VAT id, so a customer editing their cart does not
 -- hammer the Commission's service on every keystroke. Only decided answers are
 -- stored: an "unverified" is not cached, because the next attempt may succeed.
@@ -711,6 +727,14 @@ def create_order(data: dict, identity: dict | None = None) -> dict:
         if identity.get("name") and not customer.get("name"):
             customer["name"] = identity["name"]
 
+    # Whether the buyer is a consumer decides whether the statutory right of
+    # withdrawal exists at all — and that question gets asked after delivery,
+    # when the cart is long gone. Keep the answer with the order.
+    customer["customerType"] = (
+        "business" if str(data.get("customerType", "consumer")).strip() == "business"
+        else "consumer"
+    )
+
     email = str(customer.get("email", "")).strip()
     if not EMAIL_RE.match(email):
         raise Invalid("a valid customer email is required")
@@ -821,6 +845,10 @@ def get_order(reference: str, token: str) -> dict | None:
             " FROM order_lines WHERE order_id = ?",
             (row["id"],),
         ).fetchall()
+        withdrawal = conn.execute(
+            "SELECT submitted_at, statement, statutory FROM withdrawals WHERE order_id = ?",
+            (row["id"],),
+        ).fetchone()
     customer = json.loads(row["customer"])
     return {
         "reference": row["reference"],
@@ -845,7 +873,166 @@ def get_order(reference: str, token: str) -> dict | None:
         "vatTreatment": json.loads(row["vat_treatment"]),
         "createdAt": row["created_at"],
         "lines": [dict(l) for l in lines],
+        "withdrawal": (
+            {
+                "submittedAt": withdrawal["submitted_at"],
+                "statement": withdrawal["statement"],
+                "statutory": bool(withdrawal["statutory"]),
+            }
+            if withdrawal else None
+        ),
     }
+
+
+# --------------------------------------------------------------------------
+# Withdrawal from the contract
+# --------------------------------------------------------------------------
+#
+# Slovenia, ZVPot-1 (consolidated, as amended by ZVPot-1A, Ur. l. RS 1799/26):
+#
+#   art. 134    a consumer may withdraw within 14 days, no reason needed
+#   art. 135(2) the "made to order" exception applies only to goods made to the
+#               consumer's own precise instructions AND adapted to their
+#               personal needs — a catalogue motor is neither, so the right
+#               applies to everything this shop sells
+#   art. 136    the 14 days run from the day the goods are physically received
+#   art. 137    if we never told them about the right, the period is a YEAR
+#   art. 138    the form is optional: any unambiguous statement withdraws
+#   art. 138.a  a contract concluded through an online interface must offer a
+#               withdrawal FUNCTION: permanently available, plainly labelled,
+#               two steps (submit, then confirm), and the receipt we send back
+#               must repeat the content and the date and time of submission
+#
+# Business buyers have no statutory right — ZVPot protects consumers. Their
+# request is still recorded, and marked as what it is, rather than silently
+# dropped or dressed up as something it is not.
+
+
+def record_withdrawal(data: dict) -> dict:
+    """
+    Record a withdrawal. Idempotent: withdrawing twice returns the first one.
+
+    Identified by the access token from the customer's own order link, or by
+    the order reference together with the email the order was placed with.
+    Neither is a password, and that is deliberate — the law requires this
+    function to be easy to reach. But a reference alone would let a passer-by
+    cancel somebody else's motor, so something only the buyer has must match.
+    """
+    reference = str(data.get("reference", "")).strip().upper()
+    token = str(data.get("token", "")).strip()
+    name = str(data.get("name", "")).strip()
+    email = str(data.get("email", "")).strip()
+    note = str(data.get("note", "")).strip()[:2000]
+
+    if not reference:
+        raise Invalid("an order reference is required")
+    if not name:
+        raise Invalid("a name is required")
+    if not EMAIL_RE.match(email):
+        raise Invalid("a valid email is required")
+    # Art. 138.a(3): the consumer confirms in a second, explicit step. The
+    # server will not take a withdrawal that was never confirmed.
+    if data.get("confirm") is not True:
+        raise Invalid("the withdrawal has to be confirmed")
+
+    with connect() as conn:
+        row = conn.execute(
+            "SELECT * FROM orders WHERE reference = ?", (reference,)
+        ).fetchone()
+        if row is None:
+            raise Invalid("no order with that reference")
+
+        customer = json.loads(row["customer"])
+        order_email = str(customer.get("email", "")).strip().casefold()
+        if not ((token and token == row["access_token"])
+                or (order_email and order_email == email.casefold())):
+            raise Invalid(
+                "we could not match this to the order — use the link in your "
+                "order confirmation, or write to sales@emotres.com"
+            )
+
+        existing = conn.execute(
+            "SELECT * FROM withdrawals WHERE order_id = ?", (row["id"],)
+        ).fetchone()
+        if existing:
+            log.info("withdrawal of %s submitted again — returning the first", reference)
+            return {
+                "reference": reference,
+                "submittedAt": existing["submitted_at"],
+                "statement": existing["statement"],
+                "statutory": bool(existing["statutory"]),
+                "replay": True,
+            }
+
+        order = get_order(reference, row["access_token"])
+        statutory = customer.get("customerType", "consumer") != "business"
+        locale = str(customer.get("locale") or "en")
+        # Their own declaration, in the language they bought in: we have to
+        # read it back to them (art. 138.a(4)), and an acknowledgement nobody
+        # can read acknowledges nothing.
+        statement = documents.withdrawal_statement(
+            order, name, note, locale, catalogue_title
+        )
+        stamp = now_iso()
+        conn.execute(
+            """INSERT INTO withdrawals (order_id, name, email, note, statement,
+                                        statutory, submitted_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?)""",
+            (row["id"], name, email, note or None, statement, 1 if statutory else 0, stamp),
+        )
+        conn.execute(
+            "UPDATE orders SET status = 'withdrawn', updated_at = ? WHERE id = ?",
+            (stamp, row["id"]),
+        )
+        payload = {
+            "reference": reference,
+            "name": name, "email": email, "note": note,
+            "statement": statement, "statutory": statutory, "submittedAt": stamp,
+            "locale": locale,
+        }
+        # The ERP has to stop the order; the customer has to get the receipt
+        # art. 138.a(4) promises them. Neither may be lost if the other fails.
+        #
+        # Only the receipt carries the access token, and only because it has to
+        # read the order back. The token is the customer's key to their own
+        # order: it has no business in a record the ERP keeps for years.
+        enqueue(conn, row["id"], "order.withdrawn", payload)
+        enqueue(conn, row["id"], "withdrawal.receipt",
+                {**payload, "token": row["access_token"]})
+
+    log.info("order %s withdrawn (statutory=%s)", reference, statutory)
+    return {
+        "reference": reference, "submittedAt": stamp,
+        "statement": statement, "statutory": statutory, "replay": False,
+    }
+
+
+def send_withdrawal_receipt(payload: dict) -> str | None:
+    """
+    Art. 138.a(4): confirm receipt on a durable medium, without undue delay,
+    repeating the content of the notice and the date and time it was sent.
+    """
+    if not mailer.configured():
+        log.warning(
+            "order %s: WITHDRAWAL RECEIPT NOT SENT, mail is %s — the law wants "
+            "this confirmation, so send it by hand until SMTP is configured",
+            payload.get("reference"), mailer.describe(),
+        )
+        return None
+
+    order = get_order(payload["reference"], payload["token"])
+    if order is None:
+        log.error("order %s vanished before its withdrawal receipt", payload.get("reference"))
+        return None
+
+    subject, text, html_body = documents.withdrawal_receipt(
+        order, payload, payload.get("locale", "en")
+    )
+    try:
+        mailer.send(payload["email"], subject, text, html_body)
+    except mailer.MailError as exc:
+        return f"mail: {exc}"
+    return None
 
 
 # --------------------------------------------------------------------------
@@ -861,6 +1048,10 @@ def push_event(row: sqlite3.Row) -> str | None:
             erp_call("POST", "/sales-orders", payload)
         elif row["kind"] == "order.confirmation":
             return send_confirmation(payload)
+        elif row["kind"] == "order.withdrawn":
+            erp_call("POST", "/sales-order-withdrawals", payload)
+        elif row["kind"] == "withdrawal.receipt":
+            return send_withdrawal_receipt(payload)
         else:
             log.warning("no ERP mapping for event %s — leaving it queued", row["kind"])
             return f"unmapped event kind {row['kind']}"
@@ -1076,6 +1267,11 @@ class ShopHandler(BaseHTTPRequestHandler):
         try:
             if path == "/api/shop/quote":
                 self._send(200, build_quote(self._read_json()))
+                return
+            if path == "/api/shop/withdrawals":
+                result = record_withdrawal(self._read_json())
+                run_outbox_once()
+                self._send(201, result)
                 return
             if path == "/api/shop/orders":
                 body = self._read_json()

@@ -27,6 +27,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${BASE}/zh/privacy-policy/`, changeFrequency: 'yearly', priority: 0.2 },
     { url: `${BASE}/zh/terms-conditions/`, changeFrequency: 'yearly', priority: 0.2 },
     { url: `${BASE}/zh/delivery-returns/`, changeFrequency: 'yearly', priority: 0.2 },
+    { url: `${BASE}/zh/withdraw/`, changeFrequency: 'yearly', priority: 0.2 },
     { url: `${BASE}/shop/`, changeFrequency: 'weekly', priority: 0.9 },
     { url: `${BASE}/technology/`, changeFrequency: 'monthly', priority: 0.9 },
     { url: `${BASE}/news/`, changeFrequency: 'weekly', priority: 0.8 },
@@ -44,6 +45,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${BASE}/privacy-policy/`, changeFrequency: 'yearly', priority: 0.2 },
     { url: `${BASE}/terms-conditions/`, changeFrequency: 'yearly', priority: 0.2 },
     { url: `${BASE}/delivery-returns/`, changeFrequency: 'yearly', priority: 0.2 },
+    { url: `${BASE}/withdraw/`, changeFrequency: 'yearly', priority: 0.2 },
   ];
 
   const productEntries: MetadataRoute.Sitemap = products.map((p) => ({

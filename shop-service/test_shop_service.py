@@ -811,6 +811,210 @@ class MailIsOffUntilSwitchedOn(unittest.TestCase):
         self.assertIsNone(error)
 
 
+class WithdrawalFromTheContract(unittest.TestCase):
+    """
+    ZVPot-1 arts. 134-143 and 138.a. These are not preferences: a shop that
+    gets them wrong is one the market inspectorate fines, and a consumer who
+    cannot withdraw keeps a right for a year instead of fourteen days.
+    """
+
+    def _order(self, ref, customer_type="consumer", email="buyer@example.com",
+               locale="en"):
+        body = cart(country="SI", customer_type=customer_type)
+        body["requestId"] = f"withdrawal-{ref}"
+        body["customer"] = {**CUSTOMER, "email": email, "name": "Test Buyer",
+                            "locale": locale,
+                            "address": {"line1": "Kotnikova ulica 34", "postcode": "1000",
+                                        "city": "Ljubljana", "country": "SI"}}
+        with fake_shipping():
+            return svc.create_order(body)
+
+    def test_a_consumer_withdraws_with_the_link_from_their_confirmation(self):
+        created = self._order("0001")
+        out = svc.record_withdrawal({
+            "reference": created["reference"], "token": created["accessToken"],
+            "name": "Test Buyer", "email": "buyer@example.com", "confirm": True,
+        })
+        self.assertTrue(out["statutory"])
+        self.assertFalse(out["replay"])
+        order = svc.get_order(created["reference"], created["accessToken"])
+        self.assertEqual(order["status"], "withdrawn")
+        self.assertEqual(order["withdrawal"]["statement"], out["statement"])
+
+    def test_the_email_alone_is_enough_without_the_token(self):
+        # The function has to be reachable by someone who deleted the mail but
+        # knows their own order number — art. 138.a wants it easy, not gated.
+        created = self._order("0002")
+        out = svc.record_withdrawal({
+            "reference": created["reference"].lower(),
+            "name": "Test Buyer", "email": "BUYER@example.com", "confirm": True,
+        })
+        self.assertEqual(out["reference"], created["reference"])
+
+    def test_a_passer_by_with_the_reference_cannot_cancel_the_order(self):
+        created = self._order("0003")
+        with self.assertRaises(svc.Invalid):
+            svc.record_withdrawal({
+                "reference": created["reference"], "name": "Someone Else",
+                "email": "stranger@example.com", "confirm": True,
+            })
+        order = svc.get_order(created["reference"], created["accessToken"])
+        self.assertEqual(order["status"], "awaiting_payment")
+        self.assertIsNone(order["withdrawal"])
+
+    def test_nothing_is_withdrawn_without_the_second_confirming_step(self):
+        # Art. 138.a(3): submit, then confirm. One click is not a withdrawal.
+        created = self._order("0004")
+        with self.assertRaises(svc.Invalid):
+            svc.record_withdrawal({
+                "reference": created["reference"], "token": created["accessToken"],
+                "name": "Test Buyer", "email": "buyer@example.com",
+            })
+        self.assertIsNone(
+            svc.get_order(created["reference"], created["accessToken"])["withdrawal"]
+        )
+
+    def test_withdrawing_twice_returns_the_first_one_unchanged(self):
+        # The timestamp is the consumer's proof they were in time. A second
+        # click must not move it later.
+        created = self._order("0005")
+        body = {"reference": created["reference"], "token": created["accessToken"],
+                "name": "Test Buyer", "email": "buyer@example.com", "confirm": True}
+        first = svc.record_withdrawal(body)
+        second = svc.record_withdrawal(dict(body))
+        self.assertTrue(second["replay"])
+        self.assertEqual(first["submittedAt"], second["submittedAt"])
+        self.assertEqual(first["statement"], second["statement"])
+
+    def test_the_statement_names_the_goods_and_the_order(self):
+        created = self._order("0006")
+        out = svc.record_withdrawal({
+            "reference": created["reference"], "token": created["accessToken"],
+            "name": "Test Buyer", "email": "buyer@example.com", "confirm": True,
+            "note": "motor not needed after all",
+        })
+        self.assertIn("CIANO14 40_12", out["statement"])
+        self.assertIn(created["reference"], out["statement"])
+        self.assertIn("withdraw", out["statement"])
+        self.assertIn("motor not needed after all", out["statement"])
+
+    def test_a_chinese_buyer_gets_their_declaration_in_chinese(self):
+        # Reading their own notice back to them in a language they did not
+        # buy in acknowledges nothing.
+        created = self._order("0014", locale="zh")
+        out = svc.record_withdrawal({
+            "reference": created["reference"], "token": created["accessToken"],
+            "name": "测试买家", "email": "buyer@example.com", "confirm": True,
+        })
+        self.assertIn("本人特此通知", out["statement"])
+        # And the motor is named in Chinese too, not half-translated.
+        self.assertIn("紧凑型高扭矩电机", out["statement"])
+        self.assertIn(created["reference"], out["statement"])
+        self.assertNotIn("I hereby", out["statement"])
+
+    def test_a_business_order_is_recorded_but_not_called_statutory(self):
+        # ZVPot protects consumers. Telling a company it has a 14-day right it
+        # does not have would be as wrong as denying a consumer theirs.
+        created = self._order("0007", customer_type="business")
+        out = svc.record_withdrawal({
+            "reference": created["reference"], "token": created["accessToken"],
+            "name": "Test Buyer", "email": "buyer@example.com", "confirm": True,
+        })
+        self.assertFalse(out["statutory"])
+
+    def test_it_queues_both_the_erp_event_and_the_receipt(self):
+        created = self._order("0008")
+        svc.record_withdrawal({
+            "reference": created["reference"], "token": created["accessToken"],
+            "name": "Test Buyer", "email": "buyer@example.com", "confirm": True,
+        })
+        with svc.connect() as conn:
+            order_id = conn.execute(
+                "SELECT id FROM orders WHERE reference = ?", (created["reference"],)
+            ).fetchone()["id"]
+            kinds = sorted(r["kind"] for r in conn.execute(
+                "SELECT kind FROM outbox WHERE order_id = ?", (order_id,)
+            ).fetchall())
+        self.assertEqual(
+            kinds,
+            ["order.confirmation", "order.created", "order.withdrawn",
+             "withdrawal.receipt"],
+        )
+
+    def test_the_erp_is_not_sent_the_customers_access_token(self):
+        # That token is the customer's key to their own order. The ERP keeps
+        # records for years and has no use for it.
+        created = self._order("0013")
+        svc.record_withdrawal({
+            "reference": created["reference"], "token": created["accessToken"],
+            "name": "Test Buyer", "email": "buyer@example.com", "confirm": True,
+        })
+        with svc.connect() as conn:
+            rows = conn.execute(
+                "SELECT kind, payload FROM outbox o JOIN orders r ON r.id = o.order_id"
+                " WHERE r.reference = ? AND o.kind LIKE '%withdraw%'",
+                (created["reference"],),
+            ).fetchall()
+        by_kind = {r["kind"]: json.loads(r["payload"]) for r in rows}
+        self.assertNotIn("token", by_kind["order.withdrawn"])
+        self.assertIn("token", by_kind["withdrawal.receipt"])
+
+    def test_the_receipt_repeats_the_notice_and_when_it_arrived(self):
+        created = self._order("0009")
+        out = svc.record_withdrawal({
+            "reference": created["reference"], "token": created["accessToken"],
+            "name": "Test Buyer", "email": "buyer@example.com", "confirm": True,
+        })
+        order = svc.get_order(created["reference"], created["accessToken"])
+        subject, text, html_body = svc.documents.withdrawal_receipt(order, out, "en")
+        self.assertIn(created["reference"], subject)
+        for body in (text, html_body):
+            self.assertIn(out["statement"].split(".")[0], body)
+            self.assertIn(out["submittedAt"][:10], body)
+            self.assertIn("UTC", body)
+
+    def test_the_receipt_tells_a_business_what_it_actually_gets(self):
+        created = self._order("0010", customer_type="business")
+        out = svc.record_withdrawal({
+            "reference": created["reference"], "token": created["accessToken"],
+            "name": "Test Buyer", "email": "buyer@example.com", "confirm": True,
+        })
+        order = svc.get_order(created["reference"], created["accessToken"])
+        _, text, _ = svc.documents.withdrawal_receipt(order, out, "en")
+        self.assertIn("request to cancel", text)
+        # No promise of a 14-day refund it is not entitled to.
+        self.assertNotIn("we refund within 14 days", text.lower())
+
+    def test_the_chinese_receipt_is_chinese(self):
+        created = self._order("0011")
+        out = svc.record_withdrawal({
+            "reference": created["reference"], "token": created["accessToken"],
+            "name": "Test Buyer", "email": "buyer@example.com", "confirm": True,
+        })
+        order = svc.get_order(created["reference"], created["accessToken"])
+        subject, text, _ = svc.documents.withdrawal_receipt(order, out, "zh")
+        self.assertIn("撤约", subject)
+        self.assertIn("收到时间", text)
+
+    def test_an_unknown_reference_is_refused(self):
+        with self.assertRaises(svc.Invalid):
+            svc.record_withdrawal({
+                "reference": "EM-000000-NOPE", "name": "X",
+                "email": "x@example.com", "confirm": True,
+            })
+
+    def test_a_withdrawal_needs_a_name_and_a_real_email(self):
+        # Art. 138.a(2): name, the contract, and where to send the receipt.
+        created = self._order("0012")
+        for bad in ({"name": ""}, {"email": "not-an-email"}):
+            with self.assertRaises(svc.Invalid):
+                svc.record_withdrawal({
+                    "reference": created["reference"], "token": created["accessToken"],
+                    "name": "Test Buyer", "email": "buyer@example.com",
+                    "confirm": True, **bad,
+                })
+
+
 class ViesParsing(unittest.TestCase):
     def test_it_splits_and_cleans_a_vat_id(self):
         self.assertEqual(svc.vies.split_vat_id(" si 1234 5678 "), ("SI", "12345678"))

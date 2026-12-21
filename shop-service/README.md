@@ -187,6 +187,41 @@ embedded fonts and a library, and this service has no dependencies by design.
 The page prints to PDF from any browser, and the document an accountant files
 is the ERP's invoice.
 
+## Withdrawal from the contract
+
+A consumer who buys here can withdraw within 14 days, and Slovenian law is
+unusually prescriptive about how that must work. The implementation follows
+ZVPot-1 (consolidated, as amended by ZVPot-1A, Ur. l. RS 1799/26) article by
+article, because each of these has a penalty or a cost attached:
+
+| Article | What it requires | Where it lives |
+| --- | --- | --- |
+| 134 | 14 days, no reason needed | `/withdraw/` and this service |
+| 135(2) | the "made to order" exception covers only goods made to the consumer's own precise instructions AND adapted to their personal needs | a catalogue motor is neither, so the right applies to everything sold here |
+| 136 | the clock starts when the goods are physically received | stated on the page, not computed here |
+| 137 | if we never told them, the period becomes a YEAR | the pre-contract notice in the checkout |
+| 138 | the form is optional — any unambiguous statement withdraws | the page says so, and offers the model form |
+| 138.a(1) | a withdrawal FUNCTION: plainly labelled, permanently available, visible | the footer link on every page, plus the order page |
+| 138.a(3) | a second, explicit confirming step | `confirm: true`; the service refuses without it |
+| 138.a(4) | a receipt on a durable medium repeating the content and the date and time | `documents.withdrawal_receipt`, mailed through the outbox |
+| 140, 141, 143 | return within 14 days, consumer pays return carriage, refund within 14 days by the original means | the wording on the page and in the receipt |
+
+`POST /api/shop/withdrawals` takes `{reference, token?, name, email, note?,
+confirm}`. The caller proves it is the buyer either with the access token from
+their own order link or with the e-mail the order was placed with — the law
+wants this function easy to reach, but a reference on its own would let a
+passer-by cancel somebody else's motor. It is idempotent: a second submission
+returns the first one, timestamp unchanged, because that timestamp is the
+consumer's proof they were in time.
+
+Business orders have no statutory right (ZVPot protects consumers). The
+request is still recorded, and the receipt says plainly what it is instead of
+promising a refund nobody owes.
+
+Two things the service deliberately does NOT do: it does not ask why, and it
+does not offer anything instead. Dark patterns around this function are
+exactly what the market inspectorate looks for.
+
 ## Mail
 
 Off by default. `mailer.py` follows the forms-service pattern (SMTP login, or

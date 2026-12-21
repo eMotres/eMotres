@@ -121,6 +121,12 @@ export interface OrderView {
   /** Carriage, kept on the order so the lines and the total agree. */
   shipping: { service: string | null; netCents: number; vatCents: number; grossCents: number };
   vatTreatment: VatTreatment;
+  /** Set once the customer has withdrawn; null while the contract stands. */
+  withdrawal: {
+    submittedAt: string;
+    statement: string;
+    statutory: boolean;
+  } | null;
   createdAt: string;
   lines: {
     sku: string;
@@ -198,6 +204,34 @@ export function placeOrder(req: OrderRequest, bearer?: string): Promise<OrderCre
     method: 'POST',
     body: JSON.stringify(req),
     headers: bearer ? { Authorization: `Bearer ${bearer}` } : {},
+  });
+}
+
+export interface WithdrawalRequest {
+  reference: string;
+  token?: string;
+  name: string;
+  email: string;
+  note?: string;
+  /** ZVPot-1 art. 138.a(3): the second, explicit step. Never defaulted to true. */
+  confirm: true;
+}
+
+export interface WithdrawalReceipt {
+  reference: string;
+  /** Date AND time — the customer's proof they were inside the 14 days. */
+  submittedAt: string;
+  statement: string;
+  /** False for a business order: there is no statutory right, and we say so. */
+  statutory: boolean;
+  replay: boolean;
+}
+
+/** Withdraw from a contract (ZVPot-1 art. 134, the function of art. 138.a). */
+export function submitWithdrawal(body: WithdrawalRequest): Promise<WithdrawalReceipt> {
+  return call<WithdrawalReceipt>('/withdrawals', {
+    method: 'POST',
+    body: JSON.stringify(body),
   });
 }
 

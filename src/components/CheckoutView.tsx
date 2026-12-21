@@ -64,6 +64,9 @@ const t = {
     quoteInstead: 'Request a quote instead',
     paymentHeading: 'Payment',
     paymentNote: 'No payment is taken on this page yet. We create the order, confirm it by e-mail and send payment instructions — nothing is charged automatically.',
+    withdrawHeading: 'Your right to change your mind',
+    withdrawBody: 'If you are buying as a consumer, you have 14 days from the day the motor reaches you to withdraw from this contract, without giving a reason. You bear the direct cost of sending the motor back. Buying as a business, this right does not apply.',
+    withdrawLink: 'How to withdraw, and the model form',
     vatValid: 'VAT number verified',
     vatInvalid: 'VIES does not recognise this VAT number, so the order is invoiced with Slovenian VAT.',
     vatUnverified: 'VIES could not be reached, so the order is invoiced with VAT. Tell us and we will correct the invoice once the check goes through.',
@@ -112,6 +115,9 @@ const t = {
     quoteInstead: '改为提交询价',
     paymentHeading: '付款',
     paymentNote: '本页面暂不收取款项。我们会创建订单、通过邮件确认并发送付款说明，不会自动扣款。',
+    withdrawHeading: '您的反悔权',
+    withdrawBody: '若您以消费者身份购买，自收到电机之日起 14 天内可无理由撤销本合同。退货的直接运费由您承担。以企业身份购买时，此项权利不适用。',
+    withdrawLink: '如何撤约，以及范本表格',
     vatValid: '增值税号已核验',
     vatInvalid: 'VIES 未能识别该增值税号，因此订单将按斯洛文尼亚增值税开具发票。',
     vatUnverified: '暂时无法连接 VIES，因此订单将含增值税开具。核验通过后请告知我们，我们会更正发票。',
@@ -422,6 +428,21 @@ export default function CheckoutView({ locale = 'en' }: { locale?: Locale }) {
         <section className="rounded-xl border border-surface-tertiary bg-surface-secondary p-6">
           <h2 className="text-lg font-extrabold text-text-primary mb-2">{s.paymentHeading}</h2>
           <p className="text-sm text-text-secondary">{s.paymentNote}</p>
+        </section>
+
+        {/* ZVPot-1 art. 130(1)(6) and (7): the consumer has to be told about
+            the right of withdrawal and about bearing the return cost BEFORE
+            they order. Leave out (6) and the 14 days become a year; leave out
+            (7) and we pay the return carriage ourselves. */}
+        <section className="rounded-xl border border-surface-tertiary bg-surface-secondary p-6">
+          <h2 className="text-lg font-extrabold text-text-primary mb-2">{s.withdrawHeading}</h2>
+          <p className="text-sm text-text-secondary">{s.withdrawBody}</p>
+          <Link
+            href={locale === 'zh' ? '/zh/withdraw/' : '/withdraw/'}
+            className="mt-2 inline-block text-sm text-brand hover:underline"
+          >
+            {s.withdrawLink} →
+          </Link>
         </section>
       </div>
 

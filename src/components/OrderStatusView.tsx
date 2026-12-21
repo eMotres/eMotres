@@ -24,6 +24,10 @@ const t = {
     lines: 'What you ordered',
     delivery: 'Delivery',
     proforma: 'Proforma invoice (printable)',
+    withdraw: 'Click here to withdraw from the contract',
+    withdrawn: 'You withdrew from this contract on',
+    thanksWithdrawn: 'This order has been withdrawn.',
+    nextWithdrawn: 'The contract is at an end and nothing is owed. If you have already paid, we refund you within 14 days of your notice. If the motor is already with you, send it back within 14 days of your notice.',
     keep: 'Keep this link — it is the only way back to this order.',
     notFound: 'We cannot find that order. Check the link, or write to sales@emotres.com with your order reference.',
     offline: 'The shop service cannot be reached right now. Your order is not lost — try this link again in a minute.',
@@ -37,6 +41,7 @@ const t = {
       in_production: 'In production',
       shipped: 'Shipped',
       cancelled: 'Cancelled',
+      withdrawn: 'Withdrawn — the contract is at an end',
     } as Record<string, string>,
   },
   zh: {
@@ -51,6 +56,10 @@ const t = {
     lines: '订单内容',
     delivery: '运费',
     proforma: '形式发票（可打印）',
+    withdraw: '点击此处撤销合同',
+    withdrawn: '您已于以下时间撤销本合同：',
+    thanksWithdrawn: '本订单已撤销。',
+    nextWithdrawn: '合同已终止，您无需支付任何款项。若您已付款，我们将在收到您通知后 14 天内退款。若电机已在您处，请在通知后 14 天内寄回。',
     keep: '请保存此链接 —— 这是再次打开该订单的唯一方式。',
     notFound: '找不到该订单。请检查链接，或将订单编号发送至 sales@emotres.com。',
     offline: '暂时无法连接商店服务。您的订单没有丢失，请稍后重新打开此链接。',
@@ -64,6 +73,7 @@ const t = {
       in_production: '生产中',
       shipped: '已发货',
       cancelled: '已取消',
+      withdrawn: '已撤约 —— 合同已终止',
     } as Record<string, string>,
   },
 } as const;
@@ -150,9 +160,21 @@ export default function OrderStatusView({ locale = 'en' }: { locale?: Locale }) 
 
   return (
     <div className="space-y-6">
-      <div className="rounded-xl border border-green-200 bg-green-50 p-5">
-        <p className="font-bold text-green-900">{s.thanks}</p>
-        <p className="text-sm text-green-900 mt-1">{s.next}</p>
+      {/* A withdrawn order must not keep thanking the customer and pointing
+          them at payment instructions: the contract is over. */}
+      <div
+        className={
+          order.withdrawal
+            ? 'rounded-xl border border-surface-tertiary bg-surface-secondary p-5'
+            : 'rounded-xl border border-green-200 bg-green-50 p-5'
+        }
+      >
+        <p className={order.withdrawal ? 'font-bold text-text-primary' : 'font-bold text-green-900'}>
+          {order.withdrawal ? s.thanksWithdrawn : s.thanks}
+        </p>
+        <p className={order.withdrawal ? 'text-sm text-text-secondary mt-1' : 'text-sm text-green-900 mt-1'}>
+          {order.withdrawal ? s.nextWithdrawn : s.next}
+        </p>
       </div>
 
       <div className="rounded-xl border border-surface-tertiary bg-surface-primary p-6">
@@ -217,6 +239,26 @@ export default function OrderStatusView({ locale = 'en' }: { locale?: Locale }) 
 
         {/* The document the buyer's accounting asks for. It opens in its own
             tab because it is meant to be printed, not browsed. */}
+        {/* ZVPot-1 art. 138.a(1): reachable from the contract itself, for the
+            whole withdrawal period. Shown plainly, not buried in a menu. */}
+        {order.withdrawal ? (
+          <p className="mt-4 text-sm text-text-secondary">
+            {s.withdrawn}{' '}
+            <strong>{order.withdrawal.submittedAt.replace('T', ' ').slice(0, 19)} UTC</strong>
+          </p>
+        ) : (
+          <p className="mt-4">
+            <Link
+              href={`${locale === 'zh' ? '/zh' : ''}/withdraw/?ref=${encodeURIComponent(
+                order.reference,
+              )}&token=${encodeURIComponent(tokenParam || tokenFor(order.reference) || '')}`}
+              className="text-sm text-brand hover:underline"
+            >
+              {s.withdraw} →
+            </Link>
+          </p>
+        )}
+
         <a
           href={proformaUrl(order.reference, tokenParam || tokenFor(order.reference) || '', locale)}
           target="_blank"

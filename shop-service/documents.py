@@ -115,6 +115,38 @@ T = {
         "buyer": "Buyer",
         "reg_no": "Reg. No.",
         "vat_id": "VAT ID",
+        # Art. 138.a(4): the receipt repeats what was submitted and when.
+        "wd_subject": "Withdrawal received — order",
+        "wd_title": "Withdrawal from the contract — confirmation of receipt",
+        "wd_greeting": "We have received your withdrawal.",
+        "wd_body": (
+            "This confirms that we received your notice of withdrawal from the "
+            "contract. Below is what you submitted, and the date and time we "
+            "received it. Nothing further is required from you to withdraw."
+        ),
+        "wd_business": (
+            "Your order was placed as a business. The statutory right of "
+            "withdrawal applies to consumers, so we are treating this as a "
+            "request to cancel and will reply personally."
+        ),
+        "wd_submitted": "Received on",
+        # The consumer's own declaration. Art. 138.a(4) makes us repeat it back
+        # to them, so it has to be in a language they can read.
+        "wd_decl": (
+            "I hereby give notice that I withdraw from my contract of sale of "
+            "the following goods: {items}. Order {ref}, ordered on {date}. "
+            "Consumer: {name}."
+        ),
+        "wd_decl_note": " Note from the customer: {note}",
+        "wd_statement": "What you submitted",
+        "wd_next": "What happens next",
+        "wd_next_body": (
+            "If the motor has not shipped, we stop it and refund you. If it has, "
+            "send it back within 14 days of this notice; you pay the return "
+            "carriage. We refund within 14 days of this notice, by the way you "
+            "paid, and we may wait until the motor is back or you show us it was "
+            "sent. Delivery is refunded at our standard rate."
+        ),
         "description": "Description",
         "qty": "Qty",
         "unit_net": "Unit price, net",
@@ -169,6 +201,30 @@ T = {
         "buyer": "买方",
         "reg_no": "公司注册号",
         "vat_id": "增值税号",
+        "wd_subject": "已收到您的撤约通知 —— 订单",
+        "wd_title": "撤销合同 —— 收讫确认",
+        "wd_greeting": "我们已收到您的撤约通知。",
+        "wd_body": (
+            "兹确认我们已收到您撤销合同的通知。以下是您提交的内容，以及我们收到的日期和时间。"
+            "您无需再做任何事情，撤约即已生效。"
+        ),
+        "wd_business": (
+            "此订单以企业身份下达。法定撤约权适用于消费者，因此我们将其视为取消订单的请求，"
+            "并会专人回复您。"
+        ),
+        "wd_submitted": "收到时间",
+        "wd_decl": (
+            "本人特此通知，本人撤销关于以下货物的买卖合同：{items}。"
+            "订单 {ref}，下单日期 {date}。消费者：{name}。"
+        ),
+        "wd_decl_note": " 客户补充说明：{note}",
+        "wd_statement": "您提交的内容",
+        "wd_next": "后续流程",
+        "wd_next_body": (
+            "若电机尚未发货，我们将终止发货并退款。若已发货，请在本通知后 14 天内寄回，"
+            "退货运费由您承担。我们将在收到本通知后 14 天内按您原付款方式退款，"
+            "并可能等待电机寄回或您提供寄出凭证后再退。运费按我们的标准运费退还。"
+        ),
         "description": "品名",
         "qty": "数量",
         "unit_net": "单价（不含税）",
@@ -379,6 +435,82 @@ def proforma_html(order: dict, lang: str = "en", title_for=None) -> str:
 <footer>{_esc(t['questions'])}: {_esc(SELLER['email'])} &middot; {_esc(SELLER['web'])}</footer>
 </html>
 """
+
+
+def withdrawal_statement(
+    order: dict, name: str, note: str, lang: str = "en", title_for=None
+) -> str:
+    """The consumer's declaration, in the words art. 138 asks for."""
+    lang = lang if lang in T else "en"
+    t = T[lang]
+    items = "; ".join(
+        f"{(title_for(l.get('sku'), lang) if title_for else None) or l.get('title')}"
+        f" x {l.get('quantity')}"
+        for l in order.get("lines", [])
+    )
+    text = t["wd_decl"].format(
+        items=items, ref=order.get("reference", ""),
+        date=str(order.get("createdAt", ""))[:10], name=name,
+    )
+    if note:
+        text += t["wd_decl_note"].format(note=note)
+    return text
+
+
+def withdrawal_receipt(
+    order: dict, withdrawal: dict, lang: str = "en"
+) -> tuple[str, str, str]:
+    """
+    (subject, plain text, html) for the confirmation art. 138.a(4) requires.
+
+    It has one job and must do it exactly: repeat the content of the notice
+    and the date and time of its submission, on a durable medium. The customer
+    keeps this; it is their proof that they withdrew in time, and the burden of
+    proving that is on them (art. 138(4)).
+    """
+    lang = lang if lang in T else "en"
+    t = T[lang]
+    ref = order.get("reference", "")
+    submitted = str(withdrawal.get("submittedAt", "")).replace("T", " ")[:19] + " UTC"
+    statement = withdrawal.get("statement", "")
+    statutory = withdrawal.get("statutory", True)
+
+    paragraphs = [t["wd_body"]] if statutory else [t["wd_body"], t["wd_business"]]
+
+    text = "\n".join(
+        [
+            t["wd_greeting"], "",
+            *[p for para in paragraphs for p in (para, "")],
+            f"{t['reference']}: {ref}",
+            f"{t['wd_submitted']}: {submitted}",
+            "",
+            f"{t['wd_statement']}:",
+            statement,
+            "",
+            f"{t['wd_next']}: {t['wd_next_body']}" if statutory else "",
+            "",
+            t["confirm_sign"],
+        ]
+    )
+
+    extra = "".join(f"<p>{_esc(p)}</p>" for p in paragraphs)
+    next_block = (
+        f"<h3 style='font-size:14px'>{_esc(t['wd_next'])}</h3>"
+        f"<p>{_esc(t['wd_next_body'])}</p>"
+    ) if statutory else ""
+    html_body = f"""<!DOCTYPE html><html><meta charset="utf-8">
+<body style="font:14px/1.6 -apple-system,'Segoe UI',system-ui,sans-serif;color:#111">
+<p><strong>{_esc(t['wd_greeting'])}</strong></p>
+{extra}
+<p>{_esc(t['reference'])}: <strong>{_esc(ref)}</strong><br>
+{_esc(t['wd_submitted'])}: <strong>{_esc(submitted)}</strong></p>
+<h3 style="font-size:14px">{_esc(t['wd_statement'])}</h3>
+<blockquote style="margin:0;padding:.6rem 1rem;background:#f6f6f4;border-left:3px solid #999">
+{_esc(statement)}</blockquote>
+{next_block}
+<p style="color:#666;font-size:12px">{_esc(t['confirm_sign'])}</p>
+</body></html>"""
+    return f"{t['wd_subject']} {ref}", text, html_body
 
 
 def confirmation_email(
