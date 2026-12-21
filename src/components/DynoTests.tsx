@@ -190,8 +190,9 @@ export default function DynoTests({ tests, locale = 'en' }: { tests: DynoTest[];
         ))}
       </div>
 
-      {/* The one chart */}
-      <div className="mb-8">
+      {/* The one chart. Capped in width: full-bleed, a 360x224 drawing is
+          blown up to about twice the size it was drawn for. */}
+      <div className="mb-8 max-w-2xl">
         <DynoChart {...charts[metric]} />
       </div>
 

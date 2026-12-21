@@ -112,9 +112,6 @@ export default function CartView({ locale = 'en' }: { locale?: Locale }) {
                     {formatEur(net)} {s.each}
                   </p>
                 )}
-                {product.status && (
-                  <p className="text-xs text-text-secondary mt-0.5">{product.status}</p>
-                )}
               </>
             ) : (
               <p className="text-sm text-text-secondary mt-1">{s.unknownNote}</p>

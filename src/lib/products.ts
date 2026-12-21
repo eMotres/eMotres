@@ -94,6 +94,8 @@ export interface Product {
   price: string;
   priceBadge?: string;
   priceNote?: string;
+  /** Not shown on the site since 2026-12-21: the owner wants no promise about
+   *  a future price. Kept because the figure is real and may come back. */
   priceComingSoon?: string;
   keyClaim?: string;
   inStock?: boolean;            // currently available to buy now (vs made-to-order)
@@ -127,6 +129,8 @@ export interface Product {
   category: 'Air-cooled' | 'Liquid-cooled';
   technology: 'AeroStator Core' | 'Classic';
   power: string;
+  /** Lead-time sentence. Also not shown on the site since 2026-12-21 — a stock
+   *  count takes its place once there is stock. Still used in structured data. */
   status: string;
   description: string;
   applications: string;

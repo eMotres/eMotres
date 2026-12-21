@@ -172,20 +172,10 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                 <p className="text-sm text-text-secondary mt-2">{product.priceNote}</p>
               )}
 
-              {product.priceComingSoon && (
-                <p className="mt-3 inline-flex items-center gap-2 text-sm font-semibold text-brand bg-blue-50 border border-blue-100 rounded-lg px-3 py-2">
-                  <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-                  </svg>
-                  {product.priceComingSoon}
-                </p>
-              )}
 
-              {/* Stock status */}
-              <div className="flex items-center gap-2 mt-4">
-                <span className="w-2 h-2 rounded-full bg-yellow-400 inline-block"></span>
-                <span className="text-sm text-text-secondary">{product.status}</span>
-              </div>
+              {/* A stock count belongs here once there is stock to count
+                  (owner, 2026-12-21). Until then the page promises nothing
+                  about a date, and the price shown is the price. */}
             </div>
 
             {product.keyClaim && (
@@ -274,7 +264,10 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                   {product.designation && (
                     <tr className="bg-surface-primary">
                       <td className="px-5 py-3 text-text-secondary">Designation</td>
-                      <td colSpan={ps ? 2 : 1} className="px-5 py-3 text-text-primary font-semibold text-right">{product.designation}</td>
+                      {/* Spans both value columns, so it must not be pushed to
+                          the right edge: there it sits under "Peak" and reads
+                          as a peak value. */}
+                      <td colSpan={ps ? 2 : 1} className={`px-5 py-3 text-text-primary font-semibold ${ps ? 'text-center' : 'text-right'}`}>{product.designation}</td>
                     </tr>
                   )}
                   {perfRows.map((row, i) => (

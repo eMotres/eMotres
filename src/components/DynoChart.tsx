@@ -142,13 +142,13 @@ export default function DynoChart({
 
         {/* vertical gridlines */}
         {vLines.map((x, i) => (
-          <line key={`v${i}`} x1={x} y1={pad.t} x2={x} y2={pad.t + plotH} stroke={GRID} strokeWidth="1" />
+          <line key={`v${i}`} x1={x} y1={pad.t} x2={x} y2={pad.t + plotH} stroke={GRID} strokeWidth="0.6" />
         ))}
 
         {/* horizontal gridlines + y labels */}
         {yTicks.map((t, i) => (
           <g key={`h${i}`}>
-            <line x1={pad.l} y1={sy(t)} x2={W - pad.r} y2={sy(t)} stroke={GRID} strokeWidth="1" />
+            <line x1={pad.l} y1={sy(t)} x2={W - pad.r} y2={sy(t)} stroke={GRID} strokeWidth="0.6" />
             <text x={pad.l - 6} y={sy(t) + 3} textAnchor="end" fontSize="9" fill={TXT}>
               {fmtY(t)}
             </text>
@@ -171,7 +171,7 @@ export default function DynoChart({
 
         {/* area + line */}
         <path d={area} fill={`url(#${gid})`} />
-        <path d={line} fill="none" stroke={BRAND} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+        <path d={line} fill="none" stroke={BRAND} strokeWidth="1.2" strokeLinejoin="round" strokeLinecap="round" />
 
         {/* hover crosshair */}
         {hover !== null && (
@@ -181,17 +181,17 @@ export default function DynoChart({
             x2={sx(xs[hover])}
             y2={pad.t + plotH}
             stroke={BRAND}
-            strokeWidth="1.5"
+            strokeWidth="1"
             strokeDasharray="3 3"
           />
         )}
 
         {/* data dots */}
         {points.map((p, i) => (
-          <circle key={`d${i}`} cx={sx(p[xKey])} cy={sy(p[yKey])} r={hover === i ? 0 : 2.4} fill={BRAND} />
+          <circle key={`d${i}`} cx={sx(p[xKey])} cy={sy(p[yKey])} r={hover === i ? 0 : 1.6} fill={BRAND} />
         ))}
         {hover !== null && (
-          <circle cx={sx(points[hover][xKey])} cy={sy(points[hover][yKey])} r="4.5" fill={BRAND} stroke={SURFACE} strokeWidth="2" />
+          <circle cx={sx(points[hover][xKey])} cy={sy(points[hover][yKey])} r="3.2" fill={BRAND} stroke={SURFACE} strokeWidth="1.4" />
         )}
 
         {/* x axis label */}
@@ -202,7 +202,7 @@ export default function DynoChart({
         {/* tooltip */}
         {tip && (
           <g pointerEvents="none">
-            <rect x={tip.x} y={tip.y} width={tip.w} height={tip.h} rx="6" fill={SURFACE} stroke={GRID} strokeWidth="1" />
+            <rect x={tip.x} y={tip.y} width={tip.w} height={tip.h} rx="6" fill={SURFACE} stroke={GRID} strokeWidth="0.6" />
             {tip.lines.map((l, i) => {
               const isValue = i === tip!.lines.length - 1;
               return (

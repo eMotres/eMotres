@@ -461,15 +461,10 @@ export default function CheckoutView({ locale = 'en' }: { locale?: Locale }) {
               locale === 'zh' && product
                 ? productTitleZh(product.slug, product.title)
                 : line?.title ?? product?.title ?? i.sku;
-            const lead =
-              locale === 'zh' && product
-                ? productStatusZh(product.slug, product.status)
-                : line?.leadTime ?? product?.status;
             return (
               <li key={i.sku} className="flex justify-between gap-3 text-sm">
                 <span className="text-text-secondary">
                   {title} × {i.quantity}
-                  {lead && <span className="block text-xs">{s.leadTime}: {lead}</span>}
                 </span>
                 <span className="text-text-primary font-semibold shrink-0">
                   {line ? formatEur(line.netCents) : '—'}
