@@ -1035,13 +1035,35 @@ class StockView(unittest.TestCase):
     """What the page is allowed to say about availability."""
 
     def test_unknown_stock_is_not_zero(self):
-        # An ERP that cannot be read must leave the page silent, never print
-        # "0 in stock" and talk a customer out of ordering.
-        with unittest.mock.patch.object(svc, "erp_on_hand", return_value=None):
+        # Nothing ever heard from the ERP: the page must stay silent, never
+        # print "0 in stock" and talk a customer out of ordering.
+        with svc.connect() as conn:          # nothing remembered from an earlier test
+            conn.execute("DELETE FROM stock_seen")
+        with unittest.mock.patch.object(
+            svc, "erp_on_hand_strict", side_effect=svc.ErpError("down")
+        ):
             svc._stock_cache.clear()
             items = svc.stock_view()
         self.assertTrue(items)
         self.assertTrue(all(i["onHand"] is None for i in items))
+
+    def test_a_dead_erp_shows_the_last_quantity_it_gave(self):
+        # The owner's rule: when the ERP drops, keep showing what it last said
+        # rather than blanking the shop out.
+        sku = "CIANO14 40_12"
+        svc._stock_cache.clear()
+        with unittest.mock.patch.object(svc, "erp_on_hand_strict", return_value=7.0):
+            fresh = svc.stock_of(sku)
+        self.assertEqual((fresh["onHand"], fresh["stale"]), (7.0, False))
+
+        svc._stock_cache.clear()
+        with unittest.mock.patch.object(
+            svc, "erp_on_hand_strict", side_effect=svc.ErpError("down")
+        ):
+            stale = svc.stock_of(sku)
+        self.assertEqual(stale["onHand"], 7.0)
+        self.assertTrue(stale["stale"])
+        self.assertIsNotNone(stale["asOf"])
 
     def test_quantity_is_read_from_qty_or_quantity(self):
         for field in ("qty", "quantity"):
@@ -1054,7 +1076,7 @@ class StockView(unittest.TestCase):
 
     def test_stock_is_cached(self):
         svc._stock_cache.clear()
-        with unittest.mock.patch.object(svc, "erp_on_hand", return_value=2.0) as call:
+        with unittest.mock.patch.object(svc, "erp_on_hand_strict", return_value=2.0) as call:
             svc.stock_of("CIANO14 40_12")
             svc.stock_of("CIANO14 40_12")
         self.assertEqual(call.call_count, 1)

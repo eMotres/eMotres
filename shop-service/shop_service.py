@@ -292,6 +292,16 @@ CREATE TABLE IF NOT EXISTS outbox (
 
 CREATE INDEX IF NOT EXISTS outbox_pending ON outbox(done_at, next_try_at);
 
+-- The last thing the ERP said about stock, per SKU. When the ERP is down the
+-- shop shows this instead of falling silent (owner, 2026-12-21: "если ERP
+-- отпала, показываться должны последние значения перед соединением"). Kept in
+-- the database rather than in memory so a restart does not lose it either.
+CREATE TABLE IF NOT EXISTS stock_seen (
+    sku        TEXT PRIMARY KEY,
+    qty        REAL NOT NULL,
+    fetched_at REAL NOT NULL
+);
+
 -- A withdrawal from the contract (ZVPot-1 art. 134, the EU 14-day right).
 -- Kept as its own record rather than only a status on the order, because the
 -- law wants the consumer told back exactly WHAT they submitted and WHEN
@@ -388,19 +398,34 @@ def erp_call(method: str, path: str, payload: dict | None = None) -> dict:
         raise ErpError(f"{method} {path} -> response is not JSON") from exc
 
 
+def erp_on_hand_strict(sku: str) -> float | None:
+    """Quantity the ERP believes is on hand.
+
+    Raises ErpError when the ERP could not be reached — the caller decides
+    whether to fall back to the last answer. Returns None when the ERP
+    answered but knows no such SKU, which is NOT zero either.
+    """
+    rows = erp_call("GET", f"/inventory/on-hand?sku={urllib.parse.quote(sku)}")
+    return _sum_on_hand(rows)
+
+
 def erp_on_hand(sku: str) -> float | None:
-    """Quantity the ERP believes is on hand. None when it cannot be read —
-    which is NOT the same as zero and must never be shown as availability."""
+    """As above, but an unreachable ERP is simply unknown. None is NOT zero
+    and must never be shown as availability."""
     try:
         rows = erp_call("GET", f"/inventory/on-hand?sku={urllib.parse.quote(sku)}")
     except ErpError as exc:
         log.warning("stock lookup failed for %s: %s", sku, exc)
         return None
+    return _sum_on_hand(rows)
+
+
+def _sum_on_hand(rows) -> float | None:
+    """The ERP's shop module answers [{"sku": ..., "qty": 0.0}]; other callers
+    and the development stand-in say "quantity". Accept either, and treat rows
+    we cannot read as unknown rather than as nothing in stock."""
     if isinstance(rows, dict):
         rows = rows.get("items", [])
-    # The ERP's shop module answers [{"sku": ..., "qty": 0.0}]; other callers
-    # and the development stand-in say "quantity". Accept either, and treat a
-    # row we cannot read as unknown rather than as nothing in stock.
     total = None
     for row in rows or []:
         if not isinstance(row, dict):
@@ -417,34 +442,75 @@ def erp_on_hand(sku: str) -> float | None:
 # received, not by the second. None is remembered too — an ERP that is down
 # should not be asked again by every visitor.
 STOCK_TTL = 120.0
-_stock_cache: dict[str, tuple[float, float | None]] = {}
+_stock_cache: dict[str, tuple[float, dict]] = {}
 _stock_lock = threading.Lock()
 
 
-def stock_of(sku: str) -> float | None:
+def remember_stock(sku: str, qty: float) -> None:
+    with connect() as conn:
+        conn.execute(
+            "INSERT INTO stock_seen (sku, qty, fetched_at) VALUES (?, ?, ?)"
+            " ON CONFLICT(sku) DO UPDATE SET qty = excluded.qty,"
+            " fetched_at = excluded.fetched_at",
+            (sku, float(qty), time.time()),
+        )
+
+
+def last_stock_seen(sku: str) -> tuple[float, float] | None:
+    """(quantity, when it was read). None when the ERP has never answered."""
+    with connect() as conn:
+        row = conn.execute(
+            "SELECT qty, fetched_at FROM stock_seen WHERE sku = ?", (sku,)
+        ).fetchone()
+    return (row["qty"], row["fetched_at"]) if row else None
+
+
+def stock_of(sku: str) -> dict:
+    """What the shop knows about one SKU's availability.
+
+    Three different answers, and they must not be confused with one another:
+      {"onHand": n}                  — the ERP said so, just now;
+      {"onHand": n, "stale": True}   — the ERP is down, this is what it last
+                                       said and when (owner, 2026-12-21);
+      {"onHand": None}               — nobody has ever told us.
+    """
     now = time.time()
     with _stock_lock:
         hit = _stock_cache.get(sku)
         if hit and now - hit[0] < STOCK_TTL:
-            return hit[1]
-    value = erp_on_hand(sku)
+            return dict(hit[1])
+    try:
+        value = erp_on_hand_strict(sku)
+        answer = {"onHand": value, "stale": False, "asOf": now}
+        if value is not None:
+            remember_stock(sku, value)
+    except ErpError as exc:
+        # Not "nothing in stock": the ERP is simply not answering. Show what it
+        # last said, with the time, so the page does not blank out mid-sale.
+        log.warning("stock lookup failed for %s: %s", sku, exc)
+        seen = last_stock_seen(sku)
+        answer = (
+            {"onHand": seen[0], "stale": True, "asOf": seen[1]}
+            if seen
+            else {"onHand": None, "stale": True, "asOf": None}
+        )
     with _stock_lock:
-        _stock_cache[sku] = (now, value)
-    return value
+        _stock_cache[sku] = (now, answer)
+    return dict(answer)
 
 
 def stock_view() -> list[dict]:
     """What the shop may say about availability, for the sellable products.
 
-    `onHand` is null when the ERP could not be read, and that is NOT zero: the
-    page shows a quantity only for a positive number, so a silent ERP shows
-    nothing rather than "out of stock".
+    `onHand` is null when nothing is known, and that is NOT zero: the page
+    prints a quantity only for a positive number, so a shop that has never
+    heard from the ERP says nothing rather than "out of stock".
     """
     items = []
     for item in (CATALOGUE.all() if CATALOGUE else []):
         if item.get("priceNetEur") is None:
             continue
-        items.append({"sku": item["sku"], "onHand": stock_of(item["sku"])})
+        items.append({"sku": item["sku"], **stock_of(item["sku"])})
     return items
 
 
