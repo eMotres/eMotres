@@ -129,9 +129,10 @@ export interface Product {
   category: 'Air-cooled' | 'Liquid-cooled';
   technology: 'AeroStator Core' | 'Classic';
   power: string;
-  /** Lead-time sentence. Also not shown on the site since 2026-12-21 — a stock
-   *  count takes its place once there is stock. Still used in structured data. */
-  status: string;
+  /** Lead-time sentence. The two motors on sale no longer carry one: the owner
+   *  took the promise off the site on 2026-12-21 and a stock count from the ERP
+   *  takes its place. Quote-only products may still state one. */
+  status?: string;
   description: string;
   applications: string;
   kvOptions?: string[];
@@ -153,7 +154,6 @@ export const products: Product[] = [
     price: '€100',
     priceBadge: 'Pre-production sample',
     priceNote: 'Hand-built and individually bench-tested.',
-    priceComingSoon: 'Series price €60 — coming soon at production volume.',
     keyClaim: '8.1 kW/kg continuous shaft power (1,014 W for 30 min, independent test) — about 3× the continuous power of a standard 3115-class motor (e.g. T-Motor V3115 or Hobbywing).',
     inStock: false, // → set true + add stripePaymentLink to sell CIANO14 directly (see src/lib/store.ts)
     // €100 NET, excluding VAT — the shop adds VAT on top (owner, 2026-12-21:
@@ -169,7 +169,6 @@ export const products: Product[] = [
     // Electrical input at the continuous bench point, 1,038 W (table below).
     // The 40_20 quotes the same quantity, 1.4 kW, so the two compare.
     power: '1.0 kW continuous',
-    status: 'Pre-production samples — ready within one month',
     description: 'The CIANO14 40_12 is a compact precision motor built on the AeroStator Core platform. Tangential magnet polarization delivers exceptional torque density in a minimal footprint — ideal for racing UAVs and precision aerial systems.',
     applications: 'Racing drones, precision UAVs, light aerial robotics. Compatible with 10″–12″ propellers.',
     kvOptions: ['KV 850'],
@@ -330,7 +329,6 @@ export const products: Product[] = [
     // the same quantity as the 40_12's 1.0 kW. The owner picked both points of
     // the table from the FOC 48 V sweep on 2026-12-21.
     power: '1.4 kW continuous',
-    status: 'Pre-production samples — ready within one month',
     description: 'The CIANO14 40_20 is the longer-stack version of the CIANO14 40_12: the same 40 mm, 14-pole / 12-slot AeroStator Core motor with a 20 mm stack instead of 12 mm, for 1,187 W at the shaft at the continuous point and 1,631 W at the peak point, measured on the bench with an FOC controller at 48 V.',
     applications: 'Propeller applications.',
     kvOptions: ['KV 490'],

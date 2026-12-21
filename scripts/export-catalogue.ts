@@ -34,9 +34,10 @@ const items = products.map(p => ({
   /** Item code in the ERP. Falls back to the catalogue SKU until the ERP
    *  codes are confirmed — the service only uses it to look up stock. */
   erpSku: p.erpSku ?? p.sku,
-  /** Shown in the cart, because nothing is on the shelf: everything is made
-   *  to order and the lead time has to be stated before payment. */
-  leadTime: p.status,
+  /** Lead time, where the product still states one. The two motors on sale do
+   *  not: the owner took that promise off the site on 2026-12-21, so the field
+   *  is empty for them and nothing downstream prints it. */
+  leadTime: p.status ?? null,
   inStock: p.inStock === true,
   /** Needed to quote a carrier rate. Unset until the packaging is measured. */
   packaging: p.packaging ?? null,

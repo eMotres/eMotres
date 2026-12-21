@@ -8,7 +8,7 @@ import { useCart } from '@/lib/cart';
 import { rememberOrder } from '@/lib/orders';
 import { COUNTRIES } from '@/lib/countries';
 import { getProductBySku } from '@/lib/products';
-import { productStatusZh, productTitleZh } from '@/lib/products.zh';
+import { productTitleZh } from '@/lib/products.zh';
 import { vatReason } from '@/lib/vatWording';
 import { formatEur } from '@/lib/pricing';
 import {

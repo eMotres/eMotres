@@ -92,7 +92,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
       url: productUrl,
       priceCurrency: 'EUR',
       price: product.price.replace(/[^0-9.]/g, ''),
-      availability: /in stock/i.test(product.status)
+      availability: /in stock/i.test(product.status ?? '')
         ? 'https://schema.org/InStock'
         : 'https://schema.org/BackOrder',
       seller: { '@type': 'Organization', name: 'eMotres' },

@@ -31,7 +31,7 @@ export interface ProductZh {
   priceZh: string;
   description: string;
   applications: string;
-  status: string;
+  status?: string;
   keyClaim?: string;
   /** Chinese text of performanceSpecs.note (the note under the specification table). */
   performanceNote?: string;
@@ -51,10 +51,8 @@ export const productsZh: Record<string, ProductZh> = {
     priceZh: '¥800',
     priceBadge: '预生产样机',
     priceNote: '手工制造，逐台台架测试。',
-    priceComingSoon: '量产价 ¥500 —— 达到量产规模后推出。',
     keyClaim: '8.1 kW/kg 持续轴功率（1,014 W 持续 30 分钟，独立测试）—— 约为标准 3115 级电机（如 T-Motor V3115 或 Hobbywing）持续功率的 3 倍。',
     performanceNote: '本表中的功率、电流和效率来自 BLDC 电调台架扫测；功率为电输入功率（直流电流 × 母线电压），轴功率 = 扭矩 × 转速。独立测量（FOURnamics，nCTRL 电调，24.6 V / 55 A）：1,014 W 持续轴功率保持 30 分钟 —— 8.11 kW/kg。',
-    status: '预生产样机 —— 一个月内可交付',
     description:
       'CIANO14 40_12 是基于 AeroStator Core 平台打造的紧凑型精密电机。切向磁体磁化在极小的体积内实现出色的扭矩密度 —— 是竞速无人机与精密空中系统的理想选择。',
     applications: '竞速无人机、精密 UAV、轻型空中机器人。适配 10″–12″ 螺旋桨。',
@@ -140,7 +138,6 @@ export const productsZh: Record<string, ProductZh> = {
   'ciano-40-20': {
     title: 'CIANO14 40_20 — 紧凑型高扭矩电机（加长铁芯）',
     priceZh: '¥1,200',
-    status: '预生产样机 —— 一个月内可交付',
     priceBadge: '预生产样机',
     description:
       'CIANO14 40_20 是 CIANO14 40_12 的加长铁芯版本：同样是 40 mm、14 极 / 12 槽的 AeroStator Core 电机，铁芯长度由 12 mm 增至 20 mm；在 48 V FOC 控制器台架实测中，持续工作点轴功率 1,187 W，峰值点轴功率 1,631 W。',

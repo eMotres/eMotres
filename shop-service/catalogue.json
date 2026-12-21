@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-21T18:13:41.788Z",
+  "generatedAt": "2026-12-21T19:44:29.219Z",
   "source": "src/lib/products.ts",
   "items": [
     {
@@ -9,7 +9,7 @@
       "titleZh": "CIANO14 40_12 — 紧凑型高扭矩电机",
       "priceNetEur": 100,
       "erpSku": "CIANO14 40_12",
-      "leadTime": "Pre-production samples — ready within one month",
+      "leadTime": null,
       "inStock": false,
       "packaging": {
         "weightKg": 0.145,
@@ -25,7 +25,7 @@
       "titleZh": "CIANO14 40_20 — 紧凑型高扭矩电机（加长铁芯）",
       "priceNetEur": 150,
       "erpSku": "CIANO14 40_20",
-      "leadTime": "Pre-production samples — ready within one month",
+      "leadTime": null,
       "inStock": false,
       "packaging": {
         "weightKg": 0.2,

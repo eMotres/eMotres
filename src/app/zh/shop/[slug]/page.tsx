@@ -107,7 +107,7 @@ export default async function ProductPageZh({ params }: { params: Promise<{ slug
       url: productUrl,
       priceCurrency: 'CNY',
       price: product.price.replace(/[^0-9.]/g, ''),
-      availability: /现货/.test(product.status)
+      availability: /现货/.test(product.status ?? '')
         ? 'https://schema.org/InStock'
         : 'https://schema.org/BackOrder',
       seller: { '@type': 'Organization', name: 'eMotres' },
