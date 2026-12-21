@@ -1,6 +1,17 @@
 export interface PerformanceSpecs {
+  /** Row label of the current, when it is not the bench DC current (e.g. a simulated phase current). */
+  currentLabel?: string;
+  /** Row label of the efficiency, when it is not the bench system efficiency. */
+  efficiencyLabel?: string;
+  /** What the power row is: 'input' = electrical input (bench), 'shaftSim' = shaft power from simulation, not bench-tested. */
+  powerKind?: 'input' | 'shaftSim';
+  /** Mark the torque row as simulation (no bench test yet). */
+  torqueSim?: boolean;
+  /** Note shown under the specification table. */
+  note?: string;
   continuous: {
     power: string;
+    shaftPower?: string;
     torque: string;
     speed: string;
     current: string;
@@ -9,6 +20,7 @@ export interface PerformanceSpecs {
   };
   peak: {
     power: string;
+    shaftPower?: string;
     torque: string;
     speed: string;
     current: string;
@@ -76,6 +88,8 @@ export interface MotorComparison {
 export interface Product {
   slug: string;
   sku: string;
+  /** Standard motor designation, e.g. "CIANO14 40_12 7F2SY". Shown on the product page when set. */
+  designation?: string;
   title: string;
   price: string;
   priceBadge?: string;
@@ -116,8 +130,8 @@ export interface Product {
   status: string;
   description: string;
   applications: string;
-  kvOptions: string[];
-  voltageOptions: string[];
+  kvOptions?: string[];
+  voltageOptions?: string[];
   specs: { label: string; value: string }[];
   performanceSpecs?: PerformanceSpecs;
   dynoTest?: DynoTest;
@@ -130,27 +144,29 @@ export const products: Product[] = [
   {
     slug: 'ciano-40-12',
     sku: 'CIANO14 40_12',
+    designation: 'CIANO14 40_12 7F2SY',
     title: 'CIANO14 40_12 — Compact High-Torque Motor',
-    price: '€150',
-    priceBadge: 'Engineering sample',
+    price: '€100',
+    priceBadge: 'Pre-production sample',
     priceNote: 'Hand-built and individually bench-tested.',
     priceComingSoon: 'Series price €60 — coming soon at production volume.',
-    keyClaim: '8 kW/kg — more than 3× the continuous power and thrust of any comparable 3115-class motor.',
+    keyClaim: '8.1 kW/kg continuous shaft power (1,014 W for 30 min, independent test) — about 3× the continuous power of a standard 3115-class motor (e.g. T-Motor V3115 or Hobbywing).',
     inStock: false, // → set true + add stripePaymentLink to sell CIANO14 directly (see src/lib/store.ts)
-    // €150 is the NET price, excluding VAT (confirmed by the owner 2026-12-21).
-    priceNetEur: 150,
+    // €100 NET, excluding VAT — the shop adds VAT on top (owner, 2026-12-21:
+    // the price pair is 40_12 €100 / 40_20 €150).
+    priceNetEur: 100,
     // 0.125 kg bare (see specs below) + 20 g packaging = 0.145 kg gross.
     // The box holds a 40 mm Ø x 47 mm motor with padding on every side; it is
     // the same carton for both 40-series motors.
     packaging: { weightKg: 0.145, lengthMm: 100, widthMm: 100, heightMm: 90 },
-    imageUrl: '/ciano14-40-12.png',
+    imageUrl: '/ciano14-40-12-v2.png',
     category: 'Air-cooled',
     technology: 'AeroStator Core',
     // Peak electrical power measured on the dynamometer (1402 W at 14,524 rpm,
     // see dynoTest below). Was "4 kW", which matched neither the bench sweep nor
-    // the page's own 8 kW/kg claim at 0.125 kg. Corrected by the owner 2026-12-21.
+    // the continuous shaft figure in keyClaim. Corrected by the owner 2026-12-21.
     power: '1.4 kW',
-    status: 'Engineering samples — made to order (~1.5 months)',
+    status: 'Pre-production samples — ready within one month',
     description: 'The CIANO14 40_12 is a compact precision motor built on the AeroStator Core platform. Tangential magnet polarization delivers exceptional torque density in a minimal footprint — ideal for racing UAVs and precision aerial systems.',
     applications: 'Racing drones, precision UAVs, light aerial robotics. Compatible with 10″–12″ propellers.',
     kvOptions: ['KV 850'],
@@ -165,12 +181,15 @@ export const products: Product[] = [
       { label: 'Protection', value: 'Open frame' },
       { label: 'Dimensions (D×L)', value: '40 × 47 mm' },
       { label: 'Weight', value: '0.125 kg' },
-      { label: 'Max Temperature', value: '150 °C' },
+      { label: 'Max winding temperature', value: '150 °C recommended continuous · insulation class 220 °C' },
       { label: 'Warranty', value: '1 year' },
     ],
     performanceSpecs: {
+      powerKind: 'input',
+      note: 'Power, current and efficiency in this table are from the BLDC-ESC bench sweep; power is electrical input (DC current × bus voltage), shaft power = torque × speed. Independent measurement (FOURnamics, nCTRL ESC, 24.6 V / 55 A): 1,014 W continuous shaft power held for 30 minutes — 8.11 kW/kg.',
       continuous: {
         power: '1,038 W',
+        shaftPower: '≈767 W',
         torque: '0.56 Nm',
         speed: '13,081 rpm',
         current: '44 A',
@@ -179,6 +198,7 @@ export const products: Product[] = [
       },
       peak: {
         power: '1,402 W',
+        shaftPower: '≈1,065 W',
         torque: '0.70 Nm',
         speed: '14,524 rpm',
         current: '62 A',
@@ -287,78 +307,77 @@ export const products: Product[] = [
   {
     slug: 'ciano-40-20',
     sku: 'CIANO14 40_20',
-    title: 'CIANO14 40_20 — High-Voltage Compact Motor',
+    designation: 'CIANO14 40_20 7F2SY',
+    title: 'CIANO14 40_20 — Compact High-Torque Motor, Long Stack',
     price: '€150',
-    priceBadge: 'Engineering sample',
-    priceNote: 'Hand-built and individually bench-tested.',
-    keyClaim: '92.7 % efficiency from a 181 g motor — the long-stack 40 mm, wound for a 12S bus.',
+    priceBadge: 'Pre-production sample',
     inStock: false,
-    // €150 NET, excluding VAT — the same as the 40_12 (owner, 2026-12-21).
+    // €150 NET, excluding VAT (owner, 2026-12-21: 40_12 €100 / 40_20 €150).
     priceNetEur: 150,
-    // 0.181 kg bare (see specs below) + 20 g packaging = 0.201 kg gross. Same
+    // 0.18 kg bare (see specs below) + 20 g packaging = 0.20 kg gross. The same
     // carton as the 40_12: the stack is 8 mm longer, which the padding absorbs.
-    packaging: { weightKg: 0.201, lengthMm: 100, widthMm: 100, heightMm: 90 },
-    // Same 40 mm family as the 40_12, longer stack. Needs its own render before launch.
-    imageUrl: '/ciano14-40-12.png',
+    packaging: { weightKg: 0.20, lengthMm: 100, widthMm: 100, heightMm: 90 },
+    imageUrl: '/ciano14-40-20.png',
     category: 'Air-cooled',
     technology: 'AeroStator Core',
-    power: '1.1 kW',
-    status: 'Engineering samples — made to order (~1.5 months)',
-    description:
-      'The CIANO14 40_20 is the long-stack version of the 40 mm AeroStator Core platform: the same 14-pole / 12-slot tangential-magnet geometry as the 40_12 with a 20 mm active length instead of 12 mm. Wound for a 44.4 V bus, it draws roughly a quarter less phase current than the 40_12 for more torque, which lifts efficiency to 92.7 % and keeps the winding cooler on long duty cycles.',
-    applications: 'Long-endurance UAVs, heavy-lift multirotors and aerial robotics running a 12S pack.',
-    kvOptions: ['12S winding (44.4 V nominal bus)'],
-    voltageOptions: ['36–50.4 V (12S LiPo)'],
+    power: '1.11 kW',
+    status: 'Pre-production samples — ready within one month',
+    description: 'The CIANO14 40_20 is the longer-stack version of the CIANO14 40_12: the same 40 mm, 14-pole / 12-slot AeroStator Core motor with a 20 mm stack instead of 12 mm, for 1.11 kW at the rated point and 1.42 kW at the peak point (simulation, bench test pending).',
+    applications: 'Propeller applications.',
+    kvOptions: ['KV 490'],
+    voltageOptions: ['36–50 V (12S LiPo)'],
     specs: [
       { label: 'SKU', value: 'CIANO14 40_20' },
       { label: 'Configuration', value: '14 Poles / 12 Slots' },
-      { label: 'Voltage', value: '36–50.4 V (12S LiPo), 44.4 V nominal' },
-      { label: 'Magnets', value: 'F52SH (150 °C)' },
-      { label: 'Core steel', value: '20SW1200' },
+      { label: 'KV', value: '~490 rpm/V' },
+      { label: 'Torque Constant (Kt)', value: '0.019 Nm/A' },
+      { label: 'Voltage', value: '36–50 V (12S LiPo)' },
       { label: 'Cooling', value: 'Air' },
       { label: 'Protection', value: 'Open frame' },
-      { label: 'Outer diameter', value: '40 mm' },
-      { label: 'Active length', value: '20 mm' },
-      { label: 'Weight', value: '0.181 kg' },
-      { label: 'Max Temperature', value: '150 °C' },
+      { label: 'Dimensions (D×L)', value: '40 × 57 mm' },
+      { label: 'Weight', value: '0.18 kg' },
+      { label: 'Max winding temperature', value: '150 °C recommended continuous · insulation class 220 °C' },
       { label: 'Warranty', value: '1 year' },
     ],
-    // Simulated duty points from the saved AeroStator results (CIANO14 40 new / L20,
-    // saved 2026-11-25). No propeller-dynamometer sweep has been run on this motor yet,
-    // so there is no dynoTest block — unlike the 40_12, these are not bench figures.
+    // Simulation values from the application (die "CIANO14 40 new", configuration L20, coupled EM-thermal points of
+    // 2026-10-19): motor only, phase current RMS. No bench sweep of the 40_20 yet, so no thrust row.
     performanceSpecs: {
+      currentLabel: 'Phase current (RMS)',
+      efficiencyLabel: 'Efficiency (motor, simulation)',
+      powerKind: 'shaftSim',
+      torqueSim: true,
       continuous: {
-        power: '1,120 W',
+        power: '1,110 W',
         torque: '0.82 Nm',
         speed: '13,000 rpm',
         current: '37 A',
-        efficiency: '92.7%',
+        efficiency: '92.8%',
       },
       peak: {
-        power: '1,390 W',
-        torque: '0.92 Nm',
+        power: '1,420 W',
+        torque: '0.94 Nm',
         speed: '14,400 rpm',
         current: '42 A',
-        efficiency: '92.2%',
+        efficiency: '92.5%',
       },
     },
   },
   {
     slug: 'ciano-150-30',
-    sku: 'CIANO28 150_30',
-    title: 'CIANO28 150_30 — Mid-Range Aviation Motor',
+    sku: 'CIANO42 150_30',
+    title: 'CIANO42 150_30 — Mid-Range Aviation Motor',
     price: '€1,000.00',
     imageUrl: '/ciano28-150-30.png',
     category: 'Air-cooled',
     technology: 'AeroStator Core',
     power: '15 kW',
     status: 'Made to order (~2 months)',
-    description: 'The CIANO28 150_30 delivers 8 kW of continuous power (14.4 kW peak) in an open-frame construction, with IP65 sealing available as an option. Built on the AeroStator Core platform with rectangular copper windings, it achieves the highest torque-to-weight ratio in its class — purpose-built for demanding UAV and light aviation applications.',
+    description: 'The CIANO42 150_30 delivers 8 kW of continuous power (14.4 kW peak) in an open-frame construction, with IP65 sealing available as an option. Built on the AeroStator Core platform with rectangular copper windings, it achieves the highest torque-to-weight ratio in its class — purpose-built for demanding UAV and light aviation applications.',
     applications: 'Heavy-lift UAVs, light manned aircraft, marine propulsion. Compatible with 55″–65″ propellers.',
     kvOptions: ['KV 43'],
     voltageOptions: ['47–76 V (18S LiPo)'],
     specs: [
-      { label: 'SKU', value: 'CIANO28 150_30' },
+      { label: 'SKU', value: 'CIANO42 150_30' },
       { label: 'Configuration', value: '42 Poles / 36 Slots' },
       { label: 'KV', value: '43 rpm/V' },
       { label: 'Torque Constant (Kt)', value: '0.22 Nm/A' },
@@ -371,8 +390,10 @@ export const products: Product[] = [
       { label: 'Warranty', value: '1 year' },
     ],
     performanceSpecs: {
+      powerKind: 'input',
       continuous: {
         power: '8,104 W',
+        shaftPower: '≈6,960 W',
         torque: '29 Nm',
         speed: '2,293 rpm',
         current: '108 A',
@@ -381,6 +402,7 @@ export const products: Product[] = [
       },
       peak: {
         power: '14,405 W',
+        shaftPower: '12,280 W',
         torque: '43.4 Nm',
         speed: '2,700 rpm',
         current: '211 A',
@@ -389,7 +411,7 @@ export const products: Product[] = [
       },
     },
     dynoTest: {
-      intro: 'Propeller-dynamometer sweep of the CIANO28 150_30 on a 56″ propeller — sustaining ~49 kg of continuous thrust at 8.1 kW, with system efficiency (motor + controller) peaking at 86.6 % and the motor alone at 92.3 %.',
+      intro: 'Propeller-dynamometer sweep of the CIANO42 150_30 on a 56″ propeller — sustaining ~49 kg of continuous thrust at 8.1 kW, with system efficiency (motor + controller) peaking at 86.6 % and the motor alone at 92.3 %.',
       conditions: '56″ propeller · high-voltage bus · ambient 26 °C',
       note: 'System efficiency in the table is electric → shaft (drive, includes the controller); the motor alone peaks at 92.3 %. The continuous point (≈49 kg @ 8.1 kW) was measured at 74.9 V.',
       setup: [

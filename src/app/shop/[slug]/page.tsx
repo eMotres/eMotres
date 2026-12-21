@@ -50,14 +50,30 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   const ps = product.performanceSpecs;
   const perfRows = ps
     ? [
-        { label: 'Power', cont: ps.continuous.power, peak: ps.peak.power },
-        { label: 'Torque', cont: ps.continuous.torque, peak: ps.peak.torque },
+        {
+          label:
+            ps.powerKind === 'input'
+              ? 'Electrical input power'
+              : ps.powerKind === 'shaftSim'
+                ? 'Shaft power (simulation, bench test pending)'
+                : 'Power',
+          cont: ps.continuous.power,
+          peak: ps.peak.power,
+        },
+        ...(ps.continuous.shaftPower && ps.peak.shaftPower
+          ? [{ label: 'Shaft power', cont: ps.continuous.shaftPower, peak: ps.peak.shaftPower }]
+          : []),
+        {
+          label: ps.torqueSim ? 'Torque (simulation, bench test pending)' : 'Torque',
+          cont: ps.continuous.torque,
+          peak: ps.peak.torque,
+        },
         ...(ps.continuous.thrust && ps.peak.thrust
           ? [{ label: 'Thrust', cont: ps.continuous.thrust, peak: ps.peak.thrust }]
           : []),
         { label: 'Speed', cont: ps.continuous.speed, peak: ps.peak.speed },
-        { label: 'DC current', cont: ps.continuous.current, peak: ps.peak.current },
-        { label: 'Efficiency', cont: ps.continuous.efficiency, peak: ps.peak.efficiency ?? '—' },
+        { label: ps.currentLabel ?? 'DC current', cont: ps.continuous.current, peak: ps.peak.current },
+        { label: ps.efficiencyLabel ?? 'Efficiency', cont: ps.continuous.efficiency, peak: ps.peak.efficiency ?? '—' },
       ]
     : [];
 
@@ -255,6 +271,12 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                   </tr>
                 </thead>
                 <tbody>
+                  {product.designation && (
+                    <tr className="bg-surface-primary">
+                      <td className="px-5 py-3 text-text-secondary">Designation</td>
+                      <td colSpan={ps ? 2 : 1} className="px-5 py-3 text-text-primary font-semibold text-right">{product.designation}</td>
+                    </tr>
+                  )}
                   {perfRows.map((row, i) => (
                     <tr key={row.label} className={i % 2 === 0 ? 'bg-surface-primary' : 'bg-surface-secondary'}>
                       <td className="px-5 py-3 text-text-secondary">{row.label}</td>
@@ -264,7 +286,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                   ))}
                   {/* SKU is already shown in the header badge, so skip it here */}
                   {product.specs.filter((s) => s.label !== 'SKU').map((spec, j) => {
-                    const idx = perfRows.length + j;
+                    const idx = perfRows.length + j + (product.designation ? 1 : 0);
                     return (
                       <tr key={spec.label} className={idx % 2 === 0 ? 'bg-surface-primary' : 'bg-surface-secondary'}>
                         <td className="px-5 py-3 text-text-secondary">{spec.label}</td>
@@ -275,6 +297,9 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                 </tbody>
               </table>
             </div>
+            {ps?.note && (
+              <p className="text-xs text-text-secondary leading-relaxed mt-3">{ps?.note}</p>
+            )}
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8">

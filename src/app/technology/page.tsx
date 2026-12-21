@@ -162,16 +162,19 @@ const cooling = {
 
 const patents = {
   granted: [
-    { office: 'PCT', number: 'PCT/IB2023/057129', desc: 'International · Jul 12 2023' },
-    { office: 'PCT', number: 'PCT/IB2025/058444', desc: 'Ceramic insulation · Aug 21 2025' },
-    { office: 'PCT', number: 'PCT/IB2025/060049', desc: 'Coil for electric machine · Oct 6 2025' },
     { office: 'SI', number: 'SI No. 26604', desc: 'Slovenia · Short-term patent · Jul 31 2025' },
     { office: 'CN', number: 'ZL 202390000194.8', desc: 'China · Utility model · May 2 2025' },
     { office: 'DE', number: 'DE 21 2023 000 117', desc: 'Germany · Utility model · Oct 18 2024' },
     { office: 'FR', number: 'FR No. 24 07270', desc: 'France · Utility certificate · Jul 11 2025' },
   ],
-  pending: [
+  international: [
+    { office: 'PCT', number: 'PCT/IB2023/057129', desc: 'International application · Jul 12 2023' },
+    { office: 'PCT', number: 'PCT/IB2025/058444', desc: 'Ceramic insulation · Aug 21 2025' },
+    { office: 'PCT', number: 'PCT/IB2025/060049', desc: 'Coil for electric machine · Oct 6 2025' },
     { office: 'PCT', number: 'PCT/IB2026/053894', desc: 'Core AeroStator Core™ topology · Apr 20 2026' },
+  ],
+  pending: [
+    { office: 'EP', number: 'EP 4287460', desc: 'European patent application · In examination' },
     { office: 'ES', number: 'ESU202490013', desc: 'Spain · In examination' },
     { office: 'IN', number: '202517116950', desc: 'India · Filed Nov 25 2025' },
   ],
@@ -333,13 +336,70 @@ export default function TechnologyPage() {
         </div>
       </section>
 
+      {/* Model naming */}
+      <section className="bg-surface-secondary border-y border-border px-4 sm:px-6 lg:px-8 py-16">
+        <div className="max-w-5xl mx-auto">
+          <span className="text-xs font-semibold uppercase tracking-widest text-brand">Naming</span>
+          <h2 className="text-3xl font-extrabold text-text-primary mt-3 mb-2">Model naming</h2>
+          <p className="text-text-secondary mb-6">Every eMotres model name is read left to right: one letter per feature from the table (e.g. CIANO), optional letters, the number of poles, then stator diameter_stator length.</p>
+          <div className="overflow-x-auto rounded-xl border border-border bg-white">
+            <table className="w-full text-sm text-left">
+              <thead>
+                <tr className="bg-surface-tertiary text-text-primary">
+                  <th className="px-4 py-2 font-semibold">Letter</th>
+                  <th className="px-4 py-2 font-semibold">Meaning</th>
+                </tr>
+              </thead>
+              <tbody>
+                  <tr className="border-t border-border">
+                    <td className="px-4 py-2 font-mono font-semibold text-text-primary whitespace-nowrap">C / D</td>
+                    <td className="px-4 py-2 text-text-secondary">Concentrated winding / Distributed winding</td>
+                  </tr>
+                  <tr className="border-t border-border">
+                    <td className="px-4 py-2 font-mono font-semibold text-text-primary whitespace-nowrap">I / O</td>
+                    <td className="px-4 py-2 text-text-secondary">Inrunner / Outrunner</td>
+                  </tr>
+                  <tr className="border-t border-border">
+                    <td className="px-4 py-2 font-mono font-semibold text-text-primary whitespace-nowrap">A / L / O</td>
+                    <td className="px-4 py-2 text-text-secondary">Air cooling / Liquid cooling / Oil cooling</td>
+                  </tr>
+                  <tr className="border-t border-border">
+                    <td className="px-4 py-2 font-mono font-semibold text-text-primary whitespace-nowrap">N / G / C</td>
+                    <td className="px-4 py-2 text-text-secondary">Non-oriented steel / Grain-oriented steel / FeCo alloy</td>
+                  </tr>
+                  <tr className="border-t border-border">
+                    <td className="px-4 py-2 font-mono font-semibold text-text-primary whitespace-nowrap">O / C</td>
+                    <td className="px-4 py-2 text-text-secondary">Open construction / Closed, IP65</td>
+                  </tr>
+                  <tr className="border-t border-border">
+                    <td className="px-4 py-2 font-mono font-semibold text-text-primary whitespace-nowrap">D · F · A (optional)</td>
+                    <td className="px-4 py-2 text-text-secondary">Double winding · Ferrite magnets · Aluminium coils</td>
+                  </tr>
+                  <tr className="border-t border-border">
+                    <td className="px-4 py-2 font-mono font-semibold text-text-primary whitespace-nowrap">Number</td>
+                    <td className="px-4 py-2 text-text-secondary">Number of poles</td>
+                  </tr>
+                  <tr className="border-t border-border">
+                    <td className="px-4 py-2 font-mono font-semibold text-text-primary whitespace-nowrap">Diameter_length</td>
+                    <td className="px-4 py-2 text-text-secondary">Stator diameter and stator length, mm</td>
+                  </tr>
+              </tbody>
+            </table>
+          </div>
+          <p className="text-sm text-text-secondary mt-4">
+            <span className="font-semibold text-text-primary">Example:</span> CIANO42 150_30 = concentrated winding, inrunner, air cooling, non-oriented steel, open construction, 42 poles, Ø150 × 30 mm stator.
+          </p>
+        </div>
+      </section>
+
       {/* Patent portfolio */}
       <section className="px-4 sm:px-6 lg:px-8 py-20">
         <div className="max-w-5xl mx-auto">
           <span className="text-xs font-semibold uppercase tracking-widest text-brand">Intellectual property</span>
           <h2 className="text-3xl font-extrabold text-text-primary mt-3 mb-2">Patent portfolio</h2>
           <p className="text-text-secondary mb-10">
-            {patents.granted.length} granted / registered · {patents.pending.length} pending · 6 jurisdictions ·
+            {patents.granted.length} granted / registered · {patents.international.length} international (PCT) applications ·{' '}
+            {patents.pending.length} national / regional applications pending ·
             EPO inventive step confirmed.
           </p>
 
@@ -369,6 +429,23 @@ export default function TechnologyPage() {
               </h3>
               <div className="space-y-3">
                 {patents.pending.map((p) => (
+                  <div key={p.number} className="flex items-start gap-3 bg-surface-secondary rounded-xl border border-border px-4 py-3">
+                    <span className="flex-shrink-0 text-[11px] font-bold text-text-secondary bg-surface-tertiary rounded-md px-2 py-1 w-12 text-center">
+                      {p.office}
+                    </span>
+                    <div>
+                      <div className="text-sm font-semibold text-text-primary font-mono">{p.number}</div>
+                      <div className="text-xs text-text-secondary">{p.desc}</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <h3 className="text-sm font-semibold uppercase tracking-wider text-text-secondary mt-8 mb-4">
+                🌐 International (PCT) applications
+              </h3>
+              <div className="space-y-3">
+                {patents.international.map((p) => (
                   <div key={p.number} className="flex items-start gap-3 bg-surface-secondary rounded-xl border border-border px-4 py-3">
                     <span className="flex-shrink-0 text-[11px] font-bold text-text-secondary bg-surface-tertiary rounded-md px-2 py-1 w-12 text-center">
                       {p.office}

@@ -33,6 +33,8 @@ export interface ProductZh {
   applications: string;
   status: string;
   keyClaim?: string;
+  /** Chinese text of performanceSpecs.note (the note under the specification table). */
+  performanceNote?: string;
   priceBadge?: string;
   priceNote?: string;
   priceComingSoon?: string;
@@ -46,12 +48,13 @@ export interface ProductZh {
 export const productsZh: Record<string, ProductZh> = {
   'ciano-40-12': {
     title: 'CIANO14 40_12 — 紧凑型高扭矩电机',
-    priceZh: '¥1,200',
-    priceBadge: '工程样机',
+    priceZh: '¥800',
+    priceBadge: '预生产样机',
     priceNote: '手工制造，逐台台架测试。',
     priceComingSoon: '量产价 ¥500 —— 达到量产规模后推出。',
-    keyClaim: '8 kW/kg —— 持续功率与推力超过同级别任何 3115 级电机的 3 倍。',
-    status: '工程样机 —— 按订单生产（约 1.5 个月）',
+    keyClaim: '8.1 kW/kg 持续轴功率（1,014 W 持续 30 分钟，独立测试）—— 约为标准 3115 级电机（如 T-Motor V3115 或 Hobbywing）持续功率的 3 倍。',
+    performanceNote: '本表中的功率、电流和效率来自 BLDC 电调台架扫测；功率为电输入功率（直流电流 × 母线电压），轴功率 = 扭矩 × 转速。独立测量（FOURnamics，nCTRL 电调，24.6 V / 55 A）：1,014 W 持续轴功率保持 30 分钟 —— 8.11 kW/kg。',
+    status: '预生产样机 —— 一个月内可交付',
     description:
       'CIANO14 40_12 是基于 AeroStator Core 平台打造的紧凑型精密电机。切向磁体磁化在极小的体积内实现出色的扭矩密度 —— 是竞速无人机与精密空中系统的理想选择。',
     applications: '竞速无人机、精密 UAV、轻型空中机器人。适配 10″–12″ 螺旋桨。',
@@ -65,7 +68,7 @@ export const productsZh: Record<string, ProductZh> = {
       { label: '防护形式', value: '开放式结构' },
       { label: '外形尺寸（直径×长度）', value: '40 × 47 mm' },
       { label: '重量', value: '0.125 kg' },
-      { label: '最高温度', value: '150 °C' },
+      { label: '绕组最高温度', value: '建议持续 150 °C · 绝缘等级 220 °C' },
       { label: '质保', value: '1 年' },
     ],
     dynoTest: {
@@ -132,39 +135,36 @@ export const productsZh: Record<string, ProductZh> = {
   },
 
   'ciano-40-20': {
-    title: 'CIANO14 40_20 — 高压紧凑型电机',
+    title: 'CIANO14 40_20 — 紧凑型高扭矩电机（加长铁芯）',
     priceZh: '¥1,200',
-    priceBadge: '工程样机',
-    priceNote: '手工制造，逐台台架测试。',
-    keyClaim: '181 g 电机实现 92.7 % 效率 —— 为 12S 母线绕制的长铁芯 40 mm 机型。',
-    status: '工程样机 —— 按订单生产（约 1.5 个月）',
+    status: '预生产样机 —— 一个月内可交付',
+    priceBadge: '预生产样机',
     description:
-      'CIANO14 40_20 是 40 mm AeroStator Core 平台的长铁芯版本：与 40_12 采用相同的 14 极 / 12 槽切向磁体结构，有效长度由 12 mm 增至 20 mm。它按 44.4 V 母线绕制，在输出更大扭矩的同时相电流约降低四分之一，因而效率提升至 92.7 %，长时间工作时绕组温度更低。',
-    applications: '长航时无人机、大载重多旋翼与使用 12S 电池组的空中机器人。',
+      'CIANO14 40_20 是 CIANO14 40_12 的加长铁芯版本：同样是 40 mm、14 极 / 12 槽的 AeroStator Core 电机，铁芯长度由 12 mm 增至 20 mm，额定点功率 1.11 kW，峰值点功率 1.42 kW（仿真值，台架测试待进行）。',
+    applications: '螺旋桨应用。',
     specs: [
       { label: 'SKU', value: 'CIANO14 40_20' },
       { label: '槽极配置', value: '14 极 / 12 槽' },
-      { label: '电压', value: '36–50.4 V（12S 锂聚合物电池），额定 44.4 V' },
-      { label: '磁体', value: 'F52SH（150 °C）' },
-      { label: '铁芯材料', value: '20SW1200' },
+      { label: 'KV 值', value: '约 490 rpm/V' },
+      { label: '扭矩常数 (Kt)', value: '0.019 Nm/A' },
+      { label: '电压', value: '36–50 V（12S 锂聚合物电池）' },
       { label: '冷却方式', value: '风冷' },
       { label: '防护形式', value: '开放式结构' },
-      { label: '外径', value: '40 mm' },
-      { label: '有效长度', value: '20 mm' },
-      { label: '重量', value: '0.181 kg' },
-      { label: '最高温度', value: '150 °C' },
+      { label: '外形尺寸（直径×长度）', value: '40 × 57 mm' },
+      { label: '重量', value: '0.18 kg' },
+      { label: '绕组最高温度', value: '建议持续 150 °C · 绝缘等级 220 °C' },
       { label: '质保', value: '1 年' },
     ],
   },
   'ciano-150-30': {
-    title: 'CIANO28 150_30 — 中功率航空电机',
+    title: 'CIANO42 150_30 — 中功率航空电机',
     priceZh: '¥7,700',
     status: '按订单生产（约 2 个月）',
     description:
-      'CIANO28 150_30 以开放式结构提供 8 kW 持续功率（峰值 14.4 kW），并可选配 IP65 密封。它基于 AeroStator Core 平台并采用扁平铜线绕组，实现同级最高的扭矩重量比 —— 专为高要求的无人机与轻型航空应用打造。',
+      'CIANO42 150_30 以开放式结构提供 8 kW 持续功率（峰值 14.4 kW），并可选配 IP65 密封。它基于 AeroStator Core 平台并采用扁平铜线绕组，实现同级最高的扭矩重量比 —— 专为高要求的无人机与轻型航空应用打造。',
     applications: '重载无人机、轻型载人飞机、船舶推进。适配 55″–65″ 螺旋桨。',
     specs: [
-      { label: 'SKU', value: 'CIANO28 150_30' },
+      { label: 'SKU', value: 'CIANO42 150_30' },
       { label: '槽极配置', value: '42 极 / 36 槽' },
       { label: 'KV 值', value: '43 rpm/V' },
       { label: '扭矩常数 (Kt)', value: '0.22 Nm/A' },
@@ -178,7 +178,7 @@ export const productsZh: Record<string, ProductZh> = {
     ],
     dynoTest: {
       intro:
-        'CIANO28 150_30 搭配 56″ 螺旋桨的测功台扫描测试 —— 在 8.1 kW 下持续输出约 49 kg 推力，系统效率（电机 + 控制器）峰值达 86.6 %，电机单体效率峰值达 92.3 %。',
+        'CIANO42 150_30 搭配 56″ 螺旋桨的测功台扫描测试 —— 在 8.1 kW 下持续输出约 49 kg 推力，系统效率（电机 + 控制器）峰值达 86.6 %，电机单体效率峰值达 92.3 %。',
       conditions: '56″ 螺旋桨 · 高压母线 · 环境温度 26 °C',
       note: '表中的系统效率为电功率 → 轴功率（整个驱动系统，含控制器）；电机单体效率峰值为 92.3 %。持续工作点（约 49 kg @ 8.1 kW）在 74.9 V 下测得。',
       setup: [
@@ -421,6 +421,10 @@ export function getProductZhBySlug(slug: string): Product | undefined {
     applications: zh.applications,
     status: zh.status,
     keyClaim: zh.keyClaim ?? en.keyClaim,
+    performanceSpecs:
+      en.performanceSpecs && zh.performanceNote
+        ? { ...en.performanceSpecs, note: zh.performanceNote }
+        : en.performanceSpecs,
     priceBadge: zh.priceBadge ?? en.priceBadge,
     priceNote: zh.priceNote ?? en.priceNote,
     priceComingSoon: zh.priceComingSoon ?? en.priceComingSoon,

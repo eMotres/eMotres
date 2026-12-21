@@ -51,14 +51,30 @@ export default async function ProductPageZh({ params }: { params: Promise<{ slug
   const ps = product.performanceSpecs;
   const perfRows = ps
     ? [
-        { label: '功率', cont: ps.continuous.power, peak: ps.peak.power },
-        { label: '扭矩', cont: ps.continuous.torque, peak: ps.peak.torque },
+        {
+          label:
+            ps.powerKind === 'input'
+              ? '电输入功率'
+              : ps.powerKind === 'shaftSim'
+                ? '轴功率（仿真，台架测试待进行）'
+                : '功率',
+          cont: ps.continuous.power,
+          peak: ps.peak.power,
+        },
+        ...(ps.continuous.shaftPower && ps.peak.shaftPower
+          ? [{ label: '轴功率', cont: ps.continuous.shaftPower, peak: ps.peak.shaftPower }]
+          : []),
+        {
+          label: ps.torqueSim ? '扭矩（仿真，台架测试待进行）' : '扭矩',
+          cont: ps.continuous.torque,
+          peak: ps.peak.torque,
+        },
         ...(ps.continuous.thrust && ps.peak.thrust
           ? [{ label: '推力', cont: ps.continuous.thrust, peak: ps.peak.thrust }]
           : []),
         { label: '转速', cont: ps.continuous.speed, peak: ps.peak.speed },
-        { label: '直流电流', cont: ps.continuous.current, peak: ps.peak.current },
-        { label: '效率', cont: ps.continuous.efficiency, peak: ps.peak.efficiency ?? '—' },
+        { label: ps.currentLabel ? '相电流（有效值）' : '直流电流', cont: ps.continuous.current, peak: ps.peak.current },
+        { label: ps.efficiencyLabel ? '效率（电机，仿真）' : '效率', cont: ps.continuous.efficiency, peak: ps.peak.efficiency ?? '—' },
       ]
     : [];
 
@@ -135,7 +151,7 @@ export default async function ProductPageZh({ params }: { params: Promise<{ slug
                 {categoryZh[product.category]}
               </span>
               <span className="text-xs text-text-secondary bg-surface-secondary px-3 py-1 rounded-full">
-                SKU: {product.sku}
+                产品编号：{product.sku}
               </span>
             </div>
 
@@ -257,6 +273,12 @@ export default async function ProductPageZh({ params }: { params: Promise<{ slug
                   </tr>
                 </thead>
                 <tbody>
+                  {product.designation && (
+                    <tr className="bg-surface-primary">
+                      <td className="px-5 py-3 text-text-secondary">型号</td>
+                      <td colSpan={ps ? 2 : 1} className="px-5 py-3 text-text-primary font-semibold text-right">{product.designation}</td>
+                    </tr>
+                  )}
                   {perfRows.map((row, i) => (
                     <tr key={row.label} className={i % 2 === 0 ? 'bg-surface-primary' : 'bg-surface-secondary'}>
                       <td className="px-5 py-3 text-text-secondary">{row.label}</td>
@@ -266,7 +288,7 @@ export default async function ProductPageZh({ params }: { params: Promise<{ slug
                   ))}
                   {/* SKU is already shown in the header badge, so skip it here */}
                   {product.specs.filter((s) => s.label !== 'SKU').map((spec, j) => {
-                    const idx = perfRows.length + j;
+                    const idx = perfRows.length + j + (product.designation ? 1 : 0);
                     return (
                       <tr key={spec.label} className={idx % 2 === 0 ? 'bg-surface-primary' : 'bg-surface-secondary'}>
                         <td className="px-5 py-3 text-text-secondary">{spec.label}</td>
@@ -277,6 +299,9 @@ export default async function ProductPageZh({ params }: { params: Promise<{ slug
                 </tbody>
               </table>
             </div>
+            {ps?.note && (
+              <p className="text-xs text-text-secondary leading-relaxed mt-3">{ps?.note}</p>
+            )}
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
