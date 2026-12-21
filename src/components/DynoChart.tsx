@@ -65,7 +65,7 @@ export default function DynoChart({
   // Skip points that have no valid reading for this chart's axes, and points
   // flagged as efficiency outliers (they stay in the data table only).
   const points = allPoints.filter(
-    (p) => p[xKey] != null && p[yKey] != null && !(yKey === 'elecEff' && p.effChartOutlier),
+    (p) => p[xKey] != null && p[yKey] != null,
   ) as (DynoPoint & Record<NumKey, number>)[];
 
   const W = 360;

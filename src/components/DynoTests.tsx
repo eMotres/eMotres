@@ -1,17 +1,30 @@
+'use client';
+
+/**
+ * Every bench test of one motor, in one block.
+ *
+ * The page used to stack a full section per test — three of them on the
+ * CIANO14 40_12, each with four charts and its own 40-row table. That is a lot
+ * of screen for data nobody can compare: to see what the FOC controller does
+ * to efficiency you had to scroll between two charts a page apart.
+ *
+ * Now there is one chart and one table, and two dropdowns: which test
+ * (controller + propeller + bus voltage) and which quantity to plot. Switching
+ * either redraws in place, so two tests are compared by flicking between them
+ * with the axes unchanged.
+ */
+
+import { useState } from 'react';
 import { DynoTest } from '@/lib/products';
 import type { Locale } from '@/i18n/dictionaries';
 import DynoChart from '@/components/DynoChart';
 
-// Unit abbreviations (RPM, V, A, W, N·m, gf/W, °C, g) are kept as-is in both
-// locales — only the prose around them is translated.
-//
-// `hover` and `setup` deliberately start with a space: it keeps the number of
-// JSX children (and therefore the server-rendered markup) exactly as it was
-// before this component became locale-aware.
 const strings = {
   en: {
     heading: 'Test Results',
-    hover: ' Hover any chart to read the values at each point.',
+    pickTest: 'Test',
+    pickChart: 'Chart',
+    hover: ' Hover the chart to read the values at each point.',
     throttle: 'Throttle',
     thrust: 'Thrust (g)',
     torque: 'Torque (N·m)',
@@ -30,7 +43,9 @@ const strings = {
   },
   zh: {
     heading: '测试结果',
-    hover: ' 将鼠标悬停在任意图表上，即可读取各点的数值。',
+    pickTest: '测试',
+    pickChart: '图表',
+    hover: ' 将鼠标悬停在图表上，即可读取各点的数值。',
     throttle: '油门',
     thrust: '推力 (g)',
     torque: '扭矩 (N·m)',
@@ -49,16 +64,45 @@ const strings = {
   },
 } as const;
 
-export default function DynoTestResults({ test, locale = 'en' }: { test: DynoTest; locale?: Locale }) {
+type MetricKey = 'elecEff' | 'sysEff' | 'torque' | 'pElec';
+
+// The browser's own caret: a hand-drawn one has to be positioned, and a
+// mispositioned arrow beside a <select> looks like a bug, which it was.
+const SELECT_CLASS =
+  'w-full sm:w-auto bg-surface-primary border border-border rounded-lg ' +
+  'px-3 py-2 text-sm font-semibold text-text-primary cursor-pointer ' +
+  'hover:border-brand focus:outline-none focus:ring-2 focus:ring-brand/40';
+
+export default function DynoTests({ tests, locale = 'en' }: { tests: DynoTest[]; locale?: Locale }) {
   const t = strings[locale];
+  const [testIndex, setTestIndex] = useState(0);
+  const [metric, setMetric] = useState<MetricKey>('elecEff');
+
+  const test = tests[Math.min(testIndex, tests.length - 1)];
+
   const effVals = test.points.map((p) => p.elecEff).filter((v): v is number => v != null);
-  const peakEff = Math.max(...effVals);
+  const peakEff = effVals.length ? Math.max(...effVals) : null;
   const hasThrottle = test.points.some((p) => p.throttle != null);
   const hasTemp = test.points.some((p) => p.temp != null);
   const maxTorque = Math.max(...test.points.map((p) => p.torque));
   const torqueDec = maxTorque >= 10 ? 1 : 3; // table
   const torqueYDec = maxTorque >= 10 ? 0 : 1; // chart axis
   const torqueTipDec = maxTorque >= 10 ? 1 : 3; // chart tooltip
+
+  // Thrust efficiency is the one quantity that belongs against thrust, not rpm.
+  const charts: Record<MetricKey, React.ComponentProps<typeof DynoChart>> = {
+    elecEff: { points: test.points, xKey: 'rpm', yKey: 'elecEff', title: t.chartSysEff, xUnit: 'rpm', yUnit: '%', xAxis: 'rpm', yDecimals: 0, tipDecimals: 1, locale },
+    sysEff: { points: test.points, xKey: 'thrust', yKey: 'sysEff', title: t.chartThrustEff, xUnit: 'g', yUnit: 'gf/W', xAxis: 'int', yDecimals: 0, tipDecimals: 2, locale },
+    torque: { points: test.points, xKey: 'rpm', yKey: 'torque', title: t.chartTorque, xUnit: 'rpm', yUnit: 'N·m', xAxis: 'rpm', yDecimals: torqueYDec, tipDecimals: torqueTipDec, locale },
+    pElec: { points: test.points, xKey: 'rpm', yKey: 'pElec', title: t.chartPower, xUnit: 'rpm', yUnit: 'W', xAxis: 'rpm', yDecimals: 0, tipDecimals: 1, locale },
+  };
+
+  const metricOptions: { key: MetricKey; label: string }[] = [
+    { key: 'elecEff', label: t.chartSysEff },
+    { key: 'sysEff', label: t.chartThrustEff },
+    { key: 'torque', label: t.chartTorque },
+    { key: 'pElec', label: t.chartPower },
+  ];
 
   const cols = [
     ...(hasThrottle ? [t.throttle] : []),
@@ -78,12 +122,48 @@ export default function DynoTestResults({ test, locale = 'en' }: { test: DynoTes
     <section className="mb-16">
       <div className="border-b border-surface-tertiary mb-6">
         <span className="inline-block border-b-2 border-brand text-brand font-semibold pb-3 text-sm uppercase tracking-wider">
-          {t.heading}{test.title ? ` — ${test.title}` : ''}
+          {t.heading}
         </span>
       </div>
 
+      {/* The two dropdowns */}
+      <div className="flex flex-col sm:flex-row gap-3 mb-6">
+        {tests.length > 1 && (
+          <label className="block">
+            <span className="block text-xs font-semibold text-text-secondary mb-1">{t.pickTest}</span>
+            <select
+              className={SELECT_CLASS}
+              value={testIndex}
+              onChange={(e) => setTestIndex(Number(e.target.value))}
+            >
+              {tests.map((x, i) => (
+                <option key={i} value={i}>
+                  {x.selectLabel ?? x.title ?? `#${i + 1}`}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+
+        <label className="block">
+          <span className="block text-xs font-semibold text-text-secondary mb-1">{t.pickChart}</span>
+          <select
+            className={SELECT_CLASS}
+            value={metric}
+            onChange={(e) => setMetric(e.target.value as MetricKey)}
+          >
+            {metricOptions.map((m) => (
+              <option key={m.key} value={m.key}>
+                {m.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+
       <p className="text-sm text-text-secondary mb-6 max-w-3xl">
-        {test.intro}{t.hover}
+        {test.intro}
+        {t.hover}
       </p>
 
       {test.link && (
@@ -110,15 +190,12 @@ export default function DynoTestResults({ test, locale = 'en' }: { test: DynoTes
         ))}
       </div>
 
-      {/* Charts */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8">
-        <DynoChart points={test.points} xKey="rpm" yKey="elecEff" title={t.chartSysEff} xUnit="rpm" yUnit="%" xAxis="rpm" yDecimals={0} tipDecimals={1} locale={locale} />
-        <DynoChart points={test.points} xKey="thrust" yKey="sysEff" title={t.chartThrustEff} xUnit="g" yUnit="gf/W" xAxis="int" yDecimals={0} tipDecimals={2} locale={locale} />
-        <DynoChart points={test.points} xKey="rpm" yKey="torque" title={t.chartTorque} xUnit="rpm" yUnit="N·m" xAxis="rpm" yDecimals={torqueYDec} tipDecimals={torqueTipDec} locale={locale} />
-        <DynoChart points={test.points} xKey="rpm" yKey="pElec" title={t.chartPower} xUnit="rpm" yUnit="W" xAxis="rpm" yDecimals={0} tipDecimals={1} locale={locale} />
+      {/* The one chart */}
+      <div className="mb-8">
+        <DynoChart {...charts[metric]} />
       </div>
 
-      {/* Data table */}
+      {/* The one table */}
       <div className="rounded-xl border border-border overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-sm whitespace-nowrap">
@@ -160,8 +237,9 @@ export default function DynoTestResults({ test, locale = 'en' }: { test: DynoTes
       </div>
 
       <p className="text-xs text-text-secondary mt-3 max-w-3xl">
-        {t.footnote}{test.note ? ` ${test.note}` : ''}{t.setup}{' '}
-        {test.setup.map((s) => `${s.label} ${s.value}`).join(' · ')}.
+        {t.footnote}
+        {test.note ? ` ${test.note}` : ''}
+        {t.setup} {test.setup.map((s) => `${s.label} ${s.value}`).join(' · ')}.
       </p>
     </section>
   );

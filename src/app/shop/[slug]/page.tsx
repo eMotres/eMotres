@@ -2,7 +2,7 @@ import { notFound } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
 import { products, getProductBySlug, PerformanceSpecs } from '@/lib/products';
-import DynoTestResults from '@/components/DynoTestResults';
+import DynoTests from '@/components/DynoTests';
 import MotorComparisonSection from '@/components/MotorComparison';
 import BuyButton from '@/components/BuyButton';
 import AddToCart from '@/components/AddToCart';
@@ -335,9 +335,13 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
         </div>
 
         {/* Test results — motors with dynamometer data only */}
-        {product.dynoTest && <DynoTestResults test={product.dynoTest} />}
-        {product.dynoTestFoc && <DynoTestResults test={product.dynoTestFoc} />}
-        {product.dynoTestNctrl && <DynoTestResults test={product.dynoTestNctrl} />}
+        {(() => {
+          // One block with a dropdown per test, rather than one section each.
+          const tests = [product.dynoTest, product.dynoTestFoc, product.dynoTestNctrl].filter(
+            (x): x is NonNullable<typeof x> => x != null,
+          );
+          return tests.length > 0 ? <DynoTests tests={tests} /> : null;
+        })()}
 
         {/* Head-to-head comparison — motors with comparison data only */}
         {product.comparison && (

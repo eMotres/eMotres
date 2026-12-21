@@ -73,6 +73,7 @@ export const productsZh: Record<string, ProductZh> = {
     ],
     dynoTest: {
       title: 'BLDC 控制器（梯形波）',
+      selectLabel: 'BLDC · 10.5×5 三叶 · 24 V',
       intro:
         'CIANO14 40_12 的首次螺旋桨测功台扫描测试，采用三叶 10.5×5（HQ1050）螺旋桨、24 V 母线（2026-06-16）—— 系统效率（电机 + 控制器）在直至量程顶端的范围内始终保持 75–77 % 的平台区，同时绕组温升极低。',
       conditions: '10.5×5（HQ1050）· 三叶螺旋桨 · 24 V 母线 · 环境温度 31.3 °C',
@@ -94,6 +95,7 @@ export const productsZh: Record<string, ProductZh> = {
     },
     dynoTestFoc: {
       title: 'FOC 控制器（正弦波）',
+      selectLabel: 'FOC · 10×4.5 · 22 V',
       intro:
         '同一台 CIANO14 40_12 改由磁场定向（FOC / 正弦波）控制器驱动，采用双叶 10×4.5 螺旋桨、22 V 母线（2026-07-09）。从梯形波 BLDC 换成 FOC 后，系统效率峰值提升至 84.2 % —— 约高出 7 个百分点，整条曲线也更为平滑。',
       conditions: '10×4.5（1045）· 双叶螺旋桨 · 22 V 母线 · FOC 控制器',
@@ -114,11 +116,12 @@ export const productsZh: Record<string, ProductZh> = {
     },
     dynoTestNctrl: {
       title: 'FOC —— FOURnamics nCTRL 电调',
+      selectLabel: 'FOC · FOURnamics nCTRL · AERONAUT 12×5 · 24.5 V',
       intro:
-        '与德国 FOURnamics GmbH 合作，在其测试台架上由 nCTRL 电调驱动，采用双叶 AERONAUT 12×5 螺旋桨、6S 供电（2026-08-12）。系统效率（电机 + 电调）峰值达到 93.6 % —— 这是 CIANO14 迄今测得的最佳数据，最大推力也提升至 5,764 g。',
+        '与德国 FOURnamics GmbH 合作，在其测试台架上由 nCTRL 电调驱动，采用双叶 AERONAUT 12×5 螺旋桨、6S 供电（2026-08-12）。系统效率（电机 + 电调）峰值达到 90.4 %，最大推力提升至 5,764 g —— 这是 CIANO14 迄今测得的最大推力。',
       conditions: 'AERONAUT 12×5 · 双叶螺旋桨 · 24.5 V（6S）· FOURnamics nCTRL 电调',
       date: '2026-08-12',
-      note: '表格展示完整测试扫描。轻载（60 % 油门以下）时台架的电功率通道读数偏低（电功率不高于轴功率），因此该区间不显示系统效率；60 % 油门的效率读数保留在表格中，但作为异常点未纳入效率曲线。电流由电功率按 24.5 V 母线电压推算。',
+      note: '表格展示完整测试扫描。轻载（60 % 油门以下）时台架的电功率通道读数偏低（电功率不高于轴功率），因此该区间不显示系统效率。60 % 油门读数为 93.6 %，这是同一通道误差延续一步的结果，而非真实数值，故同样不予采用；该行的其余数据为实测值，予以保留。电流由电功率按 24.5 V 母线电压推算。',
       setup: [
         { label: '测试台架', value: 'FOURnamics 测试台' },
         { label: '电调', value: 'FOURnamics nCTRL（FOC）' },
@@ -126,7 +129,7 @@ export const productsZh: Record<string, ProductZh> = {
         { label: '母线电压', value: '24.5 V（6S）' },
       ],
       highlights: [
-        { label: '系统效率峰值', value: '93.6 %', sub: '60 % 油门 / 约 10.3k rpm 时' },
+        { label: '系统效率峰值', value: '90.4 %', sub: '70 % 油门 / 约 11.5k rpm 时' },
         { label: '最大推力', value: '5764 g', sub: '14,255 rpm @ 24.5 V' },
         { label: '最大电功率', value: '1813 W', sub: '74 A / 24.5 V 时' },
       ],
@@ -155,6 +158,46 @@ export const productsZh: Record<string, ProductZh> = {
       { label: '绕组最高温度', value: '建议持续 150 °C · 绝缘等级 220 °C' },
       { label: '质保', value: '1 年' },
     ],
+    dynoTest: {
+      title: 'BLDC 控制器（梯形波），24 V',
+      selectLabel: 'BLDC · 10×4.5 · 24 V',
+      intro:
+        'CIANO14 40_20 的首次螺旋桨测功台扫描测试：采用双叶 10×4.5（1045）螺旋桨、24 V 母线、梯形波 BLDC 控制器（2026-12-16）。系统效率（电机 + 控制器）自约 9,900 rpm 起进入 91–92 % 的平台区并保持至量程顶端；受 24 V 母线限制，扫描最高轴功率为 691 W。',
+      conditions: '10×4.5（1045）· 双叶螺旋桨 · 24 V 母线 · BLDC（梯形波）',
+      date: '2026-12-16',
+      note: '台架未记录绕组温度、环境条件与油门百分比。每个台阶仅持续数秒，因此均为瞬态数据点。',
+      setup: [
+        { label: '测试台架', value: 'DET G10-10KGF-5 测功台' },
+        { label: '螺旋桨', value: '10×4.5（1045）· 双叶' },
+        { label: '母线电压', value: '24 V' },
+        { label: '信号', value: '50 Hz PWM，7 对极' },
+      ],
+      highlights: [
+        { label: '系统效率峰值', value: '92.1 %', sub: '10,875 rpm 时，电机 + 控制器' },
+        { label: '最大推力', value: '3017 g', sub: '10,875 rpm @ 23.5 V' },
+        { label: '该点轴功率', value: '691 W', sub: '输入 750 W，31.9 A' },
+      ],
+    },
+    dynoTestFoc: {
+      title: 'FOC 控制器（正弦波），48 V',
+      selectLabel: 'FOC · 10×4.5 · 48 V',
+      intro:
+        '同一台 CIANO14 40_20，在同一台架、同一 10×4.5 螺旋桨下，由磁场定向（FOC / 正弦波）控制器以 48 V 驱动（2026-12-16）。更高的母线电压使电机达到 14,314 rpm、5,420 g 推力与 1.63 kW 轴功率；系统效率（电机 + 控制器）峰值为 89.0 %，自约 10,500 rpm 起处于 88–89 % 的平台区。',
+      conditions: '10×4.5（1045）· 双叶螺旋桨 · 48 V 母线 · FOC（正弦波）',
+      date: '2026-12-16',
+      note: '同上：无温度、环境与油门通道，均为瞬态台阶。扫描的最后一个台阶（14,449 rpm）已剔除：其扭矩上升 3.5 % 而转速仅上升 0.9 %，属测量假象而非真实的效率提升。约 3,000 rpm 以下效率确实较低 —— 这是螺旋桨特性，而非电机问题。',
+      setup: [
+        { label: '测试台架', value: 'DET G10-10KGF-5 测功台' },
+        { label: '螺旋桨', value: '10×4.5（1045）· 双叶' },
+        { label: '母线电压', value: '48 V' },
+        { label: '信号', value: '50 Hz PWM，7 对极' },
+      ],
+      highlights: [
+        { label: '系统效率峰值', value: '89.0 %', sub: '12,714 rpm 时，电机 + 控制器' },
+        { label: '最大推力', value: '5420 g', sub: '14,314 rpm @ 46.7 V' },
+        { label: '该点轴功率', value: '1631 W', sub: '输入 1849 W，39.6 A' },
+      ],
+    },
   },
   'ciano-150-30': {
     title: 'CIANO42 150_30 — 中功率航空电机',

@@ -3,7 +3,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { products } from '@/lib/products';
 import { categoryZh, getProductZhBySlug, productPriceZh, productTitleZh } from '@/lib/products.zh';
-import DynoTestResults from '@/components/DynoTestResults';
+import DynoTests from '@/components/DynoTests';
 import MotorComparisonSection from '@/components/MotorComparison';
 import BuyButton from '@/components/BuyButton';
 import AddToCart from '@/components/AddToCart';
@@ -337,9 +337,13 @@ export default async function ProductPageZh({ params }: { params: Promise<{ slug
         </div>
 
         {/* Test results — motors with dynamometer data only */}
-        {product.dynoTest && <DynoTestResults test={product.dynoTest} locale="zh" />}
-        {product.dynoTestFoc && <DynoTestResults test={product.dynoTestFoc} locale="zh" />}
-        {product.dynoTestNctrl && <DynoTestResults test={product.dynoTestNctrl} locale="zh" />}
+        {(() => {
+          // One block with a dropdown per test, rather than one section each.
+          const tests = [product.dynoTest, product.dynoTestFoc, product.dynoTestNctrl].filter(
+            (x): x is NonNullable<typeof x> => x != null,
+          );
+          return tests.length > 0 ? <DynoTests tests={tests} locale="zh" /> : null;
+        })()}
 
         {/* Head-to-head comparison — motors with comparison data only */}
         {product.comparison && (

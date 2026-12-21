@@ -42,12 +42,12 @@ export interface DynoPoint {
   pShaft: number; // shaft (mechanical) power, W
   elecEff?: number; // system efficiency (motor + controller), % — omit when the bench reading is invalid
   sysEff?: number; // thrust efficiency, gf/W — omit when not derivable
-  /** Keep the value in the data table but leave it out of the efficiency chart (measurement outlier). */
-  effChartOutlier?: boolean;
 }
 
 export interface DynoTest {
   title?: string;
+  /** Short label for the test dropdown: controller + propeller + bus voltage. */
+  selectLabel?: string;
   intro: string;
   conditions?: string;
   date?: string;
@@ -208,6 +208,7 @@ export const products: Product[] = [
     },
     dynoTest: {
       title: 'BLDC controller (trapezoidal)',
+      selectLabel: 'BLDC · 10.5x5 3-blade · 24 V',
       intro: 'First propeller-dynamometer sweep of the CIANO14 40_12 on a 3-blade 10.5×5 (HQ1050) propeller at 24 V (2026-06-16) — system efficiency (motor + controller) holds a 75–77 % plateau to the top of the range while the winding stays cool.',
       conditions: '10.5×5 (HQ1050) · 3-blade propeller · 24 V bus · ambient 31.3 °C',
       date: '2026-06-16',
@@ -240,6 +241,7 @@ export const products: Product[] = [
     },
     dynoTestFoc: {
       title: 'FOC controller (sinusoidal)',
+      selectLabel: 'FOC · 10x4.5 · 22 V',
       intro: 'The same CIANO14 40_12 driven by a field-oriented (FOC / sinusoidal) controller on a 2-blade 10×4.5 propeller at 22 V (2026-07-09). Moving from trapezoidal BLDC to FOC lifts peak system efficiency to 84.2 % — about 7 points higher — across a smoother sweep.',
       conditions: '10×4.5 (1045) · 2-blade propeller · 22 V bus · FOC controller',
       date: '2026-07-09',
@@ -273,11 +275,12 @@ export const products: Product[] = [
     },
     dynoTestNctrl: {
       title: 'FOC — FOURnamics nCTRL ESC',
+      selectLabel: 'FOC · FOURnamics nCTRL · AERONAUT 12x5 · 24.5 V',
       intro:
-        'Benchmarked together with FOURnamics GmbH on their test bench, driven by their nCTRL ESC on a 2-blade AERONAUT 12×5 propeller at 6S (2026-08-12). Peak system efficiency (motor + ESC) reaches 93.6 % — the best figure measured on the CIANO14 so far — and max thrust climbs to 5,764 g.',
+        'Benchmarked together with FOURnamics GmbH on their test bench, driven by their nCTRL ESC on a 2-blade AERONAUT 12×5 propeller at 6S (2026-08-12). Peak system efficiency (motor + ESC) reaches 90.4 % and max thrust climbs to 5,764 g — the highest thrust measured on the CIANO14 so far.',
       conditions: 'AERONAUT 12×5 · 2-blade propeller · 24.5 V (6S) · FOURnamics nCTRL ESC',
       date: '2026-08-12',
-      note: 'Full bench sweep shown. At light load (below 60 % throttle) the bench’s electrical-power channel under-read (P elec at or below shaft power), so system efficiency is not shown for those rows; the 60 % reading stays in the table but is left out of the efficiency chart as an outlier. Current is derived from electric power at the 24.5 V bus.',
+      note: 'Full bench sweep shown. At light load (below 60 % throttle) the bench’s electrical-power channel under-read (P elec at or below shaft power), so system efficiency is not shown for those rows. The 60 % step reads 93.6 %, which is the same channel error one step further on rather than a real figure, so it is left out as well; the rest of that row is measured and stays. Current is derived from electric power at the 24.5 V bus.',
       setup: [
         { label: 'Test bench', value: 'FOURnamics test bench' },
         { label: 'ESC', value: 'FOURnamics nCTRL (FOC)' },
@@ -285,7 +288,7 @@ export const products: Product[] = [
         { label: 'Bus voltage', value: '24.5 V (6S)' },
       ],
       highlights: [
-        { label: 'Peak system efficiency', value: '93.6 %', sub: 'at 60 % throttle / 10.3k rpm' },
+        { label: 'Peak system efficiency', value: '90.4 %', sub: 'at 70 % throttle / 11.5k rpm' },
         { label: 'Max thrust', value: '5764 g', sub: '14,255 rpm @ 24.5 V' },
         { label: 'Max electric power', value: '1813 W', sub: 'at 74 A / 24.5 V' },
       ],
@@ -296,7 +299,7 @@ export const products: Product[] = [
         { throttle: 30, rpm: 5924, voltage: 24.5, current: 4.2, thrust: 965, torque: 0.212, pElec: 103, pShaft: 132, sysEff: 9.4 },
         { throttle: 40, rpm: 7529, voltage: 24.5, current: 9.1, thrust: 1581, torque: 0.301, pElec: 222, pShaft: 237, sysEff: 7.1 },
         { throttle: 50, rpm: 9108, voltage: 24.5, current: 16.0, thrust: 2314, torque: 0.412, pElec: 393, pShaft: 393, sysEff: 5.9 },
-        { throttle: 60, rpm: 10309, voltage: 24.5, current: 24.0, thrust: 2964, torque: 0.51, pElec: 588, pShaft: 551, elecEff: 93.6, sysEff: 5.04, effChartOutlier: true },
+        { throttle: 60, rpm: 10309, voltage: 24.5, current: 24.0, thrust: 2964, torque: 0.51, pElec: 588, pShaft: 551, sysEff: 5.04 },
         { throttle: 70, rpm: 11498, voltage: 24.5, current: 34.4, thrust: 3728, torque: 0.633, pElec: 843, pShaft: 762, elecEff: 90.4, sysEff: 4.42 },
         { throttle: 80, rpm: 12532, voltage: 24.5, current: 45.7, thrust: 4430, torque: 0.745, pElec: 1120, pShaft: 977, elecEff: 87.3, sysEff: 3.96 },
         { throttle: 90, rpm: 13370, voltage: 24.5, current: 59.3, thrust: 5160, torque: 0.872, pElec: 1454, pShaft: 1221, elecEff: 84.0, sysEff: 3.55 },
@@ -340,7 +343,8 @@ export const products: Product[] = [
       { label: 'Warranty', value: '1 year' },
     ],
     // Simulation values from the application (die "CIANO14 40 new", configuration L20, coupled EM-thermal points of
-    // 2026-10-19): motor only, phase current RMS. No bench sweep of the 40_20 yet, so no thrust row.
+    // 2026-10-19): motor only, phase current RMS. The bench sweeps below are a
+    // different thing: propeller load, motor + controller, transient steps.
     performanceSpecs: {
       currentLabel: 'Phase current (RMS)',
       efficiencyLabel: 'Efficiency (motor, simulation)',
@@ -360,6 +364,129 @@ export const products: Product[] = [
         current: '42 A',
         efficiency: '92.5%',
       },
+    },
+    // Two factory-stand sweeps of 2026-12-16 (DET G10-10KGF-5). Short steps,
+    // no winding-temperature channel, no throttle channel (the stand logs the
+    // 50 Hz pulse width instead) and no calibration record - transient sweep
+    // points, not a continuous rating. The torque column of the FOC file came
+    // out negative (load cell mounted the other way round) and was inverted.
+    dynoTest: {
+      title: 'BLDC controller (trapezoidal), 24 V',
+      selectLabel: 'BLDC · 10x4.5 · 24 V',
+      intro:
+        'First propeller-dynamometer sweep of the CIANO14 40_20, driven by a trapezoidal BLDC controller at 24 V on a 2-blade 10x4.5 (1045) propeller (2026-12-16). System efficiency (motor + controller) climbs onto a 91-92 % plateau from about 9,900 rpm and holds it to the top of the range; 24 V caps the sweep at 691 W of shaft power.',
+      conditions: '10x4.5 (1045) 2-blade propeller · 24 V bus · BLDC (trapezoidal)',
+      date: '2026-12-16',
+      note: 'The stand logged no winding temperature, no ambient conditions and no throttle percentage. Steps are a few seconds each, so these are transient points.',
+      setup: [
+        { label: 'Test bench', value: 'DET G10-10KGF-5 dynamometer' },
+        { label: 'Propeller', value: '10x4.5 (1045) 2-blade' },
+        { label: 'Bus voltage', value: '24 V' },
+        { label: 'Signal', value: '50 Hz PWM, 7 pole pairs' },
+      ],
+      highlights: [
+        { label: 'Peak system efficiency', value: '92.1 %', sub: 'at 10,875 rpm, motor + controller' },
+        { label: 'Max thrust', value: '3017 g', sub: '10,875 rpm @ 23.5 V' },
+        { label: 'Shaft power there', value: '691 W', sub: '750 W in, 31.9 A' },
+      ],
+      points: [
+        { rpm: 2577, voltage: 24.07, current: 0.748, thrust: 154, torque: 0.0330, pElec: 18.0, pShaft: 8.9, elecEff: 49.5, sysEff: 8.55 },
+        { rpm: 2873, voltage: 24.06, current: 0.934, thrust: 193, torque: 0.0406, pElec: 22.5, pShaft: 12.2, elecEff: 54.4, sysEff: 8.57 },
+        { rpm: 3181, voltage: 24.04, current: 1.186, thrust: 236, torque: 0.0491, pElec: 28.5, pShaft: 16.4, elecEff: 57.4, sysEff: 8.28 },
+        { rpm: 3487, voltage: 24.03, current: 1.425, thrust: 283, torque: 0.0589, pElec: 34.2, pShaft: 21.5, elecEff: 62.9, sysEff: 8.27 },
+        { rpm: 3758, voltage: 24.04, current: 1.678, thrust: 332, torque: 0.0684, pElec: 40.3, pShaft: 26.9, elecEff: 66.7, sysEff: 8.24 },
+        { rpm: 4038, voltage: 24.04, current: 1.985, thrust: 386, torque: 0.0786, pElec: 47.7, pShaft: 33.3, elecEff: 69.7, sysEff: 8.09 },
+        { rpm: 4290, voltage: 24.03, current: 2.304, thrust: 438, torque: 0.0891, pElec: 55.4, pShaft: 40.0, elecEff: 72.3, sysEff: 7.91 },
+        { rpm: 4567, voltage: 24.04, current: 2.706, thrust: 500, torque: 0.1017, pElec: 65.1, pShaft: 48.6, elecEff: 74.7, sysEff: 7.69 },
+        { rpm: 4844, voltage: 24.02, current: 3.149, thrust: 564, torque: 0.1145, pElec: 75.6, pShaft: 58.1, elecEff: 76.8, sysEff: 7.46 },
+        { rpm: 5105, voltage: 24.02, current: 3.603, thrust: 626, torque: 0.1270, pElec: 86.5, pShaft: 67.9, elecEff: 78.4, sysEff: 7.23 },
+        { rpm: 5394, voltage: 24.01, current: 4.154, thrust: 700, torque: 0.1417, pElec: 99.7, pShaft: 80.0, elecEff: 80.2, sysEff: 7.02 },
+        { rpm: 5641, voltage: 24.01, current: 4.697, thrust: 767, torque: 0.1544, pElec: 112.8, pShaft: 91.2, elecEff: 80.9, sysEff: 6.80 },
+        { rpm: 5934, voltage: 24.00, current: 5.362, thrust: 853, torque: 0.1713, pElec: 128.7, pShaft: 106.4, elecEff: 82.7, sysEff: 6.63 },
+        { rpm: 6198, voltage: 23.98, current: 6.076, thrust: 935, torque: 0.1868, pElec: 145.7, pShaft: 121.2, elecEff: 83.2, sysEff: 6.42 },
+        { rpm: 6437, voltage: 23.96, current: 6.732, thrust: 1010, torque: 0.2014, pElec: 161.3, pShaft: 135.8, elecEff: 84.2, sysEff: 6.26 },
+        { rpm: 6696, voltage: 23.94, current: 7.534, thrust: 1100, torque: 0.2189, pElec: 180.4, pShaft: 153.5, elecEff: 85.1, sysEff: 6.10 },
+        { rpm: 6954, voltage: 23.93, current: 8.335, thrust: 1186, torque: 0.2361, pElec: 199.5, pShaft: 171.9, elecEff: 86.2, sysEff: 5.95 },
+        { rpm: 7212, voltage: 23.92, current: 9.233, thrust: 1276, torque: 0.2540, pElec: 220.9, pShaft: 191.9, elecEff: 86.9, sysEff: 5.78 },
+        { rpm: 7436, voltage: 23.90, current: 10.082, thrust: 1357, torque: 0.2700, pElec: 241.0, pShaft: 210.2, elecEff: 87.2, sysEff: 5.63 },
+        { rpm: 7674, voltage: 23.89, current: 11.009, thrust: 1447, torque: 0.2873, pElec: 263.0, pShaft: 230.9, elecEff: 87.8, sysEff: 5.50 },
+        { rpm: 7902, voltage: 23.87, current: 11.975, thrust: 1533, torque: 0.3059, pElec: 285.8, pShaft: 253.1, elecEff: 88.6, sysEff: 5.36 },
+        { rpm: 8113, voltage: 23.85, current: 12.902, thrust: 1610, torque: 0.3222, pElec: 307.7, pShaft: 273.7, elecEff: 89.0, sysEff: 5.23 },
+        { rpm: 8323, voltage: 23.83, current: 13.982, thrust: 1704, torque: 0.3414, pElec: 333.2, pShaft: 297.5, elecEff: 89.3, sysEff: 5.11 },
+        { rpm: 8529, voltage: 23.82, current: 15.030, thrust: 1791, torque: 0.3589, pElec: 358.0, pShaft: 320.6, elecEff: 89.5, sysEff: 5.00 },
+        { rpm: 8777, voltage: 23.80, current: 16.389, thrust: 1906, torque: 0.3811, pElec: 390.1, pShaft: 350.2, elecEff: 89.8, sysEff: 4.89 },
+        { rpm: 9014, voltage: 23.78, current: 17.723, thrust: 2018, torque: 0.4024, pElec: 421.5, pShaft: 379.8, elecEff: 90.1, sysEff: 4.79 },
+        { rpm: 9213, voltage: 23.74, current: 19.101, thrust: 2132, torque: 0.4252, pElec: 453.5, pShaft: 410.2, elecEff: 90.5, sysEff: 4.70 },
+        { rpm: 9443, voltage: 23.72, current: 20.509, thrust: 2237, torque: 0.4472, pElec: 486.5, pShaft: 442.3, elecEff: 90.9, sysEff: 4.60 },
+        { rpm: 9656, voltage: 23.70, current: 21.928, thrust: 2344, torque: 0.4686, pElec: 519.7, pShaft: 473.8, elecEff: 91.2, sysEff: 4.51 },
+        { rpm: 9879, voltage: 23.67, current: 23.581, thrust: 2461, torque: 0.4929, pElec: 558.2, pShaft: 509.9, elecEff: 91.4, sysEff: 4.41 },
+        { rpm: 10078, voltage: 23.63, current: 24.951, thrust: 2539, torque: 0.5094, pElec: 589.6, pShaft: 537.6, elecEff: 91.2, sysEff: 4.31 },
+        { rpm: 10289, voltage: 23.62, current: 26.705, thrust: 2666, torque: 0.5357, pElec: 630.8, pShaft: 577.2, elecEff: 91.5, sysEff: 4.23 },
+        { rpm: 10493, voltage: 23.58, current: 28.492, thrust: 2790, torque: 0.5603, pElec: 671.8, pShaft: 615.7, elecEff: 91.6, sysEff: 4.15 },
+        { rpm: 10672, voltage: 23.56, current: 30.119, thrust: 2895, torque: 0.5835, pElec: 709.6, pShaft: 652.1, elecEff: 91.9, sysEff: 4.08 },
+        { rpm: 10869, voltage: 23.52, current: 31.852, thrust: 3003, torque: 0.6062, pElec: 749.2, pShaft: 689.9, elecEff: 92.1, sysEff: 4.01 },
+        { rpm: 10875, voltage: 23.53, current: 31.873, thrust: 3017, torque: 0.6067, pElec: 750.0, pShaft: 691.0, elecEff: 92.1, sysEff: 4.02 },
+      ],
+    },
+    dynoTestFoc: {
+      title: 'FOC controller (sinusoidal), 48 V',
+      selectLabel: 'FOC · 10x4.5 · 48 V',
+      intro:
+        'The same CIANO14 40_20 on the same stand and the same 10x4.5 propeller, driven by a field-oriented (FOC / sinusoidal) controller at 48 V (2026-12-16). The higher bus takes the motor to 14,314 rpm and 5,420 g of thrust at 1.63 kW of shaft power; system efficiency (motor + controller) peaks at 89.0 % and sits on an 88-89 % plateau from about 10,500 rpm.',
+      conditions: '10x4.5 (1045) 2-blade propeller · 48 V bus · FOC (sinusoidal)',
+      date: '2026-12-16',
+      note: 'As above: no temperature, ambient or throttle channel, transient steps. The last step of the sweep (14,449 rpm) was dropped: its torque rose 3.5 % for 0.9 % more rpm, which is a measurement artefact rather than a real efficiency gain. Efficiency below about 3,000 rpm is genuinely low - that is the propeller, not the motor.',
+      setup: [
+        { label: 'Test bench', value: 'DET G10-10KGF-5 dynamometer' },
+        { label: 'Propeller', value: '10x4.5 (1045) 2-blade' },
+        { label: 'Bus voltage', value: '48 V' },
+        { label: 'Signal', value: '50 Hz PWM, 7 pole pairs' },
+      ],
+      highlights: [
+        { label: 'Peak system efficiency', value: '89.0 %', sub: 'at 12,714 rpm, motor + controller' },
+        { label: 'Max thrust', value: '5420 g', sub: '14,314 rpm @ 46.7 V' },
+        { label: 'Shaft power there', value: '1631 W', sub: '1849 W in, 39.6 A' },
+      ],
+      points: [
+        { rpm: 2525, voltage: 48.05, current: 0.430, thrust: 149, torque: 0.0289, pElec: 20.7, pShaft: 7.7, elecEff: 37.0, sysEff: 7.20 },
+        { rpm: 2858, voltage: 48.04, current: 0.541, thrust: 194, torque: 0.0351, pElec: 26.0, pShaft: 10.5, elecEff: 40.4, sysEff: 7.45 },
+        { rpm: 3160, voltage: 48.03, current: 0.662, thrust: 236, torque: 0.0433, pElec: 31.8, pShaft: 14.3, elecEff: 45.1, sysEff: 7.41 },
+        { rpm: 3478, voltage: 48.03, current: 0.809, thrust: 289, torque: 0.0533, pElec: 38.9, pShaft: 19.4, elecEff: 50.0, sysEff: 7.44 },
+        { rpm: 3812, voltage: 48.02, current: 0.988, thrust: 348, torque: 0.0648, pElec: 47.4, pShaft: 25.9, elecEff: 54.5, sysEff: 7.35 },
+        { rpm: 4114, voltage: 48.01, current: 1.172, thrust: 409, torque: 0.0759, pElec: 56.3, pShaft: 32.7, elecEff: 58.1, sysEff: 7.27 },
+        { rpm: 4447, voltage: 48.00, current: 1.403, thrust: 479, torque: 0.0889, pElec: 67.3, pShaft: 41.4, elecEff: 61.5, sysEff: 7.12 },
+        { rpm: 4748, voltage: 47.99, current: 1.636, thrust: 549, torque: 0.1018, pElec: 78.5, pShaft: 50.6, elecEff: 64.5, sysEff: 6.99 },
+        { rpm: 5082, voltage: 47.97, current: 1.934, thrust: 630, torque: 0.1171, pElec: 92.8, pShaft: 62.3, elecEff: 67.2, sysEff: 6.79 },
+        { rpm: 5400, voltage: 47.96, current: 2.256, thrust: 715, torque: 0.1333, pElec: 108.2, pShaft: 75.4, elecEff: 69.7, sysEff: 6.60 },
+        { rpm: 5702, voltage: 47.97, current: 2.588, thrust: 797, torque: 0.1490, pElec: 124.1, pShaft: 88.9, elecEff: 71.6, sysEff: 6.42 },
+        { rpm: 6037, voltage: 47.96, current: 2.997, thrust: 893, torque: 0.1671, pElec: 143.7, pShaft: 105.6, elecEff: 73.5, sysEff: 6.21 },
+        { rpm: 6338, voltage: 47.97, current: 3.412, thrust: 989, torque: 0.1860, pElec: 163.7, pShaft: 123.4, elecEff: 75.4, sysEff: 6.04 },
+        { rpm: 6672, voltage: 47.95, current: 3.920, thrust: 1098, torque: 0.2083, pElec: 188.0, pShaft: 145.6, elecEff: 77.4, sysEff: 5.84 },
+        { rpm: 6974, voltage: 47.95, current: 4.401, thrust: 1198, torque: 0.2270, pElec: 211.0, pShaft: 165.8, elecEff: 78.6, sysEff: 5.68 },
+        { rpm: 7291, voltage: 47.94, current: 4.953, thrust: 1306, torque: 0.2484, pElec: 237.4, pShaft: 189.7, elecEff: 79.9, sysEff: 5.50 },
+        { rpm: 7624, voltage: 47.93, current: 5.636, thrust: 1442, torque: 0.2754, pElec: 270.1, pShaft: 219.9, elecEff: 81.4, sysEff: 5.34 },
+        { rpm: 7927, voltage: 47.91, current: 6.301, thrust: 1568, torque: 0.3001, pElec: 301.9, pShaft: 249.1, elecEff: 82.5, sysEff: 5.20 },
+        { rpm: 8260, voltage: 47.88, current: 7.131, thrust: 1716, torque: 0.3305, pElec: 341.4, pShaft: 285.8, elecEff: 83.7, sysEff: 5.02 },
+        { rpm: 8562, voltage: 47.88, current: 7.843, thrust: 1846, torque: 0.3515, pElec: 375.5, pShaft: 315.1, elecEff: 83.9, sysEff: 4.92 },
+        { rpm: 8896, voltage: 47.87, current: 8.766, thrust: 2001, torque: 0.3832, pElec: 419.6, pShaft: 357.0, elecEff: 85.1, sysEff: 4.77 },
+        { rpm: 9197, voltage: 47.86, current: 9.675, thrust: 2138, torque: 0.4118, pElec: 463.0, pShaft: 396.6, elecEff: 85.6, sysEff: 4.62 },
+        { rpm: 9514, voltage: 47.84, current: 10.719, thrust: 2295, torque: 0.4433, pElec: 512.8, pShaft: 441.7, elecEff: 86.1, sysEff: 4.48 },
+        { rpm: 9849, voltage: 47.80, current: 11.845, thrust: 2459, torque: 0.4748, pElec: 566.2, pShaft: 489.7, elecEff: 86.5, sysEff: 4.34 },
+        { rpm: 10152, voltage: 47.79, current: 12.955, thrust: 2616, torque: 0.5085, pElec: 619.1, pShaft: 540.6, elecEff: 87.3, sysEff: 4.22 },
+        { rpm: 10484, voltage: 47.77, current: 14.366, thrust: 2808, torque: 0.5470, pElec: 686.3, pShaft: 600.5, elecEff: 87.5, sysEff: 4.09 },
+        { rpm: 10787, voltage: 47.74, current: 15.811, thrust: 3006, torque: 0.5888, pElec: 754.8, pShaft: 665.1, elecEff: 88.1, sysEff: 3.98 },
+        { rpm: 11120, voltage: 47.71, current: 17.266, thrust: 3192, torque: 0.6258, pElec: 823.8, pShaft: 728.8, elecEff: 88.5, sysEff: 3.87 },
+        { rpm: 11436, voltage: 47.66, current: 18.660, thrust: 3348, torque: 0.6578, pElec: 889.3, pShaft: 787.8, elecEff: 88.6, sysEff: 3.77 },
+        { rpm: 11740, voltage: 47.61, current: 20.459, thrust: 3573, torque: 0.7047, pElec: 974.1, pShaft: 866.3, elecEff: 88.9, sysEff: 3.67 },
+        { rpm: 12059, voltage: 47.55, current: 22.248, thrust: 3766, torque: 0.7441, pElec: 1057.9, pShaft: 939.7, elecEff: 88.8, sysEff: 3.56 },
+        { rpm: 12374, voltage: 47.45, current: 24.502, thrust: 4034, torque: 0.7979, pElec: 1162.6, pShaft: 1033.9, elecEff: 88.9, sysEff: 3.47 },
+        { rpm: 12714, voltage: 47.36, current: 26.389, thrust: 4222, torque: 0.8358, pElec: 1249.8, pShaft: 1112.8, elecEff: 89.0, sysEff: 3.38 },
+        { rpm: 13012, voltage: 47.30, current: 28.409, thrust: 4390, torque: 0.8709, pElec: 1343.7, pShaft: 1186.6, elecEff: 88.3, sysEff: 3.27 },
+        { rpm: 13331, voltage: 47.16, current: 30.810, thrust: 4634, torque: 0.9214, pElec: 1453.0, pShaft: 1286.4, elecEff: 88.5, sysEff: 3.19 },
+        { rpm: 13665, voltage: 47.05, current: 33.430, thrust: 4877, torque: 0.9685, pElec: 1572.9, pShaft: 1385.9, elecEff: 88.1, sysEff: 3.10 },
+        { rpm: 13964, voltage: 46.87, current: 36.437, thrust: 5159, torque: 1.0290, pElec: 1707.8, pShaft: 1504.6, elecEff: 88.1, sysEff: 3.02 },
+        { rpm: 14314, voltage: 46.69, current: 39.594, thrust: 5420, torque: 1.0881, pElec: 1848.6, pShaft: 1631.1, elecEff: 88.2, sysEff: 2.93 },
+      ],
     },
   },
   {
