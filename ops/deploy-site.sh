@@ -72,18 +72,28 @@ if [ -n "$dirty" ]; then
 fi
 
 # --- 3. upload --------------------------------------------------------------
-# To a NEW directory, never over the live one: a half-finished rsync into the
+# To a NEW directory, never over the live one: a half-finished upload into the
 # directory nginx is reading from is a half-broken site.
-echo "==> uploading"
-rsync_flags=(-az --delete --human-readable)
-[ "$mode" = "dry" ] && rsync_flags+=(--dry-run --itemize-changes)
-rsync "${rsync_flags[@]}" -e "ssh -o BatchMode=yes" \
-  out/ "$SITE_SSH:$REMOTE_ROOT/releases/$release/"
-
+#
+# tar over ssh rather than rsync: this is run from a Windows workstation,
+# where Git Bash has tar and ssh but no rsync. One stream, one extraction, no
+# second tool to install on every machine that might deploy.
 if [ "$mode" = "dry" ]; then
-  echo "==> dry run: nothing was switched"
+  echo "==> dry run: $(du -sh out | cut -f1) would go to $REMOTE_ROOT/releases/$release/"
+  echo "    current would move from $(run_remote "readlink $REMOTE_ROOT/current")"
   exit 0
 fi
+
+echo "==> uploading $(du -sh out | cut -f1)"
+tar -cz -C out . | run_remote \
+  "mkdir -p $REMOTE_ROOT/releases/$release && tar -xz -C $REMOTE_ROOT/releases/$release"
+
+remote_pages=$(run_remote "find $REMOTE_ROOT/releases/$release -name index.html | wc -l")
+echo "    $remote_pages pages landed"
+[ "$remote_pages" = "$pages" ] || {
+  echo "    the box has $remote_pages pages, the build made $pages — NOT switching"
+  exit 1
+}
 
 # --- 4. switch --------------------------------------------------------------
 previous=$(run_remote "readlink $REMOTE_ROOT/current" || true)

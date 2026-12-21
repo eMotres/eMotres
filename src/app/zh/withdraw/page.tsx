@@ -1,6 +1,7 @@
 import { Suspense } from 'react';
 import { Metadata } from 'next';
 import WithdrawView from '@/components/WithdrawView';
+import { WithdrawalLead, WithdrawalModelForm } from '@/components/WithdrawalNotice';
 
 export const metadata: Metadata = {
   title: '撤销合同',
@@ -16,9 +17,16 @@ export default function WithdrawPageZh() {
     <main className="min-h-screen bg-surface-primary px-4 sm:px-6 lg:px-8 py-16">
       <div className="container mx-auto max-w-3xl">
         <h1 className="text-3xl font-extrabold text-text-primary mb-8">撤销合同</h1>
+        {/* Server-rendered: a consumer with no JavaScript must still be
+            able to read the right and take the statutory form away. */}
+        <WithdrawalLead locale="zh" />
+
+        {/* useSearchParams needs a boundary in a static export. */}
         <Suspense fallback={<p className="text-text-secondary">加载中…</p>}>
           <WithdrawView locale="zh" />
         </Suspense>
+
+        <WithdrawalModelForm locale="zh" />
       </div>
     </main>
   );

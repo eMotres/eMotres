@@ -31,7 +31,6 @@ import { tokenFor } from '@/lib/orders';
 
 const t = {
   en: {
-    lead: 'If you bought as a consumer, you have 14 days from the day the motor reaches you to withdraw from the contract. You do not have to give a reason, and you do not have to use this form — any clear statement will do. Using it is simply the fastest way, and you get a written acknowledgement straight away.',
     reference: 'Order reference',
     referenceHint: 'On your order confirmation, like EM-261221-6A68AA.',
     name: 'Your name',
@@ -56,22 +55,8 @@ const t = {
     errorTitle: 'We could not record that',
     offline: 'The shop cannot be reached right now. Your right is not affected — send the same thing to sales@emotres.com and the date of your e-mail counts.',
     policy: 'Full returns and withdrawal policy',
-    formTitle: 'Prefer paper or e-mail?',
-    formLead: 'You can send the statutory model form instead. Print this, or copy it into an e-mail to sales@emotres.com — it carries exactly the same weight as the button above.',
-    print: 'Print this form',
-    modelTitle: 'Model withdrawal form',
-    modelNote: '(complete and return this form only if you wish to withdraw from the contract)',
-    modelTo: 'To MOTRES d.o.o., Kotnikova ulica 34, 1000 Ljubljana, Slovenia — sales@emotres.com:',
-    modelBody: 'I/We (*) hereby give notice that I/We (*) withdraw from my/our (*) contract of sale of the following goods (*):',
-    modelOrdered: 'Ordered on (*) / received on (*)',
-    modelName: 'Name of consumer(s)',
-    modelAddress: 'Address of consumer(s)',
-    modelSignature: 'Signature of consumer(s) (only if this form is notified on paper)',
-    modelDate: 'Date',
-    modelDelete: '(*) Delete as appropriate.',
   },
   zh: {
-    lead: '若您以消费者身份购买，自收到电机之日起 14 天内可撤销合同。无需说明理由，也不必使用本表格 —— 任何明确的声明均可。使用本表格只是最快的方式，并可立即获得书面确认。',
     reference: '订单编号',
     referenceHint: '见您的订单确认，形如 EM-261221-6A68AA。',
     name: '您的姓名',
@@ -96,19 +81,6 @@ const t = {
     errorTitle: '无法记录',
     offline: '暂时无法连接商店。这不影响您的权利 —— 将同样的内容发送至 sales@emotres.com，以您邮件的日期为准。',
     policy: '完整的退货与撤约政策',
-    formTitle: '更习惯纸质或邮件？',
-    formLead: '您也可以使用法定范本表格。打印本表格，或将其复制到发往 sales@emotres.com 的邮件中 —— 其效力与上面的按钮完全相同。',
-    print: '打印本表格',
-    modelTitle: '撤约范本表格',
-    modelNote: '（仅在您希望撤销合同时填写并寄回本表格）',
-    modelTo: '致 MOTRES d.o.o.，Kotnikova ulica 34, 1000 Ljubljana, Slovenia —— sales@emotres.com：',
-    modelBody: '本人／我们（*）特此通知，本人／我们（*）撤销关于以下货物的买卖合同（*）：',
-    modelOrdered: '订购日期（*）／收货日期（*）',
-    modelName: '消费者姓名',
-    modelAddress: '消费者地址',
-    modelSignature: '消费者签名（仅在以纸质形式提交时）',
-    modelDate: '日期',
-    modelDelete: '（*）请删除不适用者。',
   },
 } as const;
 
@@ -205,8 +177,6 @@ export default function WithdrawView({ locale = 'en' }: { locale?: Locale }) {
 
   return (
     <div className="space-y-8">
-      <p className="text-text-secondary">{s.lead}</p>
-
       {error && (
         <div className="rounded-lg border border-red-300 bg-red-50 p-4">
           <p className="font-semibold text-text-primary text-sm">{s.errorTitle}</p>
@@ -314,40 +284,6 @@ export default function WithdrawView({ locale = 'en' }: { locale?: Locale }) {
         </div>
       )}
 
-      {/* The statutory model form (Obr. OP — Annex I(B) of Directive
-          2011/83/EU). Using it is the consumer's choice, never a condition. */}
-      <section className="border-t border-gray-200 pt-8">
-        <h2 className="font-bold text-text-primary mb-2">{s.formTitle}</h2>
-        <p className="text-sm text-text-secondary mb-4">{s.formLead}</p>
-        <div
-          id="model-form"
-          className="rounded-lg border border-gray-300 p-5 text-sm text-text-secondary space-y-3"
-        >
-          <p className="font-bold text-text-primary">{s.modelTitle}</p>
-          <p className="italic">{s.modelNote}</p>
-          <p>{s.modelTo}</p>
-          <p>{s.modelBody}</p>
-          <p className="border-b border-dashed border-gray-400 h-6" />
-          <p className="border-b border-dashed border-gray-400 h-6" />
-          <p>{s.modelOrdered}: ______________________</p>
-          <p>{s.modelName}: ______________________</p>
-          <p>{s.modelAddress}: ______________________</p>
-          <p>{s.modelSignature}: ______________________</p>
-          <p>{s.modelDate}: ______________________</p>
-          <p className="italic text-xs">{s.modelDelete}</p>
-        </div>
-        <button
-          type="button"
-          onClick={() => window.print()}
-          className="mt-3 text-sm text-brand hover:underline"
-        >
-          {s.print}
-        </button>
-      </section>
-
-      <Link href={policyHref} className="block text-sm text-brand hover:underline">
-        {s.policy} →
-      </Link>
     </div>
   );
 }
