@@ -34,7 +34,7 @@ SKU = "CIANO14 40_12"
 SECOND_SKU = "CIANO14 40_20"
 # Any motor in the catalogue that is not sold online. The shop must say so
 # rather than invent a price for it.
-QUOTE_ONLY_SKU = "CIANO28 150_30"
+QUOTE_ONLY_SKU = "CIANO42 150_30"
 
 PASS, FAIL = [], []
 RUN = str(int(time.time()))
@@ -124,7 +124,7 @@ def main():
 
     print("\n=== 3. what a Slovenian consumer is charged ===")
     q = http("POST", f"{BASE}/quote", cart())
-    check("goods are €150.00 net", q["netCents"] - q["shipping"]["netCents"] == 15000,
+    check("goods are €100.00 net", q["netCents"] - q["shipping"]["netCents"] == 10000,
           eur(q["netCents"] - q["shipping"]["netCents"]))
     check("carriage is quoted, not guessed", q["shipping"]["netCents"] > 0,
           f"{q['shipping']['service']} {eur(q['shipping']['netCents'])} net")
@@ -278,7 +278,7 @@ def main():
                    "customer": customer()}, expect=201)
     second_order = http("GET", f"{BASE}/orders/{second['reference']}"
                                f"?token={second['accessToken']}")
-    check("the 40_20 orders at the same €150 net",
+    check("the 40_20 orders at its own €150 net",
           second_order["lines"][0]["net_cents"] == 15000,
           eur(second_order["lines"][0]["net_cents"]))
     check("and its heavier parcel is still quoted",

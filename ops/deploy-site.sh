@@ -44,11 +44,15 @@ tar czf - -C out . | ssh -i "$SSH_KEY" "$SERVER" "
 # files are on the box, the public name proves the site people reach changed.
 echo "==> checking https://emotres.com"
 FAIL=0
-for p in / /shop/ /zh/ /delivery-returns/ /withdraw/ /zh/withdraw/ /motors; do
+for p in / /shop/ /zh/ /delivery-returns/ /withdraw/ /zh/withdraw/; do
   code=$(curl -sS -o /dev/null -w '%{http_code}' "https://emotres.com$p")
   echo "   $code  $p"
   [ "$code" = "200" ] || FAIL=1
 done
+# /motors belongs to the application, not to this site: it must redirect.
+code=$(curl -sS -o /dev/null -w '%{http_code}' "https://emotres.com/motors")
+echo "   $code  /motors (301 expected)"
+[ "$code" = "301" ] || FAIL=1
 code=$(curl -sS -o /dev/null -w '%{http_code}' "https://emotres.com/no-such-page/")
 echo "   $code  /no-such-page/ (404 expected)"
 [ "$code" = "404" ] || FAIL=1
