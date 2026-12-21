@@ -328,11 +328,13 @@ export const products: Product[] = [
     imageUrl: '/ciano14-40-20.png',
     category: 'Air-cooled',
     technology: 'AeroStator Core',
-    // CONTINUOUS shaft power, 1.4 kW (owner, 2026-12-21), the same quantity as
-    // the 40_12's 1.0 kW. NOT measured: there has been no endurance run on this
-    // motor, and the simulated rated point in the table below says 1,110 W at
-    // 13,000 rpm. Peak measured is 1,631 W at 48 V.
-    power: '1.4 kW continuous',
+    // CONTINUOUS shaft power, the same quantity as the 40_12's 1.0 kW. The
+    // owner put this motor at 1.4 kW continuous (2026-12-21); nothing on the
+    // site supports that yet - the rated point in the table below is the
+    // simulated 1,110 W at 13,000 rpm, and there has been no endurance run.
+    // Two different "continuous" figures on one site is worse than a modest
+    // one, so the simulated rating stands until the thermal point is re-run.
+    power: '1.11 kW continuous',
     status: 'Pre-production samples — ready within one month',
     description: 'The CIANO14 40_20 is the longer-stack version of the CIANO14 40_12: the same 40 mm, 14-pole / 12-slot AeroStator Core motor with a 20 mm stack instead of 12 mm, for 1.11 kW at the rated point and 1.42 kW at the peak point (simulation, bench test pending).',
     applications: 'Propeller applications.',
