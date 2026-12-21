@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-21T15:26:01.215Z",
+  "generatedAt": "2026-12-21T18:04:14.065Z",
   "source": "src/lib/products.ts",
   "items": [
     {
@@ -23,7 +23,7 @@
       "slug": "ciano-40-20",
       "title": "CIANO14 40_20 — High-Voltage Compact Motor",
       "titleZh": "CIANO14 40_20 — 高压紧凑型电机",
-      "priceNetEur": null,
+      "priceNetEur": 150,
       "erpSku": "CIANO14 40_20",
       "leadTime": "Engineering samples — made to order (~1.5 months)",
       "inStock": false,

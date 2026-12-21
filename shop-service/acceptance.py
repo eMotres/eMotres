@@ -31,7 +31,10 @@ import urllib.request
 BASE = os.environ.get("SHOP_BASE", "http://127.0.0.1:8099/api/shop")
 ERP = os.environ.get("ERP_BASE", "http://127.0.0.1:8098")
 SKU = "CIANO14 40_12"
-QUOTE_ONLY_SKU = "CIANO14 40_20"
+SECOND_SKU = "CIANO14 40_20"
+# Any motor in the catalogue that is not sold online. The shop must say so
+# rather than invent a price for it.
+QUOTE_ONLY_SKU = "CIANO28 150_30"
 
 PASS, FAIL = [], []
 RUN = str(int(time.time()))
@@ -108,10 +111,13 @@ def main():
     cat = http("GET", f"{BASE}/catalogue")
     skus = {i["sku"]: i for i in cat["items"]}
     check("the priced motor is there", SKU in skus)
-    check("the quote-only motor is there too", QUOTE_ONLY_SKU in skus)
-    check("exactly one motor has a price",
-          sum(1 for i in cat["items"] if i.get("priceNetEur")) == 1)
-    check("the priced motor has a parcel", bool(skus[SKU].get("packaging")),
+    check("the second 40-series motor is there too", SECOND_SKU in skus)
+    check("both 40-series motors are priced, and only those",
+          sorted(i["sku"] for i in cat["items"] if i.get("priceNetEur")) == [SKU, SECOND_SKU],
+          ", ".join(sorted(i["sku"] for i in cat["items"] if i.get("priceNetEur"))))
+    check("the second one has a parcel too", bool(skus[SECOND_SKU].get("packaging")),
+          str(skus[SECOND_SKU].get("packaging")))
+    check("the first one has a parcel", bool(skus[SKU].get("packaging")),
           str(skus[SKU].get("packaging")))
     check("it carries a Chinese title", bool(skus[SKU].get("titleZh")),
           str(skus[SKU].get("titleZh")))
@@ -162,7 +168,7 @@ def main():
           str(refused.get("error")))
 
     quote_only = http("POST", f"{BASE}/quote", cart(sku=QUOTE_ONLY_SKU), expect=400)
-    check("the unpriced motor says so instead of inventing a price",
+    check("a motor with no online price says so instead of inventing one",
           "not sold online" in str(quote_only.get("error")), str(quote_only.get("error")))
 
     print("\n=== 6. placing the order ===")
@@ -265,6 +271,19 @@ def main():
     if wd_events:
         check("without the customer's access token", "token" not in wd_events[0],
               ", ".join(sorted(wd_events[0])))
+
+    print("\n=== 10b. the other 40-series motor can actually be bought ===")
+    second = http("POST", f"{BASE}/orders",
+                  {"requestId": f"acc-40-20-{RUN}", **cart(sku=SECOND_SKU),
+                   "customer": customer()}, expect=201)
+    second_order = http("GET", f"{BASE}/orders/{second['reference']}"
+                               f"?token={second['accessToken']}")
+    check("the 40_20 orders at the same €150 net",
+          second_order["lines"][0]["net_cents"] == 15000,
+          eur(second_order["lines"][0]["net_cents"]))
+    check("and its heavier parcel is still quoted",
+          second_order["shipping"]["netCents"] > 0,
+          eur(second_order["shipping"]["netCents"]))
 
     print("\n=== 11. a Chinese customer, end to end ===")
     zh_body = {"requestId": f"acc-zh-{RUN}", **cart(),

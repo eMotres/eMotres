@@ -288,15 +288,15 @@ export const products: Product[] = [
     slug: 'ciano-40-20',
     sku: 'CIANO14 40_20',
     title: 'CIANO14 40_20 — High-Voltage Compact Motor',
-    price: 'Request a quote',
+    price: '€150',
     priceBadge: 'Engineering sample',
     priceNote: 'Hand-built and individually bench-tested.',
     keyClaim: '92.7 % efficiency from a 181 g motor — the long-stack 40 mm, wound for a 12S bus.',
     inStock: false,
+    // €150 NET, excluding VAT — the same as the 40_12 (owner, 2026-12-21).
+    priceNetEur: 150,
     // 0.181 kg bare (see specs below) + 20 g packaging = 0.201 kg gross. Same
-    // carton as the 40_12: the stack is 8 mm longer, which the padding
-    // absorbs. No priceNetEur yet, so the shop still answers "request a
-    // quote" for it — this parcel is here so it ships the day it gets a price.
+    // carton as the 40_12: the stack is 8 mm longer, which the padding absorbs.
     packaging: { weightKg: 0.201, lengthMm: 100, widthMm: 100, heightMm: 90 },
     // Same 40 mm family as the 40_12, longer stack. Needs its own render before launch.
     imageUrl: '/ciano14-40-12.png',

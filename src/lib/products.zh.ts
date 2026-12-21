@@ -133,7 +133,7 @@ export const productsZh: Record<string, ProductZh> = {
 
   'ciano-40-20': {
     title: 'CIANO14 40_20 — 高压紧凑型电机',
-    priceZh: '询价',
+    priceZh: '¥1,200',
     priceBadge: '工程样机',
     priceNote: '手工制造，逐台台架测试。',
     keyClaim: '181 g 电机实现 92.7 % 效率 —— 为 12S 母线绕制的长铁芯 40 mm 机型。',
