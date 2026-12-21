@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-21T12:53:10.001Z",
+  "generatedAt": "2026-12-21T15:09:32.054Z",
   "source": "src/lib/products.ts",
   "items": [
     {
@@ -10,7 +10,12 @@
       "erpSku": "CIANO14 40_12",
       "leadTime": "Engineering samples — made to order (~1.5 months)",
       "inStock": false,
-      "packaging": null
+      "packaging": {
+        "weightKg": 0.145,
+        "lengthMm": 100,
+        "widthMm": 100,
+        "heightMm": 90
+      }
     },
     {
       "sku": "CIANO14 40_20",
@@ -20,7 +25,12 @@
       "erpSku": "CIANO14 40_20",
       "leadTime": "Engineering samples — made to order (~1.5 months)",
       "inStock": false,
-      "packaging": null
+      "packaging": {
+        "weightKg": 0.201,
+        "lengthMm": 100,
+        "widthMm": 100,
+        "heightMm": 90
+      }
     },
     {
       "sku": "CIANO28 150_30",

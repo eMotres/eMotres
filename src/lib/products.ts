@@ -93,7 +93,16 @@ export interface Product {
   priceNetEur?: number;
   /** Item code in the ERP, used to look up stock and to write the order line. */
   erpSku?: string;
-  /** Packed parcel, needed to quote a carrier rate before payment (spec §5). */
+  /**
+   * Packed parcel, needed to quote a carrier rate before payment (spec §5).
+   *
+   * Gross weight is the bare motor plus 20 g of packaging — the owner's rule
+   * of 2026-12-21 («вес голого мотора + 20 г упаковка»). The bare weight is
+   * the one in this product's own `specs`, so the two cannot drift apart.
+   *
+   * Unset means the parcel has not been established: shop-service then
+   * refuses to quote carriage rather than invent a box, which is deliberate.
+   */
   packaging?: {
     weightKg: number;   // gross, product in its box
     lengthMm: number;
@@ -130,6 +139,10 @@ export const products: Product[] = [
     inStock: false, // → set true + add stripePaymentLink to sell CIANO14 directly (see src/lib/store.ts)
     // €150 is the NET price, excluding VAT (confirmed by the owner 2026-12-21).
     priceNetEur: 150,
+    // 0.125 kg bare (see specs below) + 20 g packaging = 0.145 kg gross.
+    // The box holds a 40 mm Ø x 47 mm motor with padding on every side; it is
+    // the same carton for both 40-series motors.
+    packaging: { weightKg: 0.145, lengthMm: 100, widthMm: 100, heightMm: 90 },
     imageUrl: '/ciano14-40-12.png',
     category: 'Air-cooled',
     technology: 'AeroStator Core',
@@ -280,6 +293,11 @@ export const products: Product[] = [
     priceNote: 'Hand-built and individually bench-tested.',
     keyClaim: '92.7 % efficiency from a 181 g motor — the long-stack 40 mm, wound for a 12S bus.',
     inStock: false,
+    // 0.181 kg bare (see specs below) + 20 g packaging = 0.201 kg gross. Same
+    // carton as the 40_12: the stack is 8 mm longer, which the padding
+    // absorbs. No priceNetEur yet, so the shop still answers "request a
+    // quote" for it — this parcel is here so it ships the day it gets a price.
+    packaging: { weightKg: 0.201, lengthMm: 100, widthMm: 100, heightMm: 90 },
     // Same 40 mm family as the 40_12, longer stack. Needs its own render before launch.
     imageUrl: '/ciano14-40-12.png',
     category: 'Air-cooled',

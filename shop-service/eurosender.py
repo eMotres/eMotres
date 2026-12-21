@@ -45,6 +45,16 @@ PICKUP = {
 
 PARCEL_CONTENT = os.environ.get("EUROSENDER_CONTENT", "electric motor")
 
+# Eurosender's own schema says `weight` is a number, so 0.145 kg is valid and
+# nothing is rounded by default. If a carrier turns out to refuse a fractional
+# weight, set this to 1 and parcels are rounded UP to whole kilograms — the
+# owner's instruction of 2026-12-21, and up for the same reason the dimensions
+# round up: a parcel declared lighter than it is buys a rate the courier will
+# not honour.
+ROUND_WEIGHT_UP = os.environ.get("EUROSENDER_ROUND_WEIGHT_UP", "").strip() in (
+    "1", "true", "True", "yes",
+)
+
 
 class ShippingUnavailable(RuntimeError):
     """No rate could be obtained. The cart stays unsellable rather than guessing."""
@@ -54,14 +64,29 @@ def configured() -> bool:
     return bool(API_KEY)
 
 
-def _package(index: int, packaging: dict, quantity: int, value_eur: int) -> dict:
+def _weight(kg: float) -> float:
+    """Parcel weight in kilograms, rounded up to a whole kg only if asked."""
+    value = float(kg)
+    if ROUND_WEIGHT_UP:
+        return float(max(1, -(-int(round(value * 1000)) // 1000)))
+    return value
+
+
+def _package(index: int, packaging: dict, quantity: int, value_eur: float) -> dict:
     """
     One package line. Dimensions are centimetres and must be integers, so a
     measured millimetre size is rounded UP — understating a parcel would buy a
     rate the courier will not honour.
+
+    `value_eur` is the value of ONE parcel, not of the line: Eurosender reads
+    `value` per parcel and multiplies it by `quantity`. Passing the line total
+    here would declare three motors' worth of goods in each of three boxes,
+    inflating the insurance and misstating the shipment on a claim.
     """
     def up(mm: float) -> int:
         return max(1, -(-int(round(float(mm))) // 10))
+
+
 
     return {
         "parcelId": f"A{index:05d}",
@@ -69,7 +94,7 @@ def _package(index: int, packaging: dict, quantity: int, value_eur: int) -> dict
         "width": up(packaging["widthMm"]),
         "height": up(packaging["heightMm"]),
         "length": up(packaging["lengthMm"]),
-        "weight": float(packaging["weightKg"]),
+        "weight": _weight(packaging["weightKg"]),
         "content": PARCEL_CONTENT,
         "value": max(1, int(round(value_eur))),
     }
@@ -94,9 +119,13 @@ def build_packages(lines: list[dict]) -> list[dict]:
                    if packaging.get(k) in (None, "")]
         if missing:
             raise ShippingUnavailable(f"{line['sku']}: packaging is missing {', '.join(missing)}")
-        packages.append(
-            _package(i, packaging, line["quantity"], line["netCents"] / 100)
-        )
+        quantity = int(line["quantity"])
+        # Per-parcel value: the unit price the quote already worked out, or the
+        # line divided back down if an older caller did not send one.
+        unit_cents = line.get("unitNetCents")
+        if not unit_cents:
+            unit_cents = line["netCents"] / max(1, quantity)
+        packages.append(_package(i, packaging, quantity, unit_cents / 100))
     return packages
 
 

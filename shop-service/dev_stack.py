@@ -23,11 +23,9 @@ Three things it is NOT:
   * not a test of the ERP's own behaviour (that needs the ERP),
   * not a place to put real customer data.
 
-The test packaging below is also a stand-in. Both motors have `packaging:
-null` in the real catalogue because nobody has weighed a packed motor yet, and
-the service refuses to quote carriage for an unmeasured parcel on purpose.
-These numbers exist so the rest of the path can be walked; they are not the
-parcels, and they never reach production.
+The packaging fallback below only applies to a priced product that has no
+parcel of its own. The 40-series motors have theirs, so the carriage you see
+here is quoted from the real weights and the real box.
 
 Ctrl-C stops all three.
 """
@@ -52,8 +50,9 @@ SHOP_PORT = int(os.environ.get("DEV_SHOP_PORT", "8099"))
 CARRIER_PORT = int(os.environ.get("DEV_CARRIER_PORT", "8097"))
 ERP_PORT = int(os.environ.get("DEV_ERP_PORT", "8098"))
 
-# A packed CIANO14 40_12 or 40_20, guessed so the path can be walked. Replace
-# with the owner's measurements in src/lib/products.ts — do not copy these.
+# A fallback parcel for a priced product that has none. Both 40-series motors
+# now carry their own (bare weight + 20 g, the owner's rule of 2026-12-21), so
+# this normally fills nothing and the stack runs on the real parcels.
 TEST_PACKAGING = {
     "weightKg": 1.0,
     "lengthMm": 200,
@@ -115,6 +114,12 @@ class Stub(BaseHTTPRequestHandler):
                 # The real one rejects this too; better to notice here.
                 self._json(401, {"error": "x-api-key missing"})
                 return
+            for pkg in (payload.get("parcels") or {}).get("packages") or []:
+                print(
+                    f"  >>> carrier asked for {pkg.get('quantity')} x "
+                    f"{pkg.get('length')}x{pkg.get('width')}x{pkg.get('height')} cm, "
+                    f"{pkg.get('weight')} kg, value EUR {pkg.get('value')}"
+                )
             self._json(200, CARRIER_RATE)
             return
 
@@ -171,7 +176,11 @@ def main() -> int:
 
     print("== MOTRES shop, development stack ============================")
     print(f"  workdir        {workdir}")
-    print(f"  test parcels   filled in for {filled} product(s) - NOT real measurements")
+    print(
+        "  parcels        all real (from src/lib/products.ts)"
+        if filled == 0
+        else f"  parcels        {filled} product(s) got a FALLBACK parcel - not real measurements"
+    )
 
     carrier = serve(CARRIER_PORT, "carrier")
     erp = serve(ERP_PORT, "erp")

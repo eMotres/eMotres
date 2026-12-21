@@ -539,6 +539,42 @@ class EurosenderClient(unittest.TestCase):
             with self.assertRaises(svc.eurosender.ShippingUnavailable):
                 svc.eurosender.quote([{"parcelId": "A1"}], {"country": "DE"})
 
+    def test_a_parcel_declares_one_motor_not_the_whole_line(self):
+        # Eurosender multiplies `value` by `quantity`. Declaring the line total
+        # per parcel would insure three motors in each of three boxes.
+        packages = svc.eurosender.build_packages([
+            {
+                "sku": "CIANO14 40_12",
+                "quantity": 3,
+                "unitNetCents": 15000,
+                "netCents": 45000,
+                "packaging": {"weightKg": 0.145, "lengthMm": 100, "widthMm": 100, "heightMm": 90},
+            }
+        ])
+        self.assertEqual(len(packages), 1)
+        self.assertEqual(packages[0]["quantity"], 3)
+        self.assertEqual(packages[0]["value"], 150)
+        self.assertEqual(packages[0]["weight"], 0.145)
+        # 100 mm and 90 mm round up to whole centimetres, never down.
+        self.assertEqual(
+            (packages[0]["length"], packages[0]["width"], packages[0]["height"]),
+            (10, 10, 9),
+        )
+
+    def test_a_fractional_weight_is_sent_as_is_by_default(self):
+        # Eurosender's schema takes a number, so 0.145 kg needs no rounding.
+        self.assertFalse(svc.eurosender.ROUND_WEIGHT_UP)
+        self.assertEqual(svc.eurosender._weight(0.145), 0.145)
+
+    def test_rounding_up_is_available_and_only_rounds_up(self):
+        # The fallback for a carrier that refuses fractions: never down, and
+        # never below one kilogram.
+        with unittest.mock.patch.object(svc.eurosender, "ROUND_WEIGHT_UP", True):
+            self.assertEqual(svc.eurosender._weight(0.145), 1.0)
+            self.assertEqual(svc.eurosender._weight(1.0), 1.0)
+            self.assertEqual(svc.eurosender._weight(1.2), 2.0)
+            self.assertEqual(svc.eurosender._weight(3.0), 3.0)
+
     def test_the_sandbox_is_the_default_host(self):
         # A wrong environment must cost a wrong quote, never a real booking.
         self.assertIn("sandbox", svc.eurosender.BASE_URL)
