@@ -803,7 +803,21 @@ def create_order(data: dict, identity: dict | None = None) -> dict:
                     line["grossCents"],
                 ),
             )
-        enqueue(conn, order_id, "order.created", {"reference": reference, **quote})
+        # The quote knows what was bought; the ERP also has to know WHO bought
+        # it, or it cannot open a customer card, address a delivery note or
+        # raise an invoice. Send the buyer with the order.
+        enqueue(
+            conn,
+            order_id,
+            "order.created",
+            {
+                "reference": reference,
+                "createdAt": stamp,
+                "customerType": customer["customerType"],
+                "customer": customer,
+                **quote,
+            },
+        )
         # The confirmation is queued, not sent inline: a slow or unreachable
         # mail server must not fail an order that is already recorded.
         enqueue(
