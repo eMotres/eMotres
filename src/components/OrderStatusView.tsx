@@ -1,0 +1,222 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
+import type { Locale } from '@/i18n/dictionaries';
+import { fetchOrder, ShopApiError, type OrderView } from '@/lib/shopApi';
+import { readPlacedOrders, tokenFor } from '@/lib/orders';
+import { formatEur } from '@/lib/pricing';
+import { getProductBySku } from '@/lib/products';
+import { productTitleZh } from '@/lib/products.zh';
+import { vatReason } from '@/lib/vatWording';
+
+const t = {
+  en: {
+    title: 'Your order',
+    thanks: 'Thank you — your order is recorded.',
+    next: 'We have it, and nothing has been charged. You will get a confirmation by e-mail, and payment instructions with it. Reply to that e-mail with anything you want changed.',
+    reference: 'Order reference',
+    status: 'Status',
+    placed: 'Placed',
+    total: 'Total',
+    vat: 'of which VAT',
+    lines: 'What you ordered',
+    delivery: 'Delivery',
+    keep: 'Keep this link — it is the only way back to this order.',
+    notFound: 'We cannot find that order. Check the link, or write to sales@emotres.com with your order reference.',
+    offline: 'The shop service cannot be reached right now. Your order is not lost — try this link again in a minute.',
+    loading: 'Looking it up…',
+    yours: 'Orders placed from this browser',
+    none: 'No order to show. Open the link from your confirmation e-mail.',
+    shop: 'Back to motors',
+    statuses: {
+      awaiting_payment: 'Recorded — awaiting payment instructions',
+      paid: 'Paid',
+      in_production: 'In production',
+      shipped: 'Shipped',
+      cancelled: 'Cancelled',
+    } as Record<string, string>,
+  },
+  zh: {
+    title: '您的订单',
+    thanks: '谢谢 —— 您的订单已记录。',
+    next: '我们已收到订单，尚未收取任何款项。您将收到确认邮件及付款说明。如需修改，请直接回复该邮件。',
+    reference: '订单编号',
+    status: '状态',
+    placed: '下单时间',
+    total: '合计',
+    vat: '其中增值税',
+    lines: '订单内容',
+    delivery: '运费',
+    keep: '请保存此链接 —— 这是再次打开该订单的唯一方式。',
+    notFound: '找不到该订单。请检查链接，或将订单编号发送至 sales@emotres.com。',
+    offline: '暂时无法连接商店服务。您的订单没有丢失，请稍后重新打开此链接。',
+    loading: '正在查询…',
+    yours: '此浏览器提交过的订单',
+    none: '暂无可显示的订单。请打开确认邮件中的链接。',
+    shop: '返回电机列表',
+    statuses: {
+      awaiting_payment: '已记录 —— 等待付款说明',
+      paid: '已付款',
+      in_production: '生产中',
+      shipped: '已发货',
+      cancelled: '已取消',
+    } as Record<string, string>,
+  },
+} as const;
+
+export default function OrderStatusView({ locale = 'en' }: { locale?: Locale }) {
+  const s = t[locale];
+  const prefix = locale === 'zh' ? '/zh' : '';
+  const params = useSearchParams();
+  const reference = params.get('ref') || '';
+  const tokenParam = params.get('token') || '';
+
+  const [order, setOrder] = useState<OrderView | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [mine, setMine] = useState<{ reference: string }[]>([]);
+
+  useEffect(() => {
+    setMine(readPlacedOrders().map(o => ({ reference: o.reference })));
+  }, []);
+
+  useEffect(() => {
+    if (!reference) return;
+    // The token in the link wins; if the link has none, this browser may still
+    // remember it from when the order was placed.
+    const token = tokenParam || tokenFor(reference) || '';
+    if (!token) {
+      setError(s.notFound);
+      return;
+    }
+    let cancelled = false;
+    setLoading(true);
+    fetchOrder(reference, token)
+      .then(o => !cancelled && (setOrder(o), setError(null)))
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        setOrder(null);
+        setError(err instanceof ShopApiError && err.status === 0 ? s.offline : s.notFound);
+      })
+      .finally(() => !cancelled && setLoading(false));
+    return () => {
+      cancelled = true;
+    };
+  }, [reference, tokenParam, s.notFound, s.offline]);
+
+  if (loading) return <p className="text-text-secondary">{s.loading}</p>;
+
+  if (!reference) {
+    return (
+      <div>
+        <p className="text-text-secondary mb-6">{s.none}</p>
+        {mine.length > 0 && (
+          <>
+            <h2 className="font-extrabold text-text-primary mb-2">{s.yours}</h2>
+            <ul className="space-y-1 mb-6">
+              {mine.map(o => (
+                <li key={o.reference}>
+                  <Link
+                    href={`${prefix}/order/?ref=${encodeURIComponent(o.reference)}`}
+                    className="text-brand font-semibold hover:underline"
+                  >
+                    {o.reference}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+        <Link href={`${prefix}/shop/`} className="text-brand font-semibold hover:underline">
+          {s.shop} →
+        </Link>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="rounded-xl border border-amber-200 bg-amber-50 p-5">
+        <p className="text-amber-900">{error}</p>
+      </div>
+    );
+  }
+
+  if (!order) return null;
+
+  return (
+    <div className="space-y-6">
+      <div className="rounded-xl border border-green-200 bg-green-50 p-5">
+        <p className="font-bold text-green-900">{s.thanks}</p>
+        <p className="text-sm text-green-900 mt-1">{s.next}</p>
+      </div>
+
+      <div className="rounded-xl border border-surface-tertiary bg-surface-primary p-6">
+        <dl className="grid sm:grid-cols-2 gap-4 text-sm">
+          <div>
+            <dt className="text-text-secondary">{s.reference}</dt>
+            <dd className="font-bold text-text-primary text-lg">{order.reference}</dd>
+          </div>
+          <div>
+            <dt className="text-text-secondary">{s.status}</dt>
+            <dd className="font-semibold text-text-primary">
+              {s.statuses[order.status] ?? order.status}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-text-secondary">{s.placed}</dt>
+            <dd className="text-text-primary">{new Date(order.createdAt).toLocaleString()}</dd>
+          </div>
+          <div>
+            <dt className="text-text-secondary">{s.total}</dt>
+            <dd className="font-bold text-text-primary text-lg">{order.grossDisplay}</dd>
+            <dd className="text-xs text-text-secondary">
+              {s.vat}: {formatEur(order.vatCents)}
+            </dd>
+          </div>
+        </dl>
+
+        <h2 className="font-extrabold text-text-primary mt-6 mb-2">{s.lines}</h2>
+        <ul className="divide-y divide-surface-tertiary">
+          {order.lines.map(l => {
+            const product = getProductBySku(l.sku);
+            const title =
+              locale === 'zh' && product ? productTitleZh(product.slug, product.title) : l.title;
+            return (
+            <li key={l.sku} className="flex justify-between py-2 text-sm">
+              <span className="text-text-secondary">
+                {title} × {l.quantity}
+              </span>
+              <span className="text-text-primary font-semibold">{formatEur(l.gross_cents)}</span>
+            </li>
+            );
+          })}
+          {/* Carriage is part of what was charged, so it is shown next to the
+              goods rather than left to be inferred from the total. */}
+          {order.shipping.grossCents > 0 && (
+            <li className="flex justify-between py-2 text-sm">
+              <span className="text-text-secondary">
+                {s.delivery}
+                {order.shipping.service ? ` (${order.shipping.service})` : ''}
+              </span>
+              <span className="text-text-primary font-semibold">
+                {formatEur(order.shipping.grossCents)}
+              </span>
+            </li>
+          )}
+        </ul>
+
+        <p className="text-xs text-text-secondary mt-4">
+          {vatReason(order.vatTreatment.kind, order.destinationCountry, locale, order.vatTreatment.reason)}
+        </p>
+        <p className="text-xs text-text-secondary mt-2">{s.keep}</p>
+      </div>
+
+      <Link href={`${prefix}/shop/`} className="inline-block text-brand font-semibold hover:underline">
+        {s.shop} →
+      </Link>
+    </div>
+  );
+}

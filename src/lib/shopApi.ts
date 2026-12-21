@@ -1,0 +1,218 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// Browser-side client for shop-service (see ../../shop-service/README.md).
+//
+// The site is a static export: there is no server here. Every amount shown on
+// the checkout page is one the SERVICE computed — this file only carries the
+// numbers, it never adds them up. The display-side engine in ./pricing.ts
+// exists for catalogue pages, where no cart and no address are known yet.
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** Same-origin in production; point it at a local service for development. */
+export const SHOP_API: string =
+  process.env.NEXT_PUBLIC_SHOP_API?.replace(/\/+$/, '') || '/api/shop';
+
+export type CustomerType = 'consumer' | 'business';
+
+export interface QuoteLine {
+  sku: string;
+  title: string;
+  quantity: number;
+  unitNetCents: number;
+  netCents: number;
+  vatCents: number;
+  grossCents: number;
+  onHand: number | null;
+  leadTime?: string | null;
+}
+
+export interface QuoteShipping {
+  service: string;
+  estimatedDays: number | null;
+  netCents: number;
+  vatCents: number;
+  grossCents: number;
+}
+
+export interface VatTreatment {
+  rateBp: number | null;
+  kind: string;
+  reason: string;
+  requiresProofOfExport?: boolean;
+  requiresManualReview?: boolean;
+}
+
+export interface VatIdCheck {
+  status: 'valid' | 'invalid' | 'unverified';
+  country: string | null;
+  number: string | null;
+  name: string | null;
+  address: string | null;
+  detail: string;
+}
+
+export interface Quote {
+  currency: string;
+  lines: QuoteLine[];
+  vatTreatment: VatTreatment;
+  /** What VIES said about the VAT id, or null when none was given. */
+  vatIdCheck: VatIdCheck | null;
+  shipping: QuoteShipping | null;
+  shippingError: string | null;
+  netCents: number;
+  vatCents: number;
+  grossCents: number;
+  netDisplay: string;
+  grossDisplay: string;
+  /** False whenever anything is unknown. Never charge a cart that is false. */
+  payable: boolean;
+  blockers: string[];
+}
+
+export interface QuoteRequest {
+  lines: { sku: string; quantity: number }[];
+  destinationCountry: string;
+  destinationPostcode?: string;
+  destinationCity?: string;
+  customerType: CustomerType;
+  /**
+   * The VAT id as typed. Whether it earns a reverse charge is decided by the
+   * service against VIES — the browser only passes the number along, and a
+   * claim that it is already validated is ignored there on purpose.
+   */
+  vatId?: string;
+}
+
+export interface OrderRequest extends QuoteRequest {
+  requestId: string;
+  customer: {
+    email: string;
+    name?: string;
+    company?: string;
+    vatId?: string;
+    phone?: string;
+    address?: {
+      line1?: string;
+      line2?: string;
+      postcode?: string;
+      city?: string;
+      country?: string;
+    };
+    note?: string;
+  };
+}
+
+export interface OrderCreated {
+  reference: string;
+  accessToken: string;
+  replay: boolean;
+}
+
+export interface OrderView {
+  reference: string;
+  status: string;
+  destinationCountry: string;
+  currency: string;
+  netCents: number;
+  vatCents: number;
+  grossCents: number;
+  grossDisplay: string;
+  /** Carriage, kept on the order so the lines and the total agree. */
+  shipping: { service: string | null; netCents: number; vatCents: number; grossCents: number };
+  vatTreatment: VatTreatment;
+  createdAt: string;
+  lines: {
+    sku: string;
+    title: string;
+    quantity: number;
+    net_cents: number;
+    vat_cents: number;
+    gross_cents: number;
+  }[];
+}
+
+export interface Health {
+  ok: boolean;
+  /** True once AeroStator can answer "who is this token?" — see the README. */
+  signInAvailable: boolean;
+}
+
+/** The shop said no, and said why. Carries the service's own wording. */
+export class ShopApiError extends Error {
+  readonly status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.name = 'ShopApiError';
+    this.status = status;
+  }
+}
+
+async function call<T>(path: string, init?: RequestInit): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(`${SHOP_API}${path}`, {
+      ...init,
+      headers: { 'Content-Type': 'application/json', ...(init?.headers || {}) },
+    });
+  } catch {
+    // A network failure is not "no VAT" or "free shipping": it is unknown.
+    throw new ShopApiError(0, 'offline');
+  }
+  const text = await res.text();
+  let body: unknown = null;
+  try {
+    body = text ? JSON.parse(text) : null;
+  } catch {
+    body = null;
+  }
+  if (!res.ok) {
+    const msg =
+      body && typeof body === 'object' && 'error' in body
+        ? String((body as { error: unknown }).error)
+        : `request failed (${res.status})`;
+    throw new ShopApiError(res.status, msg);
+  }
+  return body as T;
+}
+
+export function health(): Promise<Health> {
+  return call<Health>('/health');
+}
+
+/** Health, or null when the service cannot be reached. Never throws. */
+export async function fetchHealthSafely(): Promise<Health | null> {
+  try {
+    return await health();
+  } catch {
+    return null;
+  }
+}
+
+export function requestQuote(req: QuoteRequest): Promise<Quote> {
+  return call<Quote>('/quote', { method: 'POST', body: JSON.stringify(req) });
+}
+
+export function placeOrder(req: OrderRequest, bearer?: string): Promise<OrderCreated> {
+  return call<OrderCreated>('/orders', {
+    method: 'POST',
+    body: JSON.stringify(req),
+    headers: bearer ? { Authorization: `Bearer ${bearer}` } : {},
+  });
+}
+
+export function fetchOrder(reference: string, token: string): Promise<OrderView> {
+  return call<OrderView>(
+    `/orders/${encodeURIComponent(reference)}?token=${encodeURIComponent(token)}`,
+  );
+}
+
+/**
+ * A key that makes one checkout attempt idempotent. Generated once when the
+ * checkout page opens and reused for every retry of that same cart, so a
+ * double-clicked button or a retried request returns the first order instead
+ * of creating a second one.
+ */
+export function newRequestId(): string {
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+}

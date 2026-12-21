@@ -28,3 +28,26 @@ export const STORE_ENABLED = false;
 export function isBuyable(product: Product): boolean {
   return STORE_ENABLED && product.inStock === true && !!product.stripePaymentLink;
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// The service-backed shop (shop-service/), which replaces the Stripe Payment
+// Link scaffold above. Prices, VAT and carriage are decided by the service;
+// this flag only decides whether the site SHOWS the cart at all.
+//
+// Off unless NEXT_PUBLIC_SHOP_ONLINE is "true" at build time. The default is
+// off on purpose: switching the shop on in front of customers is the owner's
+// decision, not a side effect of a deploy. Development and staging builds set
+// the variable; the production build does not until he says so.
+// ─────────────────────────────────────────────────────────────────────────────
+
+export const SHOP_ONLINE = process.env.NEXT_PUBLIC_SHOP_ONLINE === 'true';
+
+/**
+ * True when this product can be put in the cart.
+ *
+ * A product with no net price is quote-only by definition — shop-service
+ * refuses a line for it — so the cart must not offer it either.
+ */
+export function isSellableOnline(product: Product): boolean {
+  return SHOP_ONLINE && product.priceNetEur !== undefined;
+}

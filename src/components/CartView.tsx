@@ -1,0 +1,169 @@
+'use client';
+
+import Image from 'next/image';
+import Link from 'next/link';
+import type { Locale } from '@/i18n/dictionaries';
+import { useCart } from '@/lib/cart';
+import { getProductBySku } from '@/lib/products';
+import { productTitleZh } from '@/lib/products.zh';
+import { catalogPrices, formatEur } from '@/lib/pricing';
+
+const t = {
+  en: {
+    title: 'Your cart',
+    empty: 'Your cart is empty.',
+    browse: 'Browse motors',
+    remove: 'Remove',
+    quantity: 'Quantity',
+    each: 'each, net',
+    subtotal: 'Goods, net of VAT',
+    indicative: 'Delivery and the VAT that applies are added at checkout, once we know where this is going.',
+    checkout: 'Continue to checkout',
+    unknown: 'This product is no longer listed',
+    unknownNote: 'It has been removed from the catalogue since you added it. Remove it to continue.',
+    leadTime: 'Lead time',
+  },
+  zh: {
+    title: '您的购物车',
+    empty: '购物车是空的。',
+    browse: '浏览电机',
+    remove: '移除',
+    quantity: '数量',
+    each: '单价，不含税',
+    subtotal: '货品小计（不含增值税）',
+    indicative: '运费及适用的增值税将在结账时根据收货地点计算。',
+    checkout: '继续结账',
+    unknown: '该产品已不在目录中',
+    unknownNote: '自您加入购物车后，它已从目录中移除。请移除该项以继续。',
+    leadTime: '交期',
+  },
+} as const;
+
+export default function CartView({ locale = 'en' }: { locale?: Locale }) {
+  const s = t[locale];
+  const { items, ready, setQuantity, remove } = useCart();
+  const prefix = locale === 'zh' ? '/zh' : '';
+
+  // Until the cart has been read from localStorage, show nothing rather than
+  // "empty": an empty cart and an unread cart look the same and mean opposite
+  // things.
+  if (!ready) {
+    return <div className="min-h-[40vh]" aria-busy="true" />;
+  }
+
+  if (items.length === 0) {
+    return (
+      <div className="text-center py-16">
+        <p className="text-text-secondary mb-6">{s.empty}</p>
+        <Link
+          href={`${prefix}/shop/`}
+          className="inline-block bg-brand text-white font-bold py-3 px-8 rounded-xl hover:bg-brand-dark transition-colors"
+        >
+          {s.browse}
+        </Link>
+      </div>
+    );
+  }
+
+  let subtotalNet = 0;
+  const rows = items.map(item => {
+    const product = getProductBySku(item.sku);
+    const net = product?.priceNetEur !== undefined ? catalogPrices(product.priceNetEur).netCents : null;
+    if (net !== null) subtotalNet += net * item.quantity;
+    return { item, product, net };
+  });
+
+  return (
+    <div className="space-y-4">
+      {rows.map(({ item, product, net }) => (
+        <div
+          key={item.sku}
+          className="flex gap-4 items-start rounded-xl border border-surface-tertiary bg-surface-primary p-4"
+        >
+          <div className="w-24 h-24 shrink-0 bg-surface-secondary rounded-lg flex items-center justify-center overflow-hidden">
+            {product && (
+              <Image
+                src={product.imageUrl}
+                alt=""
+                width={96}
+                height={96}
+                className="object-contain p-2 mix-blend-multiply"
+              />
+            )}
+          </div>
+
+          <div className="flex-1 min-w-0">
+            {product ? (
+              <Link
+                href={`${prefix}/shop/${product.slug}/`}
+                className="font-semibold text-text-primary hover:text-brand"
+              >
+                {locale === 'zh' ? productTitleZh(product.slug, product.title) : product.title}
+              </Link>
+            ) : (
+              <p className="font-semibold text-amber-800">{s.unknown}</p>
+            )}
+            <p className="text-xs text-text-secondary mt-0.5">{item.sku}</p>
+
+            {product ? (
+              <>
+                {net !== null && (
+                  <p className="text-sm text-text-secondary mt-1">
+                    {formatEur(net)} {s.each}
+                  </p>
+                )}
+                {product.status && (
+                  <p className="text-xs text-text-secondary mt-0.5">{product.status}</p>
+                )}
+              </>
+            ) : (
+              <p className="text-sm text-text-secondary mt-1">{s.unknownNote}</p>
+            )}
+
+            <div className="flex items-center gap-4 mt-3">
+              <label className="text-sm text-text-secondary" htmlFor={`cart-qty-${item.sku}`}>
+                {s.quantity}
+              </label>
+              <input
+                id={`cart-qty-${item.sku}`}
+                type="number"
+                min={1}
+                max={99}
+                value={item.quantity}
+                onChange={e => setQuantity(item.sku, Number(e.target.value) || 1)}
+                className="w-20 rounded-lg border border-surface-tertiary bg-surface-primary px-3 py-1.5 text-text-primary"
+              />
+              <button
+                type="button"
+                onClick={() => remove(item.sku)}
+                className="text-sm text-text-secondary hover:text-red-600"
+              >
+                {s.remove}
+              </button>
+            </div>
+          </div>
+
+          {net !== null && (
+            <div className="text-right font-bold text-text-primary shrink-0">
+              {formatEur(net * item.quantity)}
+            </div>
+          )}
+        </div>
+      ))}
+
+      <div className="rounded-xl border border-surface-tertiary bg-surface-secondary p-5">
+        <div className="flex justify-between items-baseline">
+          <span className="text-text-secondary">{s.subtotal}</span>
+          <span className="text-xl font-extrabold text-text-primary">{formatEur(subtotalNet)}</span>
+        </div>
+        <p className="text-xs text-text-secondary mt-2">{s.indicative}</p>
+        <Link
+          href={`${prefix}/checkout/`}
+          className="mt-4 block text-center bg-brand text-white font-bold py-3 px-8 rounded-xl hover:bg-brand-dark transition-colors"
+        >
+          {s.checkout}
+        </Link>
+      </div>
+    </div>
+  );
+}

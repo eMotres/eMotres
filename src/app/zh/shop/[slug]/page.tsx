@@ -6,7 +6,8 @@ import { categoryZh, getProductZhBySlug, productPriceZh, productTitleZh } from '
 import DynoTestResults from '@/components/DynoTestResults';
 import MotorComparisonSection from '@/components/MotorComparison';
 import BuyButton from '@/components/BuyButton';
-import { isBuyable } from '@/lib/store';
+import AddToCart from '@/components/AddToCart';
+import { isBuyable, isSellableOnline } from '@/lib/store';
 import { SITE_URL } from '@/lib/site';
 import { Metadata } from 'next';
 
@@ -45,6 +46,7 @@ export default async function ProductPageZh({ params }: { params: Promise<{ slug
 
   const related = products.filter(p => p.slug !== product.slug).slice(0, 4);
   const canBuy = isBuyable(product);
+  const canAddToCart = isSellableOnline(product);
 
   const ps = product.performanceSpecs;
   const perfRows = ps
@@ -182,6 +184,12 @@ export default async function ProductPageZh({ params }: { params: Promise<{ slug
 
             <p className="text-text-secondary leading-relaxed mb-8">{product.description}</p>
 
+            {canAddToCart && (
+              <div className="mb-6">
+                <AddToCart product={product} locale="zh" />
+              </div>
+            )}
+
             {/* CTAs — the shop is quote-only until STORE_ENABLED flips on */}
             <div className="flex flex-col sm:flex-row gap-4">
               {canBuy ? (
@@ -202,7 +210,11 @@ export default async function ProductPageZh({ params }: { params: Promise<{ slug
                 <>
                   <Link
                     href="/zh/get-a-quote/"
-                    className="flex-1 text-center bg-brand text-white font-bold py-4 px-8 rounded-xl hover:bg-brand-dark transition-colors shadow-lg"
+                    className={`flex-1 text-center font-bold py-4 px-8 rounded-xl transition-colors ${
+                      canAddToCart
+                        ? 'bg-surface-secondary text-text-primary hover:bg-surface-tertiary border border-surface-tertiary'
+                        : 'bg-brand text-white hover:bg-brand-dark shadow-lg'
+                    }`}
                   >
                     获取报价
                   </Link>

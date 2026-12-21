@@ -641,3 +641,12 @@ export const products: Product[] = [
 export function getProductBySlug(slug: string): Product | undefined {
   return products.find(p => p.slug === slug);
 }
+
+/**
+ * Look a product up by the SKU the shop uses. The cart stores SKUs, not
+ * slugs, because the SKU is what shop-service and the ERP agree on — the slug
+ * is a URL that may be renamed for SEO without anything else noticing.
+ */
+export function getProductBySku(sku: string): Product | undefined {
+  return products.find(p => p.sku === sku);
+}

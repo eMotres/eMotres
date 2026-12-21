@@ -1,0 +1,543 @@
+'use client';
+
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import type { Locale } from '@/i18n/dictionaries';
+import { useCart } from '@/lib/cart';
+import { rememberOrder } from '@/lib/orders';
+import { COUNTRIES } from '@/lib/countries';
+import { getProductBySku } from '@/lib/products';
+import { productStatusZh, productTitleZh } from '@/lib/products.zh';
+import { vatReason } from '@/lib/vatWording';
+import { formatEur } from '@/lib/pricing';
+import {
+  ShopApiError,
+  fetchHealthSafely,
+  newRequestId,
+  placeOrder,
+  requestQuote,
+  type CustomerType,
+  type Quote,
+} from '@/lib/shopApi';
+
+const t = {
+  en: {
+    title: 'Checkout',
+    empty: 'Your cart is empty.',
+    browse: 'Browse motors',
+    buyerHeading: 'Who is buying',
+    consumer: 'Private person',
+    business: 'Company',
+    email: 'E-mail',
+    emailNote: 'The order confirmation and the payment instructions go here.',
+    name: 'Full name',
+    company: 'Company name',
+    vatId: 'EU VAT number',
+    vatIdNote: 'Checked against VIES. A verified number in the delivery country is invoiced without VAT.',
+    phone: 'Phone',
+    phoneNote: 'The courier may need it.',
+    deliveryHeading: 'Where it goes',
+    line1: 'Street and number',
+    line2: 'Additional address line',
+    postcode: 'Postcode',
+    city: 'City',
+    country: 'Country',
+    countryPick: 'Choose a country',
+    note: 'Anything we should know',
+    summary: 'Order summary',
+    pricing: 'Pricing it…',
+    goods: 'Goods, net',
+    shipping: 'Delivery',
+    vat: 'VAT',
+    total: 'Total',
+    noVat: 'no VAT',
+    place: 'Place the order',
+    placing: 'Placing the order…',
+    needCountry: 'Choose a delivery country and we will price the delivery.',
+    offline: 'The shop service cannot be reached right now, so nothing can be priced. Please try again, or write to sales@emotres.com.',
+    blockedTitle: 'This order cannot be completed online',
+    blockShipping: 'We cannot quote the delivery for this cart yet, so the total would not be the total.',
+    blockVat: 'The VAT for this destination has to be set by a person.',
+    blockManual: 'This destination needs a person to check the paperwork before we can invoice it.',
+    blockedHelp: 'Send it to us as a quote request and we will come back with the full price, delivery included.',
+    quoteInstead: 'Request a quote instead',
+    paymentHeading: 'Payment',
+    paymentNote: 'No payment is taken on this page yet. We create the order, confirm it by e-mail and send payment instructions — nothing is charged automatically.',
+    vatValid: 'VAT number verified',
+    vatInvalid: 'VIES does not recognise this VAT number, so the order is invoiced with Slovenian VAT.',
+    vatUnverified: 'VIES could not be reached, so the order is invoiced with VAT. Tell us and we will correct the invoice once the check goes through.',
+    required: 'Fill in e-mail, name, street, postcode, city and country.',
+    leadTime: 'Lead time',
+  },
+  zh: {
+    title: '结账',
+    empty: '购物车是空的。',
+    browse: '浏览电机',
+    buyerHeading: '购买方',
+    consumer: '个人',
+    business: '公司',
+    email: '电子邮箱',
+    emailNote: '订单确认与付款说明将发送至此邮箱。',
+    name: '姓名',
+    company: '公司名称',
+    vatId: '欧盟增值税号',
+    vatIdNote: '通过 VIES 核验。若该税号在收货国有效，则按不含增值税开具发票。',
+    phone: '电话',
+    phoneNote: '快递可能需要联系您。',
+    deliveryHeading: '收货地址',
+    line1: '街道及门牌号',
+    line2: '地址补充行',
+    postcode: '邮政编码',
+    city: '城市',
+    country: '国家/地区',
+    countryPick: '请选择国家/地区',
+    note: '其他需要我们了解的信息',
+    summary: '订单摘要',
+    pricing: '正在计算…',
+    goods: '货品（不含税）',
+    shipping: '运费',
+    vat: '增值税',
+    total: '合计',
+    noVat: '不含增值税',
+    place: '提交订单',
+    placing: '正在提交…',
+    needCountry: '请选择收货国家/地区，我们将计算运费。',
+    offline: '暂时无法连接商店服务，因此无法计算价格。请稍后重试，或发邮件至 sales@emotres.com。',
+    blockedTitle: '该订单无法在线完成',
+    blockShipping: '目前无法为此购物车报出运费，因此合计金额并不完整。',
+    blockVat: '该目的地的增值税需要由人工确定。',
+    blockManual: '该目的地需要人工核对单据后才能开具发票。',
+    blockedHelp: '请改为提交询价，我们会回复含运费的完整价格。',
+    quoteInstead: '改为提交询价',
+    paymentHeading: '付款',
+    paymentNote: '本页面暂不收取款项。我们会创建订单、通过邮件确认并发送付款说明，不会自动扣款。',
+    vatValid: '增值税号已核验',
+    vatInvalid: 'VIES 未能识别该增值税号，因此订单将按斯洛文尼亚增值税开具发票。',
+    vatUnverified: '暂时无法连接 VIES，因此订单将含增值税开具。核验通过后请告知我们，我们会更正发票。',
+    required: '请填写邮箱、姓名、街道、邮编、城市和国家/地区。',
+    leadTime: '交期',
+  },
+} as const;
+
+interface FormState {
+  customerType: CustomerType;
+  email: string;
+  name: string;
+  company: string;
+  vatId: string;
+  phone: string;
+  line1: string;
+  line2: string;
+  postcode: string;
+  city: string;
+  country: string;
+  note: string;
+}
+
+const EMPTY: FormState = {
+  customerType: 'consumer',
+  email: '',
+  name: '',
+  company: '',
+  vatId: '',
+  phone: '',
+  line1: '',
+  line2: '',
+  postcode: '',
+  city: '',
+  country: '',
+  note: '',
+};
+
+export default function CheckoutView({ locale = 'en' }: { locale?: Locale }) {
+  const s = t[locale];
+  const prefix = locale === 'zh' ? '/zh' : '';
+  const router = useRouter();
+  const { items, ready, clear } = useCart();
+
+  const [form, setForm] = useState<FormState>(EMPTY);
+  const [quote, setQuote] = useState<Quote | null>(null);
+  const [pricing, setPricing] = useState(false);
+  const [quoteError, setQuoteError] = useState<string | null>(null);
+  const [placing, setPlacing] = useState(false);
+  const [placeError, setPlaceError] = useState<string | null>(null);
+  const [signInAvailable, setSignInAvailable] = useState(false);
+
+  // One idempotency key per visit to this page: every retry of this cart
+  // returns the first order instead of creating another one.
+  const requestIdRef = useRef<string>('');
+  if (!requestIdRef.current && typeof window !== 'undefined') {
+    requestIdRef.current = newRequestId();
+  }
+
+  const set = useCallback(
+    <K extends keyof FormState>(key: K, value: FormState[K]) =>
+      setForm(f => ({ ...f, [key]: value })),
+    [],
+  );
+
+  useEffect(() => {
+    fetchHealthSafely().then(h => setSignInAvailable(!!h?.signInAvailable));
+  }, []);
+
+  const lines = useMemo(
+    () => items.map(i => ({ sku: i.sku, quantity: i.quantity })),
+    [items],
+  );
+
+  // Re-price whenever something that can change the price changes. Debounced,
+  // because a VAT id typed character by character would otherwise be a VIES
+  // request per keystroke.
+  useEffect(() => {
+    if (!ready || lines.length === 0 || !form.country) {
+      setQuote(null);
+      return;
+    }
+    let cancelled = false;
+    setPricing(true);
+    const timer = setTimeout(() => {
+      requestQuote({
+        lines,
+        destinationCountry: form.country,
+        destinationPostcode: form.postcode || undefined,
+        destinationCity: form.city || undefined,
+        customerType: form.customerType,
+        vatId: form.customerType === 'business' ? form.vatId || undefined : undefined,
+      })
+        .then(q => {
+          if (cancelled) return;
+          setQuote(q);
+          setQuoteError(null);
+        })
+        .catch((err: unknown) => {
+          if (cancelled) return;
+          setQuote(null);
+          setQuoteError(err instanceof ShopApiError && err.status === 0 ? s.offline : String((err as Error).message));
+        })
+        .finally(() => !cancelled && setPricing(false));
+    }, 600);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [ready, lines, form.country, form.postcode, form.city, form.customerType, form.vatId, s.offline]);
+
+  if (!ready) return <div className="min-h-[40vh]" aria-busy="true" />;
+
+  if (items.length === 0) {
+    return (
+      <div className="text-center py-16">
+        <p className="text-text-secondary mb-6">{s.empty}</p>
+        <Link
+          href={`${prefix}/shop/`}
+          className="inline-block bg-brand text-white font-bold py-3 px-8 rounded-xl hover:bg-brand-dark transition-colors"
+        >
+          {s.browse}
+        </Link>
+      </div>
+    );
+  }
+
+  const detailsComplete =
+    /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(form.email) &&
+    form.name.trim().length > 1 &&
+    form.line1.trim().length > 2 &&
+    form.postcode.trim().length > 0 &&
+    form.city.trim().length > 0 &&
+    form.country.length === 2;
+
+  const canPlace = !!quote?.payable && detailsComplete && !placing;
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    if (!canPlace || !quote) return;
+    setPlacing(true);
+    setPlaceError(null);
+    try {
+      const created = await placeOrder({
+        requestId: requestIdRef.current,
+        lines,
+        destinationCountry: form.country,
+        destinationPostcode: form.postcode || undefined,
+        destinationCity: form.city || undefined,
+        customerType: form.customerType,
+        vatId: form.customerType === 'business' ? form.vatId || undefined : undefined,
+        customer: {
+          email: form.email.trim(),
+          name: form.name.trim(),
+          company: form.company.trim() || undefined,
+          vatId: form.vatId.trim() || undefined,
+          phone: form.phone.trim() || undefined,
+          address: {
+            line1: form.line1.trim(),
+            line2: form.line2.trim() || undefined,
+            postcode: form.postcode.trim(),
+            city: form.city.trim(),
+            country: form.country,
+          },
+          note: form.note.trim() || undefined,
+        },
+      });
+      rememberOrder(created.reference, created.accessToken);
+      clear();
+      router.push(
+        `${prefix}/order/?ref=${encodeURIComponent(created.reference)}&token=${encodeURIComponent(created.accessToken)}`,
+      );
+    } catch (err) {
+      setPlaceError(
+        err instanceof ShopApiError && err.status === 0 ? s.offline : String((err as Error).message),
+      );
+      setPlacing(false);
+    }
+  }
+
+  const blockerText: Record<string, string> = {
+    'shipping-unquoted': s.blockShipping,
+    'vat-undetermined': s.blockVat,
+    'manual-review': s.blockManual,
+  };
+
+  const field =
+    'w-full rounded-lg border border-surface-tertiary bg-surface-primary px-3 py-2 text-text-primary';
+  const labelCls = 'block text-sm font-semibold text-text-primary mb-1';
+
+  return (
+    <form onSubmit={submit} className="grid lg:grid-cols-[1fr_380px] gap-8 items-start">
+      <div className="space-y-8">
+        {/* ── who is buying ── */}
+        <section className="rounded-xl border border-surface-tertiary bg-surface-primary p-6">
+          <h2 className="text-lg font-extrabold text-text-primary mb-4">{s.buyerHeading}</h2>
+
+          <div className="flex gap-3 mb-5">
+            {(['consumer', 'business'] as CustomerType[]).map(kind => (
+              <button
+                key={kind}
+                type="button"
+                onClick={() => set('customerType', kind)}
+                className={`px-4 py-2 rounded-lg font-semibold text-sm border transition-colors ${
+                  form.customerType === kind
+                    ? 'bg-brand text-white border-brand'
+                    : 'bg-surface-primary text-text-secondary border-surface-tertiary hover:border-brand'
+                }`}
+              >
+                {kind === 'consumer' ? s.consumer : s.business}
+              </button>
+            ))}
+          </div>
+
+          <div className="grid sm:grid-cols-2 gap-4">
+            <div className="sm:col-span-2">
+              <label className={labelCls} htmlFor="co-email">{s.email} *</label>
+              <input id="co-email" type="email" required autoComplete="email" className={field}
+                value={form.email} onChange={e => set('email', e.target.value)} />
+              <p className="text-xs text-text-secondary mt-1">{s.emailNote}</p>
+            </div>
+            <div>
+              <label className={labelCls} htmlFor="co-name">{s.name} *</label>
+              <input id="co-name" required autoComplete="name" className={field}
+                value={form.name} onChange={e => set('name', e.target.value)} />
+            </div>
+            <div>
+              <label className={labelCls} htmlFor="co-phone">{s.phone}</label>
+              <input id="co-phone" autoComplete="tel" className={field}
+                value={form.phone} onChange={e => set('phone', e.target.value)} />
+              <p className="text-xs text-text-secondary mt-1">{s.phoneNote}</p>
+            </div>
+
+            {form.customerType === 'business' && (
+              <>
+                <div>
+                  <label className={labelCls} htmlFor="co-company">{s.company}</label>
+                  <input id="co-company" autoComplete="organization" className={field}
+                    value={form.company} onChange={e => set('company', e.target.value)} />
+                </div>
+                <div>
+                  <label className={labelCls} htmlFor="co-vat">{s.vatId}</label>
+                  <input id="co-vat" className={field} placeholder="SI12345678"
+                    value={form.vatId} onChange={e => set('vatId', e.target.value)} />
+                  <p className="text-xs text-text-secondary mt-1">{s.vatIdNote}</p>
+                  {quote?.vatIdCheck && (
+                    <p
+                      className={`text-xs mt-1 ${
+                        quote.vatIdCheck.status === 'valid' ? 'text-green-700' : 'text-amber-800'
+                      }`}
+                    >
+                      {quote.vatIdCheck.status === 'valid'
+                        ? `${s.vatValid}${quote.vatIdCheck.name ? ` — ${quote.vatIdCheck.name}` : ''}`
+                        : quote.vatIdCheck.status === 'invalid'
+                          ? s.vatInvalid
+                          : s.vatUnverified}
+                    </p>
+                  )}
+                </div>
+              </>
+            )}
+          </div>
+        </section>
+
+        {/* ── where it goes ── */}
+        <section className="rounded-xl border border-surface-tertiary bg-surface-primary p-6">
+          <h2 className="text-lg font-extrabold text-text-primary mb-4">{s.deliveryHeading}</h2>
+          <div className="grid sm:grid-cols-2 gap-4">
+            <div className="sm:col-span-2">
+              <label className={labelCls} htmlFor="co-line1">{s.line1} *</label>
+              <input id="co-line1" required autoComplete="address-line1" className={field}
+                value={form.line1} onChange={e => set('line1', e.target.value)} />
+            </div>
+            <div className="sm:col-span-2">
+              <label className={labelCls} htmlFor="co-line2">{s.line2}</label>
+              <input id="co-line2" autoComplete="address-line2" className={field}
+                value={form.line2} onChange={e => set('line2', e.target.value)} />
+            </div>
+            <div>
+              <label className={labelCls} htmlFor="co-postcode">{s.postcode} *</label>
+              <input id="co-postcode" required autoComplete="postal-code" className={field}
+                value={form.postcode} onChange={e => set('postcode', e.target.value)} />
+            </div>
+            <div>
+              <label className={labelCls} htmlFor="co-city">{s.city} *</label>
+              <input id="co-city" required autoComplete="address-level2" className={field}
+                value={form.city} onChange={e => set('city', e.target.value)} />
+            </div>
+            <div className="sm:col-span-2">
+              <label className={labelCls} htmlFor="co-country">{s.country} *</label>
+              <select id="co-country" required autoComplete="country" className={field}
+                value={form.country} onChange={e => set('country', e.target.value)}>
+                <option value="">{s.countryPick}</option>
+                {COUNTRIES.map(c => (
+                  <option key={c.code} value={c.code}>{c[locale]}</option>
+                ))}
+              </select>
+            </div>
+            <div className="sm:col-span-2">
+              <label className={labelCls} htmlFor="co-note">{s.note}</label>
+              <textarea id="co-note" rows={3} className={field}
+                value={form.note} onChange={e => set('note', e.target.value)} />
+            </div>
+          </div>
+        </section>
+
+        <section className="rounded-xl border border-surface-tertiary bg-surface-secondary p-6">
+          <h2 className="text-lg font-extrabold text-text-primary mb-2">{s.paymentHeading}</h2>
+          <p className="text-sm text-text-secondary">{s.paymentNote}</p>
+        </section>
+      </div>
+
+      {/* ── summary ── */}
+      <aside className="rounded-xl border border-surface-tertiary bg-surface-primary p-6 lg:sticky lg:top-24">
+        <h2 className="text-lg font-extrabold text-text-primary mb-4">{s.summary}</h2>
+
+        <ul className="space-y-3 mb-4">
+          {items.map(i => {
+            const line = quote?.lines.find(l => l.sku === i.sku);
+            // The catalogue the service ships with is English. The site knows
+            // the Chinese text for the same product, so the summary uses that
+            // rather than showing an English title on a Chinese page.
+            const product = getProductBySku(i.sku);
+            const title =
+              locale === 'zh' && product
+                ? productTitleZh(product.slug, product.title)
+                : line?.title ?? product?.title ?? i.sku;
+            const lead =
+              locale === 'zh' && product
+                ? productStatusZh(product.slug, product.status)
+                : line?.leadTime ?? product?.status;
+            return (
+              <li key={i.sku} className="flex justify-between gap-3 text-sm">
+                <span className="text-text-secondary">
+                  {title} × {i.quantity}
+                  {lead && <span className="block text-xs">{s.leadTime}: {lead}</span>}
+                </span>
+                <span className="text-text-primary font-semibold shrink-0">
+                  {line ? formatEur(line.netCents) : '—'}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+
+        {!form.country && <p className="text-sm text-text-secondary">{s.needCountry}</p>}
+
+        {pricing && <p className="text-sm text-text-secondary">{s.pricing}</p>}
+
+        {quoteError && !pricing && (
+          <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-3">
+            {quoteError}
+          </p>
+        )}
+
+        {quote && !pricing && (
+          <div className="border-t border-surface-tertiary pt-4 space-y-2 text-sm">
+            <div className="flex justify-between">
+              <span className="text-text-secondary">{s.goods}</span>
+              <span className="text-text-primary">
+                {formatEur(quote.lines.reduce((n, l) => n + l.netCents, 0))}
+              </span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-text-secondary">{s.shipping}</span>
+              <span className="text-text-primary">
+                {quote.shipping ? formatEur(quote.shipping.netCents) : '—'}
+              </span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-text-secondary">
+                {s.vat}
+                {quote.vatTreatment.rateBp === 0 && ` (${s.noVat})`}
+                {!!quote.vatTreatment.rateBp && ` ${quote.vatTreatment.rateBp / 100}%`}
+              </span>
+              <span className="text-text-primary">{formatEur(quote.vatCents)}</span>
+            </div>
+            <div className="flex justify-between text-lg font-extrabold text-text-primary border-t border-surface-tertiary pt-2">
+              <span>{s.total}</span>
+              <span>{quote.grossDisplay}</span>
+            </div>
+            <p className="text-xs text-text-secondary">
+              {vatReason(quote.vatTreatment.kind, form.country, locale, quote.vatTreatment.reason)}
+            </p>
+          </div>
+        )}
+
+        {quote && !quote.payable && (
+          <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-4">
+            <p className="font-semibold text-amber-900 text-sm mb-2">{s.blockedTitle}</p>
+            <ul className="list-disc pl-5 space-y-1 text-sm text-amber-900">
+              {quote.blockers.map(b => (
+                <li key={b}>{blockerText[b] ?? b}</li>
+              ))}
+            </ul>
+            <p className="text-sm text-amber-900 mt-2">{s.blockedHelp}</p>
+            <Link href={`${prefix}/get-a-quote/`} className="inline-block mt-3 font-semibold text-brand hover:underline">
+              {s.quoteInstead} →
+            </Link>
+          </div>
+        )}
+
+        {placeError && (
+          <p className="mt-4 text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg p-3">
+            {placeError}
+          </p>
+        )}
+
+        <button
+          type="submit"
+          disabled={!canPlace}
+          className="mt-5 w-full bg-brand text-white font-bold py-3 px-6 rounded-xl hover:bg-brand-dark transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+        >
+          {placing ? s.placing : s.place}
+        </button>
+        {!detailsComplete && (
+          <p className="text-xs text-text-secondary mt-2">{s.required}</p>
+        )}
+        {signInAvailable && (
+          <p className="text-xs text-text-secondary mt-2">
+            {locale === 'zh'
+              ? '您也可以使用 AeroStator 账户登录后结账。'
+              : 'You can also sign in with your AeroStator account.'}
+          </p>
+        )}
+      </aside>
+    </form>
+  );
+}

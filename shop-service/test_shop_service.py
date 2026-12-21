@@ -87,14 +87,38 @@ def fake_shipping(options=None, fail=None):
     return unittest.mock.patch.object(svc.eurosender, "quote", _quote)
 
 
-def cart(country="SI", customer_type="consumer", qty=1, vat_ok=None, sku="CIANO14 40_12"):
+def fake_vies(status="valid", country="DE", number="123456789"):
+    """
+    Stand in for VIES. Tests must never call the European Commission.
+
+    It also empties the cache: the cache is keyed on the VAT id alone — which
+    is right in production — so without this one test's answer would decide
+    the next test's rate.
+    """
+    with svc.connect() as conn:
+        conn.execute("DELETE FROM vies_cache")
+
+    def _check(raw):
+        return {
+            "status": status,
+            "country": country,
+            "number": number,
+            "name": "Example GmbH" if status == "valid" else None,
+            "address": None,
+            "detail": status,
+        }
+
+    return unittest.mock.patch.object(svc.vies, "check", _check)
+
+
+def cart(country="SI", customer_type="consumer", qty=1, vat_id=None, sku="CIANO14 40_12"):
     body = {
         "destinationCountry": country,
         "customerType": customer_type,
         "lines": [{"sku": sku, "quantity": qty}],
     }
-    if vat_ok is not None:
-        body["vatIdValidated"] = vat_ok
+    if vat_id is not None:
+        body["vatId"] = vat_id
     return body
 
 
@@ -520,12 +544,125 @@ class EurosenderClient(unittest.TestCase):
         self.assertIn("sandbox", svc.eurosender.BASE_URL)
 
     def test_carriage_is_reverse_charged_with_the_goods(self):
-        body = cart(country="DE", customer_type="business", vat_ok=True)
-        with fake_shipping():
+        body = cart(country="DE", customer_type="business", vat_id="DE123456789")
+        with fake_shipping(), fake_vies("valid", "DE"):
             q = svc.build_quote(body)
         self.assertEqual(q["vatCents"], 0)
         self.assertEqual(q["shipping"]["vatCents"], 0)
         self.assertEqual(q["netCents"], 16200)
+
+
+class VatIdIsCheckedNotBelieved(unittest.TestCase):
+    """
+    The rate is ours to decide, not the browser's. Each of these was a way to
+    buy VAT-free by editing a request before the VIES check existed.
+    """
+
+    def test_a_browser_claiming_validation_is_ignored(self):
+        body = cart(country="DE", customer_type="business")
+        body["vatIdValidated"] = True          # the old back door
+        body["vatId"] = "DE123456789"
+        with fake_shipping(), fake_vies("invalid", "DE"):
+            q = svc.build_quote(body)
+        self.assertNotEqual(q["vatTreatment"]["kind"], "eu-business-reverse-charge")
+        self.assertGreater(q["vatCents"], 0)
+
+    def test_a_vies_valid_id_in_the_delivery_country_is_exempt(self):
+        body = cart(country="DE", customer_type="business", vat_id="DE123456789")
+        with fake_shipping(), fake_vies("valid", "DE"):
+            q = svc.build_quote(body)
+        self.assertEqual(q["vatTreatment"]["kind"], "eu-business-reverse-charge")
+        self.assertEqual(q["vatCents"], 0)
+        self.assertEqual(q["vatIdCheck"]["status"], "valid")
+
+    def test_an_unreachable_vies_charges_vat(self):
+        # Doubt resolves towards charging: a wrong exemption is our tax bill,
+        # a wrong charge is a credit note.
+        body = cart(country="DE", customer_type="business", vat_id="DE123456789")
+        with fake_shipping(), fake_vies("unverified", "DE"):
+            q = svc.build_quote(body)
+        self.assertEqual(q["vatTreatment"]["rateBp"], svc.SI_STANDARD_VAT_BP)
+        self.assertEqual(q["vatIdCheck"]["status"], "unverified")
+
+    def test_a_valid_id_from_another_member_state_is_not_auto_exempt(self):
+        body = cart(country="FR", customer_type="business", vat_id="DE123456789")
+        with fake_shipping(), fake_vies("valid", "DE"):
+            q = svc.build_quote(body)
+        self.assertNotEqual(q["vatTreatment"]["kind"], "eu-business-reverse-charge")
+        self.assertIn("delivery is to FR", q["vatIdCheck"]["detail"])
+
+    def test_a_consumer_vat_id_changes_nothing(self):
+        body = cart(country="DE", customer_type="consumer", vat_id="DE123456789")
+        with fake_shipping(), fake_vies("valid", "DE"):
+            q = svc.build_quote(body)
+        self.assertIsNone(q["vatIdCheck"])
+        self.assertEqual(q["vatTreatment"]["kind"], "eu-consumer-origin")
+
+    def test_a_decided_answer_is_cached_and_an_unverified_one_is_not(self):
+        calls = []
+
+        def counting(status):
+            def _check(raw):
+                calls.append(status)
+                return {"status": status, "country": "DE", "number": "999",
+                        "name": None, "address": None, "detail": status}
+            return unittest.mock.patch.object(svc.vies, "check", _check)
+
+        with counting("valid"):
+            svc.vies_status("DE999")
+            svc.vies_status("DE999")
+        self.assertEqual(len(calls), 1, "a decided answer must be reused")
+
+        calls.clear()
+        with counting("unverified"):
+            svc.vies_status("DE888")
+            svc.vies_status("DE888")
+        self.assertEqual(len(calls), 2, "an unverified answer must be retried")
+
+
+    def test_a_vat_id_in_the_customer_block_still_counts(self):
+        # The browser puts the VAT id with the customer's details; the quote
+        # reads it from the top level. A business must not be charged VAT
+        # because of which half of the body the field sat in.
+        body = cart(country="DE", customer_type="business")
+        body["requestId"] = "vat-id-carry-across-0001"
+        body["customer"] = {**CUSTOMER, "vatId": "DE123456789"}
+        with fake_shipping(), fake_vies("valid", "DE"):
+            created = svc.create_order(body)
+        order = svc.get_order(created["reference"], created["accessToken"])
+        self.assertEqual(order["vatCents"], 0)
+        self.assertEqual(order["vatTreatment"]["kind"], "eu-business-reverse-charge")
+
+
+    def test_an_order_records_its_carriage(self):
+        # The lines are the goods; the total includes delivery. Without this,
+        # a customer adding up the lines gets a different number from the one
+        # he is asked to pay.
+        body = cart(country="DE")
+        body["requestId"] = "carriage-on-the-order-0001"
+        body["customer"] = dict(CUSTOMER)
+        with fake_shipping():
+            created = svc.create_order(body)
+        order = svc.get_order(created["reference"], created["accessToken"])
+        lines_gross = sum(l["gross_cents"] for l in order["lines"])
+        self.assertEqual(order["shipping"]["netCents"], 1200)
+        self.assertEqual(
+            lines_gross + order["shipping"]["grossCents"],
+            order["grossCents"],
+            "lines plus carriage must equal the total",
+        )
+
+
+class ViesParsing(unittest.TestCase):
+    def test_it_splits_and_cleans_a_vat_id(self):
+        self.assertEqual(svc.vies.split_vat_id(" si 1234 5678 "), ("SI", "12345678"))
+
+    def test_greece_files_under_el(self):
+        self.assertEqual(svc.vies.split_vat_id("EL123456789"), ("GR", "123456789"))
+
+    def test_a_non_eu_prefix_is_not_a_vat_id(self):
+        for bad in ("GB123456789", "US12345", "X1", "", "1234567"):
+            self.assertIsNone(svc.vies.split_vat_id(bad), bad)
 
 
 if __name__ == "__main__":

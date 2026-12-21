@@ -56,6 +56,25 @@ Regenerate and copy `catalogue.json` to the server after any catalogue change.
 A product with no net price is exported too, with `priceNetEur: null`, so the
 service can answer "quote only" instead of "unknown SKU".
 
+## VAT numbers are checked, not believed
+
+A reverse charge means giving up 22 % of the invoice because the buyer says it
+is a VAT-registered business elsewhere in the EU. `vies.py` checks that claim
+against the European Commission's VIES REST API before any exemption is given.
+
+Anything the browser sends about validation is ignored: a `vatIdValidated`
+field in the request body does nothing. It used to be trusted, which meant a
+buyer could choose their own tax rate by editing one field.
+
+Three outcomes, never two — `valid`, `invalid`, `unverified` — and only
+`valid` exempts. An unreachable VIES charges VAT, because a wrong exemption is
+a tax liability we carry and a wrong charge is a credit note we can issue.
+
+A valid number from a member state other than the delivery country does **not**
+exempt automatically either: that is a triangulation case, and it goes to a
+person. Decided answers are cached for `VIES_CACHE_TTL` (a day by default);
+`unverified` is never cached.
+
 ## Shipping
 
 `eurosender.py` quotes carriage against Eurosender's public API, built from
@@ -113,7 +132,7 @@ to ask "who is this token?". AeroStator needs:
   for a bearer token.
 
 Set `AEROSTATOR_USERINFO_URL` once that exists and sign-in turns on. Until
-then `sign_in_available` is false and checkout uses the guest flow. That work
+then `signInAvailable` is false and checkout uses the guest flow. That work
 belongs to the AeroStator repository (`Motor_Ai_Simulation`), which this repo
 must not touch.
 
@@ -128,6 +147,29 @@ webhook never produces a second ERP order.
 
 `requestId` does the same job one level up: the same key always returns the same
 order, so a double-clicked checkout cannot create two.
+
+## Trying the whole thing on one machine
+
+```bash
+python dev_stack.py        # from this directory
+npm run dev                # from the repository root, in another terminal
+```
+
+`dev_stack.py` starts three things: a stand-in Eurosender that answers with a
+fixed rate, a stand-in ERP that records what we push at it, and the service
+itself on a temporary database pointed at both. Everything between the browser
+and those two edges is the real thing — real VAT rules, real VIES, real
+database, real outbox, real order references.
+
+The stand-ins exist because the real Eurosender needs a key we do not have and
+the real ERP must not receive test orders. The test parcel dimensions in that
+script are stand-ins too: both motors have `packaging: null` in the real
+catalogue, and the service refuses to quote carriage for an unmeasured parcel
+on purpose. Do not copy those numbers anywhere.
+
+`.env.development` points the site at `127.0.0.1:8099` and switches the cart
+on. `next build` does not read that file, so a production build keeps the shop
+off until `NEXT_PUBLIC_SHOP_ONLINE=true` is set deliberately.
 
 ## Tests
 

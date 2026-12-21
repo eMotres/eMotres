@@ -1,0 +1,242 @@
+#!/usr/bin/env python3
+"""
+dev_stack.py — the whole shop, running on this machine, in one command.
+
+    python dev_stack.py
+
+It starts three things and tells you where they are:
+
+  * a stand-in Eurosender that answers with a fixed rate,
+  * a stand-in ERP that just records what the shop pushes at it,
+  * shop_service itself, pointed at both, on a temporary database.
+
+WHY THE STAND-INS. The real Eurosender needs an API key we do not have yet,
+and the real ERP must not receive test orders. Faking them here — and nowhere
+in the service — is what lets the whole path be exercised without either
+inventing a shipping price in production code or writing junk into the ERP.
+Everything between the browser and those two edges is the real thing: the real
+VAT rules, the real database, the real outbox, the real order references.
+
+Three things it is NOT:
+
+  * not a test of Eurosender's own pricing (that needs the key),
+  * not a test of the ERP's own behaviour (that needs the ERP),
+  * not a place to put real customer data.
+
+The test packaging below is also a stand-in. Both motors have `packaging:
+null` in the real catalogue because nobody has weighed a packed motor yet, and
+the service refuses to quote carriage for an unmeasured parcel on purpose.
+These numbers exist so the rest of the path can be walked; they are not the
+parcels, and they never reach production.
+
+Ctrl-C stops all three.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import urllib.request
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+SHOP_PORT = int(os.environ.get("DEV_SHOP_PORT", "8099"))
+CARRIER_PORT = int(os.environ.get("DEV_CARRIER_PORT", "8097"))
+ERP_PORT = int(os.environ.get("DEV_ERP_PORT", "8098"))
+
+# A packed CIANO14 40_12 or 40_20, guessed so the path can be walked. Replace
+# with the owner's measurements in src/lib/products.ts — do not copy these.
+TEST_PACKAGING = {
+    "weightKg": 1.0,
+    "lengthMm": 200,
+    "widthMm": 150,
+    "heightMm": 120,
+}
+
+# What the stand-in carrier answers: €12.00 net, €14.64 gross.
+CARRIER_RATE = {
+    "options": {
+        "serviceTypes": [
+            {
+                "name": "standard",
+                "courierId": 1,
+                "edt": "3",
+                "minPickupDate": "2026-12-22",
+                "price": {"original": {"currencyCode": "EUR", "net": 12.0, "gross": 14.64}},
+            },
+            {
+                "name": "express",
+                "courierId": 2,
+                "edt": "1",
+                "minPickupDate": "2026-12-22",
+                "price": {"original": {"currencyCode": "EUR", "net": 26.0, "gross": 31.72}},
+            },
+        ]
+    }
+}
+
+RECEIVED: list[dict] = []
+
+
+class Stub(BaseHTTPRequestHandler):
+    """One handler for both stand-ins; `role` says which it is."""
+
+    role = "carrier"
+
+    def log_message(self, fmt: str, *args) -> None:  # noqa: A003
+        print(f"  [{self.role}] {fmt % args}")
+
+    def _json(self, code: int, body: dict) -> None:
+        raw = json.dumps(body).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(raw)))
+        self.end_headers()
+        self.wfile.write(raw)
+
+    def do_POST(self) -> None:  # noqa: N802
+        length = int(self.headers.get("Content-Length") or 0)
+        body = self.rfile.read(length) if length else b"{}"
+        try:
+            payload = json.loads(body)
+        except ValueError:
+            payload = {"unparsed": body[:200].decode("utf-8", "replace")}
+
+        if self.role == "carrier":
+            if not self.headers.get("x-api-key"):
+                # The real one rejects this too; better to notice here.
+                self._json(401, {"error": "x-api-key missing"})
+                return
+            self._json(200, CARRIER_RATE)
+            return
+
+        RECEIVED.append(payload)
+        ref = payload.get("reference", "?")
+        print(f"\n  >>> ERP received order {ref}: {payload.get('grossDisplay', '')}")
+        self._json(201, {"id": f"ERP-{len(RECEIVED):04d}"})
+
+    def do_GET(self) -> None:  # noqa: N802
+        if self.role == "erp" and self.path.startswith("/received"):
+            self._json(200, {"count": len(RECEIVED), "orders": RECEIVED})
+            return
+        self._json(404, {"error": "not here"})
+
+
+def serve(port: int, role: str) -> ThreadingHTTPServer:
+    handler = type(f"Stub_{role}", (Stub,), {"role": role})
+    httpd = ThreadingHTTPServer(("127.0.0.1", port), handler)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    return httpd
+
+
+def build_catalogue(path: str) -> int:
+    """Copy the real catalogue, filling in the parcel nobody has measured."""
+    with open(os.path.join(HERE, "catalogue.json"), encoding="utf-8") as fh:
+        data = json.load(fh)
+    items = data["items"] if isinstance(data, dict) else data
+    filled = 0
+    for item in items:
+        if item.get("priceNetEur") is not None and not item.get("packaging"):
+            item["packaging"] = dict(TEST_PACKAGING)
+            filled += 1
+    with open(path, "w", encoding="utf-8") as fh:
+        json.dump(data, fh, ensure_ascii=False, indent=1)
+    return filled
+
+
+def wait_for_health(url: str, timeout: float = 20.0) -> bool:
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        try:
+            with urllib.request.urlopen(url, timeout=2) as resp:
+                if resp.status == 200:
+                    return True
+        except Exception:
+            time.sleep(0.3)
+    return False
+
+
+def main() -> int:
+    workdir = tempfile.mkdtemp(prefix="motres-shop-dev-")
+    catalogue_path = os.path.join(workdir, "catalogue.json")
+    filled = build_catalogue(catalogue_path)
+
+    print("== MOTRES shop, development stack ============================")
+    print(f"  workdir        {workdir}")
+    print(f"  test parcels   filled in for {filled} product(s) - NOT real measurements")
+
+    carrier = serve(CARRIER_PORT, "carrier")
+    erp = serve(ERP_PORT, "erp")
+    print(f"  carrier stub   http://127.0.0.1:{CARRIER_PORT}  (stands in for Eurosender)")
+    print(f"  ERP stub       http://127.0.0.1:{ERP_PORT}/received  (stands in for the ERP)")
+
+    env = {
+        **os.environ,
+        "PORT": str(SHOP_PORT),
+        "SHOP_DB_PATH": os.path.join(workdir, "shop.sqlite3"),
+        "SHOP_CATALOGUE_PATH": catalogue_path,
+        "EUROSENDER_BASE_URL": f"http://127.0.0.1:{CARRIER_PORT}",
+        "EUROSENDER_API_KEY": "development-stand-in",
+        "ERP_BASE_URL": f"http://127.0.0.1:{ERP_PORT}",
+        "ERP_TOKEN": "development-stand-in",
+        # Push to the ERP quickly so the hand-off is visible while watching.
+        "OUTBOX_INTERVAL": "2",
+        "ALLOWED_ORIGINS": "http://localhost:3000,http://127.0.0.1:3000",
+        "LOG_LEVEL": "INFO",
+    }
+    # Make sure a real key in the shell cannot leak into a test booking.
+    env.pop("EUROSENDER_PRODUCTION", None)
+
+    shop = subprocess.Popen(
+        [sys.executable, os.path.join(HERE, "shop_service.py")],
+        env=env,
+        cwd=HERE,
+    )
+
+    ok = wait_for_health(f"http://127.0.0.1:{SHOP_PORT}/api/shop/health")
+    print(f"  shop service   http://127.0.0.1:{SHOP_PORT}/api/shop/health  "
+          f"{'up' if ok else 'DID NOT COME UP'}")
+    print()
+    print("  Now start the site against it, from the repository root:")
+    print("    npm run dev")
+    print("  (.env.development already points the site at this service and")
+    print("   switches the cart on; `next build` does not read that file, so a")
+    print("   production build stays off.)")
+    print()
+    print("  Then: http://localhost:3000/shop/ciano-40-12/ -> add to cart -> checkout.")
+    print("  VIES is the real one: a real company VAT number will verify, an")
+    print("  invented one will not.")
+    print("  Ctrl-C stops everything.")
+    print("=============================================================")
+
+    def stop(*_args) -> None:
+        print("\n  stopping...")
+        shop.terminate()
+        carrier.shutdown()
+        erp.shutdown()
+
+    signal.signal(signal.SIGINT, lambda *a: stop())
+    try:
+        shop.wait()
+    except KeyboardInterrupt:
+        stop()
+    finally:
+        try:
+            shop.wait(timeout=10)
+        except Exception:
+            shop.kill()
+        shutil.rmtree(workdir, ignore_errors=True)
+        print(f"  ERP received {len(RECEIVED)} order(s) this session.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

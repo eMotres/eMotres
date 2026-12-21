@@ -33,6 +33,7 @@ from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import eurosender
+import vies
 
 # --------------------------------------------------------------------------
 # Configuration (all from environment — see shop.env.example)
@@ -57,6 +58,10 @@ CATALOGUE_PATH = os.environ.get("SHOP_CATALOGUE_PATH", "/opt/motres/shop/catalog
 ERP_BASE_URL = os.environ.get("ERP_BASE_URL", "").rstrip("/")
 ERP_TOKEN = os.environ.get("ERP_TOKEN", "").strip()
 ERP_TIMEOUT = float(os.environ.get("ERP_TIMEOUT", "15"))
+
+# How long a decided VIES answer may be reused. A registration can be
+# withdrawn, so this is deliberately short rather than permanent.
+VIES_CACHE_TTL = float(os.environ.get("VIES_CACHE_TTL", str(24 * 3600)))
 
 # Seconds between outbox sweeps. The worker also runs right after a write.
 OUTBOX_INTERVAL = float(os.environ.get("OUTBOX_INTERVAL", "30"))
@@ -246,6 +251,12 @@ CREATE TABLE IF NOT EXISTS orders (
     net_cents     INTEGER NOT NULL,
     vat_cents     INTEGER NOT NULL,
     gross_cents   INTEGER NOT NULL,
+    -- Carriage is not a product, so it is not a line; but it IS part of the
+    -- total, and an order whose lines do not add up to its total is an order
+    -- somebody will query. Kept here so the page and the invoice agree.
+    shipping_service   TEXT,
+    shipping_net_cents INTEGER NOT NULL DEFAULT 0,
+    shipping_vat_cents INTEGER NOT NULL DEFAULT 0,
     erp_order_id  TEXT,
     created_at    TEXT NOT NULL,
     updated_at    TEXT NOT NULL
@@ -278,6 +289,18 @@ CREATE TABLE IF NOT EXISTS outbox (
 );
 
 CREATE INDEX IF NOT EXISTS outbox_pending ON outbox(done_at, next_try_at);
+
+-- What VIES answered about a VAT id, so a customer editing their cart does not
+-- hammer the Commission's service on every keystroke. Only decided answers are
+-- stored: an "unverified" is not cached, because the next attempt may succeed.
+CREATE TABLE IF NOT EXISTS vies_cache (
+    vat_id     TEXT PRIMARY KEY,
+    status     TEXT NOT NULL,
+    name       TEXT,
+    address    TEXT,
+    detail     TEXT,
+    checked_at REAL NOT NULL
+);
 """
 
 
@@ -293,6 +316,18 @@ def connect() -> sqlite3.Connection:
 def init_db() -> None:
     with connect() as conn:
         conn.executescript(SCHEMA)
+        # CREATE TABLE IF NOT EXISTS does nothing to a table that already
+        # exists, so a database from an earlier version needs the new columns
+        # added explicitly.
+        have = {row["name"] for row in conn.execute("PRAGMA table_info(orders)")}
+        for column, ddl in (
+            ("shipping_service", "TEXT"),
+            ("shipping_net_cents", "INTEGER NOT NULL DEFAULT 0"),
+            ("shipping_vat_cents", "INTEGER NOT NULL DEFAULT 0"),
+        ):
+            if column not in have:
+                conn.execute(f"ALTER TABLE orders ADD COLUMN {column} {ddl}")
+                log.info("added orders.%s", column)
 
 
 def now_iso() -> str:
@@ -365,6 +400,49 @@ class AuthError(RuntimeError):
 
 _identity_cache: dict[str, tuple[float, dict]] = {}
 _identity_lock = threading.Lock()
+
+
+def vies_status(raw_vat_id: str) -> dict:
+    """
+    What VIES says about this VAT id, with a short-lived cache.
+
+    Only decided answers (valid / invalid) are cached. "unverified" means we
+    could not ask, and caching that would turn one network hiccup into a day
+    of wrongly charged business customers.
+    """
+    key = raw_vat_id.strip().upper().replace(" ", "")
+    now = time.time()
+    with connect() as conn:
+        row = conn.execute(
+            "SELECT status, name, address, detail, checked_at FROM vies_cache WHERE vat_id = ?",
+            (key,),
+        ).fetchone()
+    if row and now - row["checked_at"] < VIES_CACHE_TTL:
+        parts = vies.split_vat_id(key)
+        return {
+            "status": row["status"],
+            "country": parts[0] if parts else None,
+            "number": parts[1] if parts else None,
+            "name": row["name"],
+            "address": row["address"],
+            "detail": row["detail"],
+            "cached": True,
+        }
+
+    result = vies.check(raw_vat_id)
+    if result["status"] in ("valid", "invalid"):
+        with connect() as conn:
+            conn.execute(
+                """INSERT INTO vies_cache (vat_id, status, name, address, detail, checked_at)
+                   VALUES (?, ?, ?, ?, ?, ?)
+                   ON CONFLICT(vat_id) DO UPDATE SET
+                       status = excluded.status, name = excluded.name,
+                       address = excluded.address, detail = excluded.detail,
+                       checked_at = excluded.checked_at""",
+                (key, result["status"], result.get("name"), result.get("address"),
+                 result.get("detail"), now),
+            )
+    return {**result, "cached": False}
 
 
 def sso_available() -> bool:
@@ -475,9 +553,29 @@ def build_quote(data: dict) -> dict:
     if customer_type not in ("consumer", "business"):
         raise Invalid("customerType must be 'consumer' or 'business'")
 
-    vat_id_validated = data.get("vatIdValidated")
-    if vat_id_validated is not None and not isinstance(vat_id_validated, bool):
-        raise Invalid("vatIdValidated must be a boolean when present")
+    # A reverse charge means giving up 22 % of the invoice because the buyer
+    # says it is a VAT-registered business elsewhere in the EU. That claim is
+    # checked here, against VIES — never taken from the request. Any
+    # `vatIdValidated` the browser sends is ignored on purpose: trusting it
+    # would let a buyer pick their own tax rate by editing one field.
+    raw_vat_id = str(data.get("vatId", "")).strip()
+    if len(raw_vat_id) > 32:
+        raise Invalid("vatId is too long to be a VAT number")
+    vat_check: dict | None = None
+    vat_id_validated: bool | None = None
+    if customer_type == "business" and raw_vat_id:
+        vat_check = vies_status(raw_vat_id)
+        # The id must belong to the country the goods are going to. A valid id
+        # from a third member state is a triangulation case, not an automatic
+        # exemption, so it goes to a human instead of to 0 %.
+        same_state = (vat_check.get("country") or "") == country.upper()
+        vat_id_validated = vat_check["status"] == "valid" and same_state
+        if vat_check["status"] == "valid" and not same_state:
+            vat_check = dict(vat_check)
+            vat_check["detail"] = (
+                f"valid {vat_check['country']} number, but delivery is to {country.upper()}"
+                " — checked by a person before any exemption"
+            )
 
     lines = _validated_lines(data.get("lines"))
     treatment = resolve_vat(country, customer_type, vat_id_validated)
@@ -555,6 +653,9 @@ def build_quote(data: dict) -> dict:
         "currency": "EUR",
         "lines": priced,
         "vatTreatment": treatment,
+        # What VIES actually said, so the page can tell a business customer why
+        # it is being charged VAT instead of silently charging it.
+        "vatIdCheck": vat_check,
         "shipping": shipping,
         "shippingError": shipping_error,
         "netCents": net_total,
@@ -612,6 +713,12 @@ def create_order(data: dict, identity: dict | None = None) -> dict:
     if not EMAIL_RE.match(email):
         raise Invalid("a valid customer email is required")
 
+    # The VAT id lives with the rest of the customer's details in the order
+    # body, but the quote reads it from the top level. Carry it across rather
+    # than let a business be charged VAT because of where the field sat.
+    if not str(data.get("vatId", "")).strip() and customer.get("vatId"):
+        data = {**data, "vatId": customer["vatId"]}
+
     quote = build_quote(data)
     if not quote["payable"]:
         raise Invalid("this cart cannot be ordered online: " + ", ".join(quote["blockers"]))
@@ -634,8 +741,9 @@ def create_order(data: dict, identity: dict | None = None) -> dict:
         cur = conn.execute(
             """INSERT INTO orders (reference, access_token, request_id, status, currency,
                                    customer, vat_treatment, net_cents, vat_cents, gross_cents,
+                                   shipping_service, shipping_net_cents, shipping_vat_cents,
                                    created_at, updated_at)
-               VALUES (?, ?, ?, 'awaiting_payment', 'EUR', ?, ?, ?, ?, ?, ?, ?)""",
+               VALUES (?, ?, ?, 'awaiting_payment', 'EUR', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (
                 reference,
                 token,
@@ -645,6 +753,9 @@ def create_order(data: dict, identity: dict | None = None) -> dict:
                 quote["netCents"],
                 quote["vatCents"],
                 quote["grossCents"],
+                (quote["shipping"] or {}).get("service"),
+                (quote["shipping"] or {}).get("netCents", 0),
+                (quote["shipping"] or {}).get("vatCents", 0),
                 stamp,
                 stamp,
             ),
@@ -699,14 +810,24 @@ def get_order(reference: str, token: str) -> dict | None:
             " FROM order_lines WHERE order_id = ?",
             (row["id"],),
         ).fetchall()
+    customer = json.loads(row["customer"])
     return {
         "reference": row["reference"],
         "status": row["status"],
+        # The delivery country, so the page can explain the VAT in the
+        # customer's own language instead of echoing our English reason.
+        "destinationCountry": ((customer.get("address") or {}).get("country") or ""),
         "currency": row["currency"],
         "netCents": row["net_cents"],
         "vatCents": row["vat_cents"],
         "grossCents": row["gross_cents"],
         "grossDisplay": format_eur(row["gross_cents"]),
+        "shipping": {
+            "service": row["shipping_service"],
+            "netCents": row["shipping_net_cents"],
+            "vatCents": row["shipping_vat_cents"],
+            "grossCents": row["shipping_net_cents"] + row["shipping_vat_cents"],
+        },
         "vatTreatment": json.loads(row["vat_treatment"]),
         "createdAt": row["created_at"],
         "lines": [dict(l) for l in lines],

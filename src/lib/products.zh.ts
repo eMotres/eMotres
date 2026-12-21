@@ -438,3 +438,8 @@ export function getProductZhBySlug(slug: string): Product | undefined {
         : en.comparison,
   };
 }
+
+/** The Chinese availability/lead-time line (falls back to the English one). */
+export function productStatusZh(slug: string, fallback: string): string {
+  return productsZh[slug]?.status ?? fallback;
+}

@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { ui, localeFromPathname } from '@/i18n/dictionaries';
+import CartLink from '@/components/CartLink';
 
 const navLinks: { href: string; key: keyof typeof ui.en.nav; zh: boolean }[] = [
   { href: '/shop', key: 'shop', zh: true },
@@ -75,6 +76,7 @@ const Navbar = () => {
             >
               {t.contact}
             </Link>
+            <CartLink locale={locale} />
             {!isProductPage && (
               <Link
                 href={quoteHref}
@@ -127,6 +129,11 @@ const Navbar = () => {
             >
               {t.contact}
             </Link>
+            <CartLink
+              locale={locale}
+              onNavigate={() => setIsOpen(false)}
+              className="px-3 py-2 rounded-md hover:bg-surface-secondary"
+            />
             {!isProductPage && (
               <Link
                 href={quoteHref}
