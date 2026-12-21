@@ -1,0 +1,176 @@
+#!/usr/bin/env python3
+"""
+eurosender.py — shipping rates for the shop, from Eurosender's public API.
+
+Built against the official OpenAPI description (version 2025-03.1, read from
+https://integrators.eurosender.com on 2026-12-21), not from guesswork:
+
+    POST {base}/v1/quotes        x-api-key header
+    body: {shipment: {pickupAddress, deliveryAddress}, parcels: {packages: [...]},
+           paymentMethod, currencyCode: "EUR"}
+    packages[]: parcelId, quantity, width, height, length (cm, integers),
+                weight (kg), content, value (EUR, integer)
+    answer: options.serviceTypes[] with name, edt and price.original
+            {currencyCode, net, gross}
+
+Two hosts exist — sandbox-api.eurosender.com and api.eurosender.com. The
+default is the sandbox: a wrong environment must cost a wrong quote, never a
+real booking.
+
+This module only ever QUOTES. It never books a shipment, because booking
+costs money and the spec forbids that without a separate decision.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import os
+import urllib.error
+import urllib.request
+
+log = logging.getLogger("shop.eurosender")
+
+BASE_URL = os.environ.get("EUROSENDER_BASE_URL", "https://sandbox-api.eurosender.com").rstrip("/")
+API_KEY = os.environ.get("EUROSENDER_API_KEY", "").strip()
+TIMEOUT = float(os.environ.get("EUROSENDER_TIMEOUT", "20"))
+
+# Where we ship from. MOTRES d.o.o., Ljubljana.
+PICKUP = {
+    "country": os.environ.get("EUROSENDER_PICKUP_COUNTRY", "SI"),
+    "zip": os.environ.get("EUROSENDER_PICKUP_ZIP", "1000"),
+    "city": os.environ.get("EUROSENDER_PICKUP_CITY", "Ljubljana"),
+    "street": os.environ.get("EUROSENDER_PICKUP_STREET", "Kotnikova ulica 34"),
+}
+
+PARCEL_CONTENT = os.environ.get("EUROSENDER_CONTENT", "electric motor")
+
+
+class ShippingUnavailable(RuntimeError):
+    """No rate could be obtained. The cart stays unsellable rather than guessing."""
+
+
+def configured() -> bool:
+    return bool(API_KEY)
+
+
+def _package(index: int, packaging: dict, quantity: int, value_eur: int) -> dict:
+    """
+    One package line. Dimensions are centimetres and must be integers, so a
+    measured millimetre size is rounded UP — understating a parcel would buy a
+    rate the courier will not honour.
+    """
+    def up(mm: float) -> int:
+        return max(1, -(-int(round(float(mm))) // 10))
+
+    return {
+        "parcelId": f"A{index:05d}",
+        "quantity": int(quantity),
+        "width": up(packaging["widthMm"]),
+        "height": up(packaging["heightMm"]),
+        "length": up(packaging["lengthMm"]),
+        "weight": float(packaging["weightKg"]),
+        "content": PARCEL_CONTENT,
+        "value": max(1, int(round(value_eur))),
+    }
+
+
+def build_packages(lines: list[dict]) -> list[dict]:
+    """
+    Turn priced cart lines into Eurosender packages.
+
+    A product whose packaging has not been measured cannot be shipped-quoted.
+    That is raised, not defaulted: inventing a box size would produce a price
+    we could not honour.
+    """
+    packages = []
+    for i, line in enumerate(lines, start=1):
+        packaging = line.get("packaging")
+        if not packaging:
+            raise ShippingUnavailable(
+                f"{line['sku']}: the packed parcel has not been measured yet"
+            )
+        missing = [k for k in ("weightKg", "lengthMm", "widthMm", "heightMm")
+                   if packaging.get(k) in (None, "")]
+        if missing:
+            raise ShippingUnavailable(f"{line['sku']}: packaging is missing {', '.join(missing)}")
+        packages.append(
+            _package(i, packaging, line["quantity"], line["netCents"] / 100)
+        )
+    return packages
+
+
+def quote(packages: list[dict], destination: dict) -> list[dict]:
+    """
+    Ask Eurosender what it costs to send these packages.
+
+    Returns the service options, cheapest first, with prices in integer cents.
+    Raises ShippingUnavailable on any failure — a missing rate must stop the
+    sale, never fall back to a number we made up.
+    """
+    if not configured():
+        raise ShippingUnavailable("EUROSENDER_API_KEY is not configured")
+    if not packages:
+        raise ShippingUnavailable("nothing to ship")
+
+    country = str(destination.get("country", "")).strip().upper()
+    if len(country) != 2:
+        raise ShippingUnavailable("a two-letter destination country is required")
+
+    delivery = {"country": country}
+    for field, key in (("zip", "postcode"), ("city", "city"), ("street", "street")):
+        value = str(destination.get(key, "") or "").strip()
+        if value:
+            delivery[field] = value
+
+    body = {
+        "shipment": {"pickupAddress": dict(PICKUP), "deliveryAddress": delivery},
+        "parcels": {"packages": packages},
+        "paymentMethod": os.environ.get("EUROSENDER_PAYMENT_METHOD", "credit"),
+        "currencyCode": "EUR",
+    }
+
+    req = urllib.request.Request(
+        f"{BASE_URL}/v1/quotes", data=json.dumps(body).encode(), method="POST"
+    )
+    req.add_header("Content-Type", "application/json")
+    req.add_header("Accept", "application/json")
+    req.add_header("x-api-key", API_KEY)
+
+    try:
+        with urllib.request.urlopen(req, timeout=TIMEOUT) as resp:
+            data = json.loads(resp.read() or b"{}")
+    except urllib.error.HTTPError as exc:
+        detail = exc.read()[:400].decode("utf-8", "replace")
+        raise ShippingUnavailable(f"Eurosender HTTP {exc.code}: {detail}") from exc
+    except (urllib.error.URLError, TimeoutError, OSError, ValueError) as exc:
+        raise ShippingUnavailable(f"Eurosender unreachable: {exc}") from exc
+
+    options = []
+    for service in (data.get("options", {}) or {}).get("serviceTypes", []) or []:
+        price = ((service.get("price") or {}).get("original") or {})
+        if (price.get("currencyCode") or "EUR") != "EUR":
+            # We sell in euro and settle in euro; a rate in anything else is
+            # not comparable without a conversion we are not going to invent.
+            continue
+        gross, net = price.get("gross"), price.get("net")
+        if gross is None:
+            continue
+        options.append(
+            {
+                "service": service.get("name"),
+                "courierId": service.get("courierId"),
+                "estimatedDays": service.get("edt"),
+                "grossCents": int(round(float(gross) * 100)),
+                "netCents": int(round(float(net if net is not None else gross) * 100)),
+                "minPickupDate": service.get("minPickupDate"),
+            }
+        )
+
+    if not options:
+        raise ShippingUnavailable("Eurosender returned no usable service for this route")
+
+    options.sort(key=lambda o: o["grossCents"])
+    for warning in data.get("warnings") or []:
+        log.warning("Eurosender warning: %s", warning)
+    return options

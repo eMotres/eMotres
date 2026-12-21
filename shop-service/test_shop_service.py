@@ -35,6 +35,12 @@ Path(os.environ["SHOP_CATALOGUE_PATH"]).write_text(
                     "erpSku": "CIANO14 40_12",
                     "leadTime": "made to order (~1.5 months)",
                     "inStock": False,
+                    "packaging": {
+                        "weightKg": 0.5,
+                        "lengthMm": 150,
+                        "widthMm": 120,
+                        "heightMm": 100,
+                    },
                 },
                 {
                     "sku": "CIANO14 40_20",
@@ -59,6 +65,26 @@ def setUpModule() -> None:
 
 
 CUSTOMER = {"email": "buyer@example.com", "name": "Buyer"}
+
+# A fixed carrier answer: €12.00 net. Tests must never call Eurosender.
+SHIPPING_OPTION = {
+    "service": "standard",
+    "courierId": 1,
+    "estimatedDays": "3",
+    "grossCents": 1464,
+    "netCents": 1200,
+    "minPickupDate": "2026-12-22",
+}
+
+
+def fake_shipping(options=None, fail=None):
+    """Stand in for Eurosender. `fail` makes every quote unavailable."""
+    def _quote(packages, destination):
+        if fail:
+            raise svc.eurosender.ShippingUnavailable(fail)
+        return list(options or [SHIPPING_OPTION])
+
+    return unittest.mock.patch.object(svc.eurosender, "quote", _quote)
 
 
 def cart(country="SI", customer_type="consumer", qty=1, vat_ok=None, sku="CIANO14 40_12"):
@@ -141,15 +167,20 @@ class Arithmetic(unittest.TestCase):
 
 class Quoting(unittest.TestCase):
     def test_one_motor_to_slovenia(self):
-        q = svc.build_quote(cart())
-        self.assertEqual(q["netCents"], 15000)
-        self.assertEqual(q["vatCents"], 3300)
-        self.assertEqual(q["grossDisplay"], "€183.00")
+        with fake_shipping():
+            q = svc.build_quote(cart())
+        # €150 goods + €12 carriage, both at 22 %.
+        self.assertEqual(q["netCents"], 16200)
+        self.assertEqual(q["vatCents"], 3564)
+        self.assertEqual(q["grossDisplay"], "€197.64")
         self.assertTrue(q["payable"])
+        self.assertEqual(q["shipping"]["netCents"], 1200)
 
     def test_two_motors(self):
-        q = svc.build_quote(cart(qty=2))
-        self.assertEqual(q["grossDisplay"], "€366.00")
+        with fake_shipping():
+            q = svc.build_quote(cart(qty=2))
+        # €300 goods + €12 carriage at 22 %.
+        self.assertEqual(q["grossDisplay"], "€380.64")
 
     def test_quote_only_product_cannot_be_bought(self):
         with self.assertRaises(svc.Invalid) as ctx:
@@ -171,30 +202,40 @@ class Quoting(unittest.TestCase):
             svc.build_quote(cart(qty=svc.MAX_QTY_PER_LINE + 1))
 
     def test_export_cart_is_not_payable(self):
-        q = svc.build_quote(cart(country="US"))
+        with fake_shipping():
+            q = svc.build_quote(cart(country="US"))
         self.assertFalse(q["payable"])
         self.assertIn("manual-review", q["blockers"])
 
-    def test_shipping_is_absent_until_it_is_quoted(self):
-        self.assertIsNone(svc.build_quote(cart())["shipping"])
+    def test_without_a_carrier_rate_nothing_is_payable(self):
+        with fake_shipping(fail="EUROSENDER_API_KEY is not configured"):
+            q = svc.build_quote(cart())
+        self.assertIsNone(q["shipping"])
+        self.assertFalse(q["payable"], "a total without carriage is not a total")
+        self.assertIn("shipping-unquoted", q["blockers"])
+        self.assertIn("EUROSENDER_API_KEY", q["shippingError"])
 
 
 class Orders(unittest.TestCase):
     def test_order_is_created_and_readable(self):
         body = {**cart(), "requestId": "req-create-001", "customer": CUSTOMER}
-        created = svc.create_order(body)
+        with fake_shipping():
+            created = svc.create_order(body)
         self.assertFalse(created["replay"])
 
         order = svc.get_order(created["reference"], created["accessToken"])
         self.assertIsNotNone(order)
         self.assertEqual(order["status"], "awaiting_payment")
-        self.assertEqual(order["grossCents"], 18300)
+        # €150 goods + €12 carriage, both at 22 %: the stored total is what
+        # the customer will be asked to pay, carriage included.
+        self.assertEqual(order["grossCents"], 19764)
         self.assertEqual(len(order["lines"]), 1)
 
     def test_same_request_id_never_creates_a_second_order(self):
         body = {**cart(), "requestId": "req-idem-002", "customer": CUSTOMER}
-        first = svc.create_order(body)
-        second = svc.create_order(body)
+        with fake_shipping():
+            first = svc.create_order(body)
+            second = svc.create_order(body)
         self.assertTrue(second["replay"])
         self.assertEqual(first["reference"], second["reference"])
 
@@ -206,25 +247,27 @@ class Orders(unittest.TestCase):
 
     def test_a_wrong_token_looks_exactly_like_a_missing_order(self):
         body = {**cart(), "requestId": "req-token-003", "customer": CUSTOMER}
-        created = svc.create_order(body)
+        with fake_shipping():
+            created = svc.create_order(body)
         self.assertIsNone(svc.get_order(created["reference"], "wrong"))
         self.assertIsNone(svc.get_order(created["reference"], ""))
         self.assertIsNone(svc.get_order("EM-000000-XXXXXX", created["accessToken"]))
 
     def test_an_order_needs_a_valid_email(self):
         body = {**cart(), "requestId": "req-mail-004", "customer": {"email": "nope"}}
-        with self.assertRaises(svc.Invalid):
+        with fake_shipping(), self.assertRaises(svc.Invalid):
             svc.create_order(body)
 
     def test_an_unpayable_cart_is_refused(self):
         body = {**cart(country="US"), "requestId": "req-us-005", "customer": CUSTOMER}
-        with self.assertRaises(svc.Invalid):
+        with fake_shipping(), self.assertRaises(svc.Invalid):
             svc.create_order(body)
 
     def test_creating_an_order_queues_exactly_one_erp_event(self):
         body = {**cart(), "requestId": "req-outbox-006", "customer": CUSTOMER}
-        svc.create_order(body)
-        svc.create_order(body)  # replay
+        with fake_shipping():
+            svc.create_order(body)
+            svc.create_order(body)  # replay
         with svc.connect() as conn:
             order_id = conn.execute(
                 "SELECT id FROM orders WHERE request_id = ?", ("req-outbox-006",)
@@ -240,7 +283,8 @@ class Orders(unittest.TestCase):
 class Outbox(unittest.TestCase):
     def test_a_failing_push_backs_off_instead_of_dropping_the_event(self):
         body = {**cart(), "requestId": "req-retry-007", "customer": CUSTOMER}
-        svc.create_order(body)
+        with fake_shipping():
+            svc.create_order(body)
 
         # No ERP is configured, so every push fails.
         sent = svc.run_outbox_once()
@@ -313,7 +357,8 @@ class SingleSignOn(unittest.TestCase):
         }
         with self._answer(account):
             identity = svc.identity_from_token("tok-good")
-        created = svc.create_order(body, identity)
+        with fake_shipping():
+            created = svc.create_order(body, identity)
 
         with svc.connect() as conn:
             row = conn.execute(
@@ -328,7 +373,8 @@ class SingleSignOn(unittest.TestCase):
         body = {**cart(), "requestId": "req-sso-002"}  # no customer block at all
         with self._answer(account):
             identity = svc.identity_from_token("tok-good")
-        created = svc.create_order(body, identity)
+        with fake_shipping():
+            created = svc.create_order(body, identity)
         self.assertFalse(created["replay"])
 
     def test_a_rejected_token_is_an_error_not_an_anonymous_buyer(self):
@@ -371,6 +417,115 @@ class SingleSignOn(unittest.TestCase):
         self.assertEqual(svc.bearer_of({"Authorization": "bearer abc"}), "abc")
         self.assertEqual(svc.bearer_of({"Authorization": "Basic abc"}), "")
         self.assertEqual(svc.bearer_of({}), "")
+
+
+class EurosenderClient(unittest.TestCase):
+    """
+    The carrier client. These cases are the ones where a mistake costs money:
+    rounding a parcel down, trusting a non-euro rate, or inventing a price
+    when the carrier says nothing.
+    """
+
+    PACKAGING = {"weightKg": 0.5, "lengthMm": 155, "widthMm": 121, "heightMm": 100}
+
+    _DEFAULT = object()
+
+    def _line(self, packaging=_DEFAULT, quantity=1, net_cents=15000):
+        return {
+            "sku": "CIANO14 40_12",
+            "quantity": quantity,
+            "netCents": net_cents,
+            "packaging": self.PACKAGING if packaging is self._DEFAULT else packaging,
+        }
+
+    def test_millimetres_become_centimetres_rounded_up(self):
+        # 155 mm must not be sent as 15 cm: a parcel declared smaller than it
+        # is buys a rate the courier will not honour.
+        pkg = svc.eurosender.build_packages([self._line()])[0]
+        self.assertEqual(pkg["length"], 16)
+        self.assertEqual(pkg["width"], 13)
+        self.assertEqual(pkg["height"], 10)
+        self.assertEqual(pkg["weight"], 0.5)
+        self.assertEqual(pkg["quantity"], 1)
+        self.assertEqual(pkg["value"], 150)
+
+    def test_unmeasured_packaging_stops_the_quote(self):
+        with self.assertRaises(svc.eurosender.ShippingUnavailable):
+            svc.eurosender.build_packages([self._line(packaging=None)])
+
+    def test_partly_measured_packaging_stops_the_quote(self):
+        half = {"weightKg": 0.5, "lengthMm": 150, "widthMm": None, "heightMm": 100}
+        with self.assertRaises(svc.eurosender.ShippingUnavailable) as ctx:
+            svc.eurosender.build_packages([self._line(packaging=half)])
+        self.assertIn("widthMm", str(ctx.exception))
+
+    def test_no_api_key_means_no_rate_rather_than_a_free_one(self):
+        with unittest.mock.patch.object(svc.eurosender, "API_KEY", ""):
+            with self.assertRaises(svc.eurosender.ShippingUnavailable):
+                svc.eurosender.quote([{"parcelId": "A1"}], {"country": "SI"})
+
+    def _carrier(self, payload):
+        import io
+
+        class FakeResponse(io.BytesIO):
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+        return unittest.mock.patch.object(
+            svc.eurosender.urllib.request,
+            "urlopen",
+            lambda req, timeout=None: FakeResponse(json.dumps(payload).encode()),
+        )
+
+    def test_options_come_back_cheapest_first_in_cents(self):
+        payload = {
+            "options": {
+                "serviceTypes": [
+                    {"name": "express", "edt": "1",
+                     "price": {"original": {"currencyCode": "EUR", "net": 30.0, "gross": 36.6}}},
+                    {"name": "standard", "edt": "3",
+                     "price": {"original": {"currencyCode": "EUR", "net": 12.0, "gross": 14.64}}},
+                ]
+            }
+        }
+        with unittest.mock.patch.object(svc.eurosender, "API_KEY", "k"), self._carrier(payload):
+            options = svc.eurosender.quote([{"parcelId": "A1"}], {"country": "DE"})
+        self.assertEqual([o["service"] for o in options], ["standard", "express"])
+        self.assertEqual(options[0]["netCents"], 1200)
+        self.assertEqual(options[0]["grossCents"], 1464)
+
+    def test_a_rate_in_another_currency_is_ignored(self):
+        payload = {
+            "options": {
+                "serviceTypes": [
+                    {"name": "standard",
+                     "price": {"original": {"currencyCode": "USD", "net": 10.0, "gross": 12.0}}}
+                ]
+            }
+        }
+        with unittest.mock.patch.object(svc.eurosender, "API_KEY", "k"), self._carrier(payload):
+            with self.assertRaises(svc.eurosender.ShippingUnavailable):
+                svc.eurosender.quote([{"parcelId": "A1"}], {"country": "US"})
+
+    def test_an_empty_answer_is_an_error_not_free_shipping(self):
+        with unittest.mock.patch.object(svc.eurosender, "API_KEY", "k"), self._carrier({"options": {"serviceTypes": []}}):
+            with self.assertRaises(svc.eurosender.ShippingUnavailable):
+                svc.eurosender.quote([{"parcelId": "A1"}], {"country": "DE"})
+
+    def test_the_sandbox_is_the_default_host(self):
+        # A wrong environment must cost a wrong quote, never a real booking.
+        self.assertIn("sandbox", svc.eurosender.BASE_URL)
+
+    def test_carriage_is_reverse_charged_with_the_goods(self):
+        body = cart(country="DE", customer_type="business", vat_ok=True)
+        with fake_shipping():
+            q = svc.build_quote(body)
+        self.assertEqual(q["vatCents"], 0)
+        self.assertEqual(q["shipping"]["vatCents"], 0)
+        self.assertEqual(q["netCents"], 16200)
 
 
 if __name__ == "__main__":

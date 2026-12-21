@@ -32,6 +32,8 @@ import uuid
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+import eurosender
+
 # --------------------------------------------------------------------------
 # Configuration (all from environment — see shop.env.example)
 # --------------------------------------------------------------------------
@@ -503,6 +505,7 @@ def build_quote(data: dict) -> dict:
                 # the cart sells made-to-order with the lead time stated.
                 "onHand": on_hand,
                 "leadTime": item.get("leadTime"),
+                "packaging": item.get("packaging"),
             }
         )
 
@@ -512,18 +515,55 @@ def build_quote(data: dict) -> dict:
     if treatment.get("requiresManualReview"):
         blockers.append("manual-review")
 
+    # --- shipping --------------------------------------------------------
+    # Carriage follows the goods: it is an ancillary cost of the same supply,
+    # so it takes the rate the goods take, including 0 % on a reverse charge.
+    shipping = None
+    shipping_error = None
+    try:
+        packages = eurosender.build_packages(priced)
+        options = eurosender.quote(
+            packages,
+            {
+                "country": country,
+                "postcode": data.get("destinationPostcode"),
+                "city": data.get("destinationCity"),
+            },
+        )
+        chosen = options[0]
+        ship_net = chosen["netCents"]
+        ship_vat = 0 if rate_bp is None else vat_of(ship_net, rate_bp)
+        shipping = {
+            "service": chosen["service"],
+            "estimatedDays": chosen["estimatedDays"],
+            "netCents": ship_net,
+            "vatCents": ship_vat,
+            "grossCents": ship_net + ship_vat,
+            "alternatives": options[1:4],
+        }
+        net_total += ship_net
+        vat_total += ship_vat
+    except eurosender.ShippingUnavailable as exc:
+        shipping_error = str(exc)
+        blockers.append("shipping-unquoted")
+        log.info("no shipping rate: %s", exc)
+
+    for line in priced:
+        line.pop("packaging", None)
+
     return {
         "currency": "EUR",
         "lines": priced,
         "vatTreatment": treatment,
+        "shipping": shipping,
+        "shippingError": shipping_error,
         "netCents": net_total,
         "vatCents": vat_total,
         "grossCents": net_total + vat_total,
         "netDisplay": format_eur(net_total),
         "grossDisplay": format_eur(net_total + vat_total),
-        # Shipping is quoted in step 4 (Eurosender); until then a quote is
-        # explicitly incomplete and checkout must not start a payment.
-        "shipping": None,
+        # Nothing may be charged until the delivery cost is known: the total
+        # would not be the total.
         "payable": not blockers,
         "blockers": blockers,
     }

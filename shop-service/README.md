@@ -56,6 +56,35 @@ Regenerate and copy `catalogue.json` to the server after any catalogue change.
 A product with no net price is exported too, with `priceNetEur: null`, so the
 service can answer "quote only" instead of "unknown SKU".
 
+## Shipping
+
+`eurosender.py` quotes carriage against Eurosender's public API, built from
+the official OpenAPI description (2025-03.1, read 2026-12-21):
+`POST /v1/quotes` with an `x-api-key` header.
+
+Carriage follows the goods — it is an ancillary cost of the same supply — so
+it takes the rate the goods take, 0 % on a reverse charge included.
+
+Three deliberate refusals:
+
+- **A product whose packed parcel has not been measured cannot be quoted.**
+  Inventing a box size would produce a price we could not honour.
+- **Millimetres round UP to whole centimetres.** A parcel declared smaller
+  than it is buys a rate the courier will not accept.
+- **No rate means the cart is not payable.** There is no fallback price, and
+  an empty or non-euro answer is an error, not free shipping. A total that
+  excludes carriage is not a total.
+
+The default host is the **sandbox**. A wrong environment must cost a wrong
+quote, never a real booking. This module never books a shipment.
+
+### Needed before shipping can be quoted for real
+
+1. A Eurosender API key (`EUROSENDER_API_KEY`). The API itself is free.
+2. The packed parcel of each product — gross weight and the three outside
+   dimensions — into `packaging` in `src/lib/products.ts`. Both motors have
+   `packaging: null` today, so both currently fail the shipping quote.
+
 ## Single sign-on
 
 The owner's rule of 2026-12-21: someone already signed in to aerostator.com
@@ -106,7 +135,7 @@ order, so a double-clicked checkout cannot create two.
 python -m unittest discover -s shop-service -v
 ```
 
-35 tests, standard library only. They use a temporary database and catalogue
+44 tests, standard library only. They use a temporary database and catalogue
 and never touch the ERP.
 
 ## Install (on the EU box)
@@ -133,7 +162,6 @@ ordered.
 
 ## Not built yet
 
-Shipping is quoted in step 4 (Eurosender), so `quote.shipping` is always
-`null` and a cart is explicitly incomplete until then. There is no payment
-provider wired in (step 5, Revolut first) and no order documents (step 6).
-Nothing here can take money today, by design.
+There is no payment provider wired in (step 5, Revolut first) and no order
+documents (step 6). Nothing here can take money today, by design. Shipping is
+implemented but inert until the API key and the parcel measurements exist.
