@@ -381,6 +381,7 @@ export const products: Product[] = [
       setup: [
         { label: 'Test bench', value: 'DET G10-10KGF-5 dynamometer' },
         { label: 'Propeller', value: '10x4.5 (1045) 2-blade' },
+        { label: 'Controller', value: 'BLDC' },
         { label: 'Bus voltage', value: '24 V' },
         { label: 'Signal', value: '50 Hz PWM, 7 pole pairs' },
       ],
@@ -439,6 +440,7 @@ export const products: Product[] = [
       setup: [
         { label: 'Test bench', value: 'DET G10-10KGF-5 dynamometer' },
         { label: 'Propeller', value: '10x4.5 (1045) 2-blade' },
+        { label: 'Controller', value: 'FOC' },
         { label: 'Bus voltage', value: '48 V' },
         { label: 'Signal', value: '50 Hz PWM, 7 pole pairs' },
       ],

@@ -169,6 +169,7 @@ export const productsZh: Record<string, ProductZh> = {
       setup: [
         { label: '测试台架', value: 'DET G10-10KGF-5 测功台' },
         { label: '螺旋桨', value: '10×4.5（1045）· 双叶' },
+        { label: '控制器', value: 'BLDC' },
         { label: '母线电压', value: '24 V' },
         { label: '信号', value: '50 Hz PWM，7 对极' },
       ],
@@ -189,6 +190,7 @@ export const productsZh: Record<string, ProductZh> = {
       setup: [
         { label: '测试台架', value: 'DET G10-10KGF-5 测功台' },
         { label: '螺旋桨', value: '10×4.5（1045）· 双叶' },
+        { label: '控制器', value: 'FOC' },
         { label: '母线电压', value: '48 V' },
         { label: '信号', value: '50 Hz PWM，7 对极' },
       ],
