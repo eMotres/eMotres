@@ -1,0 +1,139 @@
+# shop-service
+
+The server side of the emotres.com shop. emotres.com is a static Next.js
+export with no server of its own, so every decision that must not be taken in
+the browser is taken here: what a thing costs, what VAT applies, and what the
+order says. A page may *display* a price; it never computes the one charged.
+
+Python standard library only, no dependencies. One file, `shop_service.py`,
+plus one SQLite database.
+
+Implements steps 2, 3 and 6 of
+`../reports/shop-implementation-plan-2026-12-21.md` (shop spec v1, §2–§6).
+
+## Endpoints
+
+All under `/api/shop/` — **not** `/shop/`, which the static site already uses
+for the catalogue pages.
+
+| Method | Path | What it does |
+| --- | --- | --- |
+| `GET`  | `/api/shop/health` | liveness, and whether sign-in is available |
+| `GET`  | `/api/shop/me` | who the bearer token belongs to, if anyone |
+| `GET`  | `/api/shop/catalogue` | what the shop knows how to sell |
+| `POST` | `/api/shop/quote` | prices a cart. Creates nothing — no order, no reservation, no payment |
+| `POST` | `/api/shop/orders` | creates the order, before any payment starts |
+| `GET`  | `/api/shop/orders/<ref>?token=…` | the customer's own view of one order |
+
+A wrong token and a missing order both answer `404`, so the endpoint cannot be
+used to find out which references exist.
+
+## The two rules worth knowing
+
+**Money is integer cents, everywhere.** VAT is taken on the line total, not per
+unit, so the order always matches the invoice.
+
+**VAT rates are never guessed.** `OSS_ACTIVE` is off and
+`OSS_DESTINATION_RATES` is empty until the Union OSS registration is real.
+While off, EU consumers are charged the Slovenian 22 % under the €10,000
+threshold. Switched on without a rate for a country, that country's orders stop
+for manual review rather than being charged an invented rate. Fill the rates
+from the European Commission's published list on the day OSS starts.
+
+The same rules live in `../src/lib/pricing.ts` for display, and the two test
+suites use the same cases on purpose: if one drifts, a test fails instead of a
+customer being charged the wrong amount.
+
+## Catalogue
+
+Generated from the site's own product list, never scraped from the pages:
+
+```bash
+node --experimental-strip-types scripts/export-catalogue.ts   # from the repo root
+```
+
+Regenerate and copy `catalogue.json` to the server after any catalogue change.
+A product with no net price is exported too, with `priceNetEur: null`, so the
+service can answer "quote only" instead of "unknown SKU".
+
+## Single sign-on
+
+The owner's rule of 2026-12-21: someone already signed in to aerostator.com
+should be able to buy on emotres.com without a second account. AeroStator is
+already an OAuth 2.1 authorization server — PKCE S256, dynamic client
+registration, discovery at
+`https://aerostator.com/.well-known/oauth-authorization-server` — so the shop
+becomes a client of it rather than a second account system.
+
+The shop side is built: pass `Authorization: Bearer <token>` to
+`/api/shop/orders` and the buyer is taken from the account instead of from the
+request body. Two deliberate choices:
+
+- A token that is present but cannot be verified **fails the order** with 401.
+  It is never downgraded to a guest purchase, because that would attach the
+  order to whatever address the body happened to carry.
+- An AeroStator that cannot be reached is an error too, not "signed out".
+
+**One thing is missing, and it is not in this repository.** AeroStator's
+metadata today advertises no `openid` scope and no userinfo endpoint; every
+scope it publishes is about motors, catalog and projects. So there is nothing
+to ask "who is this token?". AeroStator needs:
+
+- an identity scope (say `profile:read`), and
+- an endpoint returning at least `{"sub": "...", "email": "...", "name": "..."}`
+  for a bearer token.
+
+Set `AEROSTATOR_USERINFO_URL` once that exists and sign-in turns on. Until
+then `sign_in_available` is false and checkout uses the guest flow. That work
+belongs to the AeroStator repository (`Motor_Ai_Simulation`), which this repo
+must not touch.
+
+## ERP hand-off
+
+Orders are pushed to the ERP through an **outbox** table: the order is written
+first and the ERP event queued in the same transaction, so an ERP outage delays
+the hand-off instead of losing it. Failed pushes back off exponentially (10 s
+doubling to an hour) for up to `OUTBOX_MAX_ATTEMPTS` tries. The event key is
+derived from the order and the event kind, so a retried request or a replayed
+webhook never produces a second ERP order.
+
+`requestId` does the same job one level up: the same key always returns the same
+order, so a double-clicked checkout cannot create two.
+
+## Tests
+
+```bash
+python -m unittest discover -s shop-service -v
+```
+
+35 tests, standard library only. They use a temporary database and catalogue
+and never touch the ERP.
+
+## Install (on the EU box)
+
+```bash
+sudo mkdir -p /opt/motres/shop /srv/motres/shop
+sudo cp shop_service.py catalogue.json /opt/motres/shop/
+sudo chown -R www-data:www-data /srv/motres/shop
+
+sudo cp shop.env.example /etc/motres/shop.env
+sudo chmod 600 /etc/motres/shop.env
+sudo $EDITOR /etc/motres/shop.env
+
+sudo cp motres-shop.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now motres-shop
+
+# then paste nginx-shop.conf.snippet into the emotres.com server block
+sudo nginx -t && sudo systemctl reload nginx
+```
+
+Back up `/srv/motres/shop/shop.sqlite3`: it is the record of what people
+ordered.
+
+## Not built yet
+
+Shipping is quoted in step 4 (Eurosender), so `quote.shipping` is always
+`null` and a cart is explicitly incomplete until then. There is no payment
+provider wired in (step 5, Revolut first) and no order documents (step 6).
+Nothing here can take money today, by design.

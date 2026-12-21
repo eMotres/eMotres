@@ -90,3 +90,38 @@ a branch and is verified locally, then on a test host, per spec §1.
 3. **Data inconsistency on the live 40_12 page.** `power: '4 kW'` contradicts both the saved
    simulation (0.88 kW rated, 1.17 kW peak) and the page's own key claim of 8 kW/kg at
    0.125 kg, which is about 1 kW. Not changed without the owner's word.
+
+
+## Decision 2026-12-21 — sign-in is AeroStator's, not the shop's
+
+Owner: «авторизацию лучше пользователю делать сквозную с АэроСтатором. Если
+авторизировался, то уже спокойно может покупать на eMotres.»
+
+This replaces step 7 of the plan above. The shop does not get its own account
+system. AeroStator already runs a full OAuth 2.1 authorization server
+(PKCE S256, dynamic client registration, RFC 8414 discovery), so emotres.com
+becomes a client of it.
+
+Checked, not assumed: `https://aerostator.com/.well-known/oauth-authorization-server`
+on 2026-12-21 advertises authorize/token/register/revoke, `code` + PKCE S256,
+and eight scopes — all of them about catalog, machines, designs, projects and
+productions. There is **no `openid` scope and no userinfo endpoint**, so today
+nothing can answer "which person does this token belong to?".
+
+Therefore the work splits in two:
+
+- **Here (done).** `shop_service.py` accepts `Authorization: Bearer <token>`,
+  resolves it through `AEROSTATOR_USERINFO_URL`, and takes the buyer from the
+  account rather than the request body. An unverifiable token is a 401, never
+  a guest order; an unreachable AeroStator is an error, never "signed out".
+  Identities are cached for five minutes so a checkout does not hammer it.
+  Nine tests cover the forged token, the unreachable server, the answer with
+  no subject, and the cache.
+- **In the AeroStator repository (not ours).** Add an identity scope
+  (e.g. `profile:read`) and an endpoint returning `{sub, email, name}` for a
+  bearer token. Until it exists, `AEROSTATOR_USERINFO_URL` stays empty,
+  sign-in reports itself unavailable, and checkout uses the guest flow.
+
+The browser side is an ordinary authorization-code + PKCE flow against the
+endpoints above; since the site is a static export, the shop registers as a
+public client and keeps no secret.

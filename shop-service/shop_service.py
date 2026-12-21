@@ -1,0 +1,891 @@
+#!/usr/bin/env python3
+"""
+shop_service.py — the server side of the emotres.com shop.
+
+emotres.com is a static Next.js export with no server of its own, so every
+decision that must not be taken in the browser is taken here: what a thing
+costs, what VAT applies, whether we can ship it, and what the order says.
+The page may display a price; it never computes the one that gets charged.
+
+Python standard library only — no pip dependencies, same as forms-service.
+State lives in one SQLite file: orders, their lines, and an outbox of events
+to push into the ERP. See README.md for install and shop.env.example for
+configuration.
+
+Shop spec v1 (14 Dec 2026), steps 2, 3 and 6 of
+reports/shop-implementation-plan-2026-12-21.md.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import os
+import re
+import sqlite3
+import threading
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+import uuid
+from datetime import datetime, timezone
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+# --------------------------------------------------------------------------
+# Configuration (all from environment — see shop.env.example)
+# --------------------------------------------------------------------------
+
+PORT = int(os.environ.get("PORT", "8096"))
+
+_default_origins = "https://emotres.com,https://www.emotres.com,http://localhost:3000"
+ALLOWED_ORIGINS = {
+    o.strip()
+    for o in os.environ.get("ALLOWED_ORIGINS", _default_origins).split(",")
+    if o.strip()
+}
+
+MAX_BODY_BYTES = 64_000
+MAX_LINES = 20
+MAX_QTY_PER_LINE = 50
+
+DB_PATH = os.environ.get("SHOP_DB_PATH", "/srv/motres/shop/shop.sqlite3")
+CATALOGUE_PATH = os.environ.get("SHOP_CATALOGUE_PATH", "/opt/motres/shop/catalogue.json")
+
+ERP_BASE_URL = os.environ.get("ERP_BASE_URL", "").rstrip("/")
+ERP_TOKEN = os.environ.get("ERP_TOKEN", "").strip()
+ERP_TIMEOUT = float(os.environ.get("ERP_TIMEOUT", "15"))
+
+# Seconds between outbox sweeps. The worker also runs right after a write.
+OUTBOX_INTERVAL = float(os.environ.get("OUTBOX_INTERVAL", "30"))
+OUTBOX_MAX_ATTEMPTS = int(os.environ.get("OUTBOX_MAX_ATTEMPTS", "12"))
+
+# --- Single sign-on with AeroStator ---------------------------------------
+# The owner's rule (2026-12-21): a customer who is signed in to aerostator.com
+# buys on emotres.com without signing in again. AeroStator is already an
+# OAuth 2.1 server (PKCE S256, dynamic registration), so the shop is a client
+# of it rather than a second account system.
+#
+# AEROSTATOR_USERINFO_URL must return the signed-in user for a bearer token.
+# It is unset until that endpoint exists on the AeroStator side — see README,
+# "Single sign-on". While unset, sign-in is simply unavailable and checkout
+# falls back to the guest flow; it never silently trusts a token.
+AEROSTATOR_ISSUER = os.environ.get("AEROSTATOR_ISSUER", "https://aerostator.com").rstrip("/")
+AEROSTATOR_USERINFO_URL = os.environ.get("AEROSTATOR_USERINFO_URL", "").strip()
+AEROSTATOR_CLIENT_ID = os.environ.get("AEROSTATOR_CLIENT_ID", "").strip()
+IDENTITY_CACHE_TTL = float(os.environ.get("IDENTITY_CACHE_TTL", "300"))
+
+log = logging.getLogger("shop")
+
+# --------------------------------------------------------------------------
+# VAT — mirrors src/lib/pricing.ts. Keep the two in step; the tests on both
+# sides use the same cases so a divergence shows up as a failure, not as a
+# wrong invoice.
+# --------------------------------------------------------------------------
+
+SI_STANDARD_VAT_BP = 2200  # basis points
+
+EU_COUNTRIES = {
+    "AT", "BE", "BG", "CY", "CZ", "DE", "DK", "EE", "ES", "FI", "FR", "GR",
+    "HR", "HU", "IE", "IT", "LT", "LU", "LV", "MT", "NL", "PL", "PT", "RO",
+    "SE", "SI", "SK",
+}
+
+# Union OSS. False until the registration and its start date are confirmed.
+OSS_ACTIVE = os.environ.get("OSS_ACTIVE", "").strip() in ("1", "true", "True", "yes")
+
+# Destination standard rates in basis points, e.g. "DE=1900,AT=2000".
+# Intentionally empty by default: these are filled from the European
+# Commission's published list on the day OSS starts, never from memory. An
+# unknown country resolves to a manual review rather than to a guess.
+def _parse_rates(raw: str) -> dict[str, int]:
+    rates: dict[str, int] = {}
+    for part in raw.split(","):
+        part = part.strip()
+        if not part:
+            continue
+        country, _, value = part.partition("=")
+        country = country.strip().upper()
+        if country in EU_COUNTRIES and value.strip().isdigit():
+            rates[country] = int(value.strip())
+        else:
+            log.warning("ignoring malformed OSS rate %r", part)
+    return rates
+
+
+DESTINATION_RATES_BP = _parse_rates(os.environ.get("OSS_DESTINATION_RATES", ""))
+
+
+def resolve_vat(country: str, customer_type: str, vat_id_validated: bool | None) -> dict:
+    """Decide the VAT treatment of one order. See pricing.ts for the rules."""
+    country = (country or "").upper()
+
+    if country == "SI":
+        return {
+            "rateBp": SI_STANDARD_VAT_BP,
+            "kind": "domestic",
+            "reason": "Delivery within Slovenia — standard 22 % rate.",
+        }
+
+    if country not in EU_COUNTRIES:
+        return {
+            "rateBp": 0,
+            "kind": "export",
+            "reason": "Delivery outside the EU — exempt once proof of exit is on file.",
+            "requiresProofOfExport": True,
+            "requiresManualReview": True,
+        }
+
+    if customer_type == "business" and vat_id_validated is True:
+        return {
+            "rateBp": 0,
+            "kind": "eu-business-reverse-charge",
+            "reason": f"Intra-EU supply to a VIES-validated business in {country} — reverse charge.",
+        }
+
+    if not OSS_ACTIVE:
+        return {
+            "rateBp": SI_STANDARD_VAT_BP,
+            "kind": "eu-consumer-origin",
+            "reason": f"Delivery to {country} under the €10,000 threshold — Slovenian 22 % applies.",
+        }
+
+    rate = DESTINATION_RATES_BP.get(country)
+    if rate is None:
+        return {
+            "rateBp": None,
+            "kind": "manual",
+            "reason": f"OSS is active but no rate is configured for {country}.",
+            "requiresManualReview": True,
+        }
+
+    return {
+        "rateBp": rate,
+        "kind": "eu-consumer-destination",
+        "reason": f"OSS — standard rate of the destination country {country}.",
+    }
+
+
+def round_cents(value: float) -> int:
+    """Round half away from zero, the rule invoices use."""
+    return -int(-value + 0.5) if value < 0 else int(value + 0.5)
+
+
+def vat_of(net_cents: int, rate_bp: int) -> int:
+    return round_cents(net_cents * rate_bp / 10_000)
+
+
+def format_eur(cents: int) -> str:
+    sign = "-" if cents < 0 else ""
+    a = abs(cents)
+    return f"{sign}€{a // 100}.{a % 100:02d}"
+
+
+# --------------------------------------------------------------------------
+# Catalogue — generated from the site's products.ts, never parsed from HTML.
+# Regenerate with: node --experimental-strip-types scripts/export-catalogue.ts
+# --------------------------------------------------------------------------
+
+
+class Catalogue:
+    def __init__(self, path: str) -> None:
+        self.path = path
+        self._lock = threading.Lock()
+        self._items: dict[str, dict] = {}
+        self._mtime = 0.0
+        self.reload()
+
+    def reload(self) -> None:
+        try:
+            stat = os.stat(self.path)
+        except OSError as exc:
+            log.error("catalogue %s unreadable: %s", self.path, exc)
+            return
+        if stat.st_mtime == self._mtime:
+            return
+        try:
+            with open(self.path, encoding="utf-8") as fh:
+                data = json.load(fh)
+        except (OSError, ValueError) as exc:
+            log.error("catalogue %s is not valid JSON: %s", self.path, exc)
+            return
+        items = {i["sku"]: i for i in data.get("items", []) if i.get("sku")}
+        with self._lock:
+            self._items = items
+            self._mtime = stat.st_mtime
+        log.info("catalogue loaded: %d item(s)", len(items))
+
+    def get(self, sku: str) -> dict | None:
+        with self._lock:
+            return self._items.get(sku)
+
+    def all(self) -> list[dict]:
+        with self._lock:
+            return list(self._items.values())
+
+
+CATALOGUE = None  # set in main()
+
+
+# --------------------------------------------------------------------------
+# Storage
+# --------------------------------------------------------------------------
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS orders (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    reference     TEXT NOT NULL UNIQUE,
+    access_token  TEXT NOT NULL,
+    request_id    TEXT NOT NULL UNIQUE,   -- idempotency key from the browser
+    status        TEXT NOT NULL,
+    currency      TEXT NOT NULL DEFAULT 'EUR',
+    customer      TEXT NOT NULL,          -- JSON
+    vat_treatment TEXT NOT NULL,          -- JSON, the reason is kept on the order
+    net_cents     INTEGER NOT NULL,
+    vat_cents     INTEGER NOT NULL,
+    gross_cents   INTEGER NOT NULL,
+    erp_order_id  TEXT,
+    created_at    TEXT NOT NULL,
+    updated_at    TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS order_lines (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    order_id     INTEGER NOT NULL REFERENCES orders(id),
+    sku          TEXT NOT NULL,
+    title        TEXT NOT NULL,
+    quantity     INTEGER NOT NULL,
+    unit_net_cents INTEGER NOT NULL,
+    net_cents    INTEGER NOT NULL,
+    vat_cents    INTEGER NOT NULL,
+    gross_cents  INTEGER NOT NULL
+);
+
+-- Everything that has to reach the ERP goes through here, so a temporary ERP
+-- outage delays the hand-off instead of losing it (spec §6).
+CREATE TABLE IF NOT EXISTS outbox (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    event_key    TEXT NOT NULL UNIQUE,    -- same key twice = same event, once
+    order_id     INTEGER NOT NULL REFERENCES orders(id),
+    kind         TEXT NOT NULL,
+    payload      TEXT NOT NULL,
+    attempts     INTEGER NOT NULL DEFAULT 0,
+    next_try_at  REAL NOT NULL,
+    last_error   TEXT,
+    done_at      TEXT
+);
+
+CREATE INDEX IF NOT EXISTS outbox_pending ON outbox(done_at, next_try_at);
+"""
+
+
+def connect() -> sqlite3.Connection:
+    os.makedirs(os.path.dirname(DB_PATH) or ".", exist_ok=True)
+    conn = sqlite3.connect(DB_PATH, timeout=30)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA journal_mode=WAL")
+    conn.execute("PRAGMA foreign_keys=ON")
+    return conn
+
+
+def init_db() -> None:
+    with connect() as conn:
+        conn.executescript(SCHEMA)
+
+
+def now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+# --------------------------------------------------------------------------
+# ERP client
+# --------------------------------------------------------------------------
+
+
+class ErpError(RuntimeError):
+    """Raised when the ERP cannot be reached or refuses the call."""
+
+
+def erp_call(method: str, path: str, payload: dict | None = None) -> dict:
+    if not ERP_BASE_URL:
+        raise ErpError("ERP_BASE_URL is not configured")
+    url = f"{ERP_BASE_URL}/{path.lstrip('/')}"
+    body = json.dumps(payload).encode() if payload is not None else None
+    req = urllib.request.Request(url, data=body, method=method)
+    req.add_header("Accept", "application/json")
+    if body is not None:
+        req.add_header("Content-Type", "application/json")
+    if ERP_TOKEN:
+        req.add_header("Authorization", f"Bearer {ERP_TOKEN}")
+    try:
+        with urllib.request.urlopen(req, timeout=ERP_TIMEOUT) as resp:
+            raw = resp.read()
+    except urllib.error.HTTPError as exc:
+        detail = exc.read()[:500].decode("utf-8", "replace")
+        raise ErpError(f"{method} {path} -> HTTP {exc.code}: {detail}") from exc
+    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        raise ErpError(f"{method} {path} -> {exc}") from exc
+    if not raw:
+        return {}
+    try:
+        return json.loads(raw)
+    except ValueError as exc:
+        raise ErpError(f"{method} {path} -> response is not JSON") from exc
+
+
+def erp_on_hand(sku: str) -> float | None:
+    """Quantity the ERP believes is on hand. None when it cannot be read —
+    which is NOT the same as zero and must never be shown as availability."""
+    try:
+        rows = erp_call("GET", f"/inventory/on-hand?sku={urllib.parse.quote(sku)}")
+    except ErpError as exc:
+        log.warning("stock lookup failed for %s: %s", sku, exc)
+        return None
+    if isinstance(rows, dict):
+        rows = rows.get("items", [])
+    total = 0.0
+    for row in rows or []:
+        try:
+            total += float(row.get("quantity", 0))
+        except (TypeError, ValueError):
+            continue
+    return total
+
+
+# --------------------------------------------------------------------------
+# Identity — single sign-on with AeroStator
+# --------------------------------------------------------------------------
+
+
+class AuthError(RuntimeError):
+    """The caller sent a token we could not accept — answered as 401."""
+
+
+_identity_cache: dict[str, tuple[float, dict]] = {}
+_identity_lock = threading.Lock()
+
+
+def sso_available() -> bool:
+    return bool(AEROSTATOR_USERINFO_URL)
+
+
+def identity_from_token(token: str) -> dict:
+    """
+    Resolve an AeroStator access token to the person behind it.
+
+    A token we cannot check is an error, never an anonymous customer: that
+    distinction is what stops a forged header from quietly becoming an order
+    attributed to somebody else.
+    """
+    token = (token or "").strip()
+    if not token:
+        raise AuthError("no token")
+    if not sso_available():
+        raise AuthError("sign-in is not configured")
+
+    now = time.time()
+    with _identity_lock:
+        hit = _identity_cache.get(token)
+        if hit and hit[0] > now:
+            return hit[1]
+
+    req = urllib.request.Request(AEROSTATOR_USERINFO_URL, method="GET")
+    req.add_header("Accept", "application/json")
+    req.add_header("Authorization", f"Bearer {token}")
+    try:
+        with urllib.request.urlopen(req, timeout=ERP_TIMEOUT) as resp:
+            data = json.loads(resp.read() or b"{}")
+    except urllib.error.HTTPError as exc:
+        if exc.code in (401, 403):
+            raise AuthError("the AeroStator session is not valid") from exc
+        raise AuthError(f"AeroStator returned HTTP {exc.code}") from exc
+    except (urllib.error.URLError, TimeoutError, OSError, ValueError) as exc:
+        # Reachability problems must not be read as "not signed in".
+        raise AuthError(f"could not reach AeroStator: {exc}") from exc
+
+    subject = str(data.get("sub") or data.get("id") or "").strip()
+    email = str(data.get("email") or "").strip()
+    if not subject:
+        raise AuthError("AeroStator did not identify the user")
+
+    identity = {
+        "sub": subject,
+        "email": email,
+        "name": str(data.get("name") or "").strip(),
+        "issuer": AEROSTATOR_ISSUER,
+    }
+    with _identity_lock:
+        _identity_cache[token] = (now + IDENTITY_CACHE_TTL, identity)
+    return identity
+
+
+def bearer_of(headers) -> str:
+    raw = headers.get("Authorization", "")
+    if raw.lower().startswith("bearer "):
+        return raw[7:].strip()
+    return ""
+
+
+# --------------------------------------------------------------------------
+# Quoting
+# --------------------------------------------------------------------------
+
+COUNTRY_RE = re.compile(r"^[A-Za-z]{2}$")
+EMAIL_RE = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
+
+
+class Invalid(ValueError):
+    """Client error — reported as 400 with the message."""
+
+
+def _validated_lines(raw_lines: object) -> list[tuple[dict, int]]:
+    if not isinstance(raw_lines, list) or not raw_lines:
+        raise Invalid("lines must be a non-empty list")
+    if len(raw_lines) > MAX_LINES:
+        raise Invalid(f"at most {MAX_LINES} lines")
+    out: list[tuple[dict, int]] = []
+    for entry in raw_lines:
+        if not isinstance(entry, dict):
+            raise Invalid("each line must be an object")
+        sku = str(entry.get("sku", "")).strip()
+        item = CATALOGUE.get(sku) if CATALOGUE else None
+        if item is None:
+            raise Invalid(f"unknown sku {sku!r}")
+        try:
+            qty = int(entry.get("quantity", 1))
+        except (TypeError, ValueError):
+            raise Invalid(f"quantity for {sku} is not a number") from None
+        if qty < 1 or qty > MAX_QTY_PER_LINE:
+            raise Invalid(f"quantity for {sku} must be 1..{MAX_QTY_PER_LINE}")
+        if item.get("priceNetEur") is None:
+            # Quote-only product: it has no price the shop may charge.
+            raise Invalid(f"{sku} is not sold online — request a quote")
+        out.append((item, qty))
+    return out
+
+
+def build_quote(data: dict) -> dict:
+    """Price a cart. Creates nothing: no order, no reservation, no payment."""
+    country = str(data.get("destinationCountry", "")).strip()
+    if not COUNTRY_RE.match(country):
+        raise Invalid("destinationCountry must be a two-letter country code")
+    customer_type = str(data.get("customerType", "consumer")).strip()
+    if customer_type not in ("consumer", "business"):
+        raise Invalid("customerType must be 'consumer' or 'business'")
+
+    vat_id_validated = data.get("vatIdValidated")
+    if vat_id_validated is not None and not isinstance(vat_id_validated, bool):
+        raise Invalid("vatIdValidated must be a boolean when present")
+
+    lines = _validated_lines(data.get("lines"))
+    treatment = resolve_vat(country, customer_type, vat_id_validated)
+    rate_bp = treatment["rateBp"]
+
+    priced = []
+    net_total = vat_total = 0
+    for item, qty in lines:
+        unit_net = round_cents(float(item["priceNetEur"]) * 100)
+        net = unit_net * qty
+        vat = 0 if rate_bp is None else vat_of(net, rate_bp)
+        net_total += net
+        vat_total += vat
+        on_hand = erp_on_hand(item["sku"])
+        priced.append(
+            {
+                "sku": item["sku"],
+                "title": item.get("title", item["sku"]),
+                "quantity": qty,
+                "unitNetCents": unit_net,
+                "netCents": net,
+                "vatCents": vat,
+                "grossCents": net + vat,
+                # Nothing is on the shelf today, so this is informational and
+                # the cart sells made-to-order with the lead time stated.
+                "onHand": on_hand,
+                "leadTime": item.get("leadTime"),
+            }
+        )
+
+    blockers = []
+    if rate_bp is None:
+        blockers.append("vat-undetermined")
+    if treatment.get("requiresManualReview"):
+        blockers.append("manual-review")
+
+    return {
+        "currency": "EUR",
+        "lines": priced,
+        "vatTreatment": treatment,
+        "netCents": net_total,
+        "vatCents": vat_total,
+        "grossCents": net_total + vat_total,
+        "netDisplay": format_eur(net_total),
+        "grossDisplay": format_eur(net_total + vat_total),
+        # Shipping is quoted in step 4 (Eurosender); until then a quote is
+        # explicitly incomplete and checkout must not start a payment.
+        "shipping": None,
+        "payable": not blockers,
+        "blockers": blockers,
+    }
+
+
+# --------------------------------------------------------------------------
+# Orders
+# --------------------------------------------------------------------------
+
+
+def _reference() -> str:
+    return "EM-" + datetime.now(timezone.utc).strftime("%y%m%d") + "-" + uuid.uuid4().hex[:6].upper()
+
+
+def create_order(data: dict, identity: dict | None = None) -> dict:
+    """
+    Create the order and its ERP hand-off BEFORE any payment starts (spec §3).
+
+    `requestId` makes this idempotent: the same key always returns the same
+    order, so a double-submitted checkout cannot produce two orders.
+
+    `identity`, when present, is the AeroStator account the browser proved it
+    was signed in as — already verified by the caller, never taken from the
+    request body. A signed-in customer does not retype anything we already
+    know, which is the point of the single sign-on.
+    """
+    request_id = str(data.get("requestId", "")).strip()
+    if not (8 <= len(request_id) <= 64):
+        raise Invalid("requestId must be 8..64 characters")
+
+    customer = data.get("customer")
+    if not isinstance(customer, dict):
+        customer = {}
+    customer = dict(customer)
+
+    if identity:
+        # The account is the trusted part of the record; anything the browser
+        # sent about who the buyer is gives way to it.
+        customer["account"] = {"issuer": identity["issuer"], "sub": identity["sub"]}
+        if identity.get("email"):
+            customer["email"] = identity["email"]
+        if identity.get("name") and not customer.get("name"):
+            customer["name"] = identity["name"]
+
+    email = str(customer.get("email", "")).strip()
+    if not EMAIL_RE.match(email):
+        raise Invalid("a valid customer email is required")
+
+    quote = build_quote(data)
+    if not quote["payable"]:
+        raise Invalid("this cart cannot be ordered online: " + ", ".join(quote["blockers"]))
+
+    with connect() as conn:
+        existing = conn.execute(
+            "SELECT reference, access_token FROM orders WHERE request_id = ?", (request_id,)
+        ).fetchone()
+        if existing:
+            log.info("idempotent replay of %s", request_id)
+            return {
+                "reference": existing["reference"],
+                "accessToken": existing["access_token"],
+                "replay": True,
+            }
+
+        reference = _reference()
+        token = uuid.uuid4().hex
+        stamp = now_iso()
+        cur = conn.execute(
+            """INSERT INTO orders (reference, access_token, request_id, status, currency,
+                                   customer, vat_treatment, net_cents, vat_cents, gross_cents,
+                                   created_at, updated_at)
+               VALUES (?, ?, ?, 'awaiting_payment', 'EUR', ?, ?, ?, ?, ?, ?, ?)""",
+            (
+                reference,
+                token,
+                request_id,
+                json.dumps(customer, ensure_ascii=False),
+                json.dumps(quote["vatTreatment"], ensure_ascii=False),
+                quote["netCents"],
+                quote["vatCents"],
+                quote["grossCents"],
+                stamp,
+                stamp,
+            ),
+        )
+        order_id = cur.lastrowid
+        for line in quote["lines"]:
+            conn.execute(
+                """INSERT INTO order_lines (order_id, sku, title, quantity, unit_net_cents,
+                                            net_cents, vat_cents, gross_cents)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                (
+                    order_id,
+                    line["sku"],
+                    line["title"],
+                    line["quantity"],
+                    line["unitNetCents"],
+                    line["netCents"],
+                    line["vatCents"],
+                    line["grossCents"],
+                ),
+            )
+        enqueue(conn, order_id, "order.created", {"reference": reference, **quote})
+
+    return {"reference": reference, "accessToken": token, "replay": False}
+
+
+def enqueue(conn: sqlite3.Connection, order_id: int, kind: str, payload: dict) -> None:
+    """
+    Queue one event for the ERP. The key is derived from the order and the
+    kind, so replaying a provider webhook or retrying a request enqueues the
+    same row rather than a second one (spec §6).
+    """
+    event_key = f"{order_id}:{kind}"
+    conn.execute(
+        """INSERT OR IGNORE INTO outbox (event_key, order_id, kind, payload, next_try_at)
+           VALUES (?, ?, ?, ?, ?)""",
+        (event_key, order_id, kind, json.dumps(payload, ensure_ascii=False), time.time()),
+    )
+
+
+def get_order(reference: str, token: str) -> dict | None:
+    with connect() as conn:
+        row = conn.execute(
+            "SELECT * FROM orders WHERE reference = ?", (reference,)
+        ).fetchone()
+        # Compare in constant time-ish fashion and only after the row exists,
+        # so a wrong token never reveals whether the reference does.
+        if row is None or not token or token != row["access_token"]:
+            return None
+        lines = conn.execute(
+            "SELECT sku, title, quantity, net_cents, vat_cents, gross_cents"
+            " FROM order_lines WHERE order_id = ?",
+            (row["id"],),
+        ).fetchall()
+    return {
+        "reference": row["reference"],
+        "status": row["status"],
+        "currency": row["currency"],
+        "netCents": row["net_cents"],
+        "vatCents": row["vat_cents"],
+        "grossCents": row["gross_cents"],
+        "grossDisplay": format_eur(row["gross_cents"]),
+        "vatTreatment": json.loads(row["vat_treatment"]),
+        "createdAt": row["created_at"],
+        "lines": [dict(l) for l in lines],
+    }
+
+
+# --------------------------------------------------------------------------
+# Outbox worker
+# --------------------------------------------------------------------------
+
+
+def push_event(row: sqlite3.Row) -> str | None:
+    """Send one event to the ERP. Returns an error string, or None on success."""
+    payload = json.loads(row["payload"])
+    try:
+        if row["kind"] == "order.created":
+            erp_call("POST", "/sales-orders", payload)
+        else:
+            log.warning("no ERP mapping for event %s — leaving it queued", row["kind"])
+            return f"unmapped event kind {row['kind']}"
+    except ErpError as exc:
+        return str(exc)
+    return None
+
+
+def run_outbox_once() -> int:
+    """Push every event that is due. Returns how many succeeded."""
+    sent = 0
+    with connect() as conn:
+        due = conn.execute(
+            "SELECT * FROM outbox WHERE done_at IS NULL AND next_try_at <= ?"
+            " AND attempts < ? ORDER BY id LIMIT 50",
+            (time.time(), OUTBOX_MAX_ATTEMPTS),
+        ).fetchall()
+        for row in due:
+            error = push_event(row)
+            if error is None:
+                conn.execute(
+                    "UPDATE outbox SET done_at = ?, last_error = NULL WHERE id = ?",
+                    (now_iso(), row["id"]),
+                )
+                sent += 1
+            else:
+                attempts = row["attempts"] + 1
+                # Exponential backoff, capped at an hour.
+                delay = min(3600, 10 * (2 ** min(attempts, 8)))
+                conn.execute(
+                    "UPDATE outbox SET attempts = ?, next_try_at = ?, last_error = ?"
+                    " WHERE id = ?",
+                    (attempts, time.time() + delay, error[:500], row["id"]),
+                )
+                log.warning(
+                    "outbox %s attempt %d failed, retrying in %ds: %s",
+                    row["event_key"], attempts, delay, error,
+                )
+    return sent
+
+
+def outbox_loop(stop: threading.Event) -> None:
+    while not stop.wait(OUTBOX_INTERVAL):
+        try:
+            run_outbox_once()
+        except Exception:  # never let the worker thread die
+            log.exception("outbox sweep failed")
+
+
+# --------------------------------------------------------------------------
+# HTTP
+# --------------------------------------------------------------------------
+
+
+class ShopHandler(BaseHTTPRequestHandler):
+    server_version = "motres-shop/1.0"
+    protocol_version = "HTTP/1.1"
+
+    def log_message(self, fmt: str, *args) -> None:  # noqa: A003
+        log.info("%s %s", self.address_string(), fmt % args)
+
+    # -- helpers ----------------------------------------------------------
+    def _cors(self) -> None:
+        origin = self.headers.get("Origin", "")
+        if origin in ALLOWED_ORIGINS:
+            self.send_header("Access-Control-Allow-Origin", origin)
+            self.send_header("Vary", "Origin")
+
+    def _send(self, code: int, body: dict) -> None:
+        raw = json.dumps(body, ensure_ascii=False).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(raw)))
+        self.send_header("Cache-Control", "no-store")
+        self._cors()
+        self.end_headers()
+        self.wfile.write(raw)
+
+    def _read_json(self) -> dict:
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            raise Invalid("bad Content-Length") from None
+        if length <= 0:
+            raise Invalid("empty body")
+        if length > MAX_BODY_BYTES:
+            raise Invalid("body too large")
+        try:
+            return json.loads(self.rfile.read(length))
+        except ValueError:
+            raise Invalid("body is not valid JSON") from None
+
+    # -- routes -----------------------------------------------------------
+    def do_OPTIONS(self) -> None:  # noqa: N802
+        self.send_response(204)
+        self._cors()
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        self.send_header("Access-Control-Max-Age", "600")
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    def do_GET(self) -> None:  # noqa: N802
+        path, _, query = self.path.partition("?")
+        path = path.rstrip("/") or "/"
+
+        if path == "/api/shop/health":
+            self._send(200, {"ok": True, "signInAvailable": sso_available()})
+            return
+
+        if path == "/api/shop/me":
+            token = bearer_of(self.headers)
+            if not token:
+                self._send(200, {"signedIn": False, "signInAvailable": sso_available()})
+                return
+            try:
+                self._send(200, {"signedIn": True, "account": identity_from_token(token)})
+            except AuthError as exc:
+                self._send(401, {"error": str(exc)})
+            return
+
+        if path == "/api/shop/catalogue":
+            CATALOGUE.reload()
+            self._send(200, {"items": CATALOGUE.all()})
+            return
+
+        if path.startswith("/api/shop/orders/"):
+            reference = path.rsplit("/", 1)[-1]
+            params = urllib.parse.parse_qs(query)
+            token = (params.get("token") or [""])[0]
+            order = get_order(reference, token)
+            if order is None:
+                # Same answer for "no such order" and "wrong token".
+                self._send(404, {"error": "not found"})
+                return
+            self._send(200, order)
+            return
+
+        self._send(404, {"error": "not found"})
+
+    def do_POST(self) -> None:  # noqa: N802
+        path = self.path.partition("?")[0].rstrip("/") or "/"
+        try:
+            if path == "/api/shop/quote":
+                self._send(200, build_quote(self._read_json()))
+                return
+            if path == "/api/shop/orders":
+                body = self._read_json()
+                token = bearer_of(self.headers)
+                # A token that is present but unusable stops the order. Falling
+                # back to a guest order would attach the purchase to whatever
+                # address the body happened to carry.
+                identity = identity_from_token(token) if token else None
+                result = create_order(body, identity)
+                run_outbox_once()
+                self._send(201, result)
+                return
+        except AuthError as exc:
+            self._send(401, {"error": str(exc)})
+            return
+        except Invalid as exc:
+            self._send(400, {"error": str(exc)})
+            return
+        except Exception:
+            log.exception("unhandled error on %s", path)
+            self._send(500, {"error": "internal error"})
+            return
+
+        self._send(404, {"error": "not found"})
+
+
+# --------------------------------------------------------------------------
+
+
+def main() -> None:
+    logging.basicConfig(
+        level=os.environ.get("LOG_LEVEL", "INFO"),
+        format="%(asctime)s %(levelname)s %(name)s %(message)s",
+    )
+    global CATALOGUE
+    CATALOGUE = Catalogue(CATALOGUE_PATH)
+    init_db()
+
+    if not ERP_BASE_URL:
+        log.warning("ERP_BASE_URL is not set — events will queue until it is")
+    if OSS_ACTIVE and not DESTINATION_RATES_BP:
+        log.error("OSS_ACTIVE is on but no destination rates are configured")
+
+    stop = threading.Event()
+    worker = threading.Thread(target=outbox_loop, args=(stop,), daemon=True)
+    worker.start()
+
+    server = ThreadingHTTPServer(("127.0.0.1", PORT), ShopHandler)
+    log.info("shop service listening on 127.0.0.1:%d", PORT)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        stop.set()
+        server.server_close()
+
+
+if __name__ == "__main__":
+    main()

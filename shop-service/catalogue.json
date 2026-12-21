@@ -1,0 +1,116 @@
+{
+  "generatedAt": "2026-12-21T12:53:10.001Z",
+  "source": "src/lib/products.ts",
+  "items": [
+    {
+      "sku": "CIANO14 40_12",
+      "slug": "ciano-40-12",
+      "title": "CIANO14 40_12 — Compact High-Torque Motor",
+      "priceNetEur": 150,
+      "erpSku": "CIANO14 40_12",
+      "leadTime": "Engineering samples — made to order (~1.5 months)",
+      "inStock": false,
+      "packaging": null
+    },
+    {
+      "sku": "CIANO14 40_20",
+      "slug": "ciano-40-20",
+      "title": "CIANO14 40_20 — High-Voltage Compact Motor",
+      "priceNetEur": null,
+      "erpSku": "CIANO14 40_20",
+      "leadTime": "Engineering samples — made to order (~1.5 months)",
+      "inStock": false,
+      "packaging": null
+    },
+    {
+      "sku": "CIANO28 150_30",
+      "slug": "ciano-150-30",
+      "title": "CIANO28 150_30 — Mid-Range Aviation Motor",
+      "priceNetEur": null,
+      "erpSku": "CIANO28 150_30",
+      "leadTime": "Made to order (~2 months)",
+      "inStock": false,
+      "packaging": null
+    },
+    {
+      "sku": "CIAG 125_25",
+      "slug": "5-kw-air-cooled-electric-motor",
+      "title": "5 kW air-cooled electric motor CIAG 125_25",
+      "priceNetEur": null,
+      "erpSku": "CIAG 125_25",
+      "leadTime": "Made to order (~2 months)",
+      "inStock": false,
+      "packaging": null
+    },
+    {
+      "sku": "CIAG 150_40",
+      "slug": "12-kw-air-cooled-electric-motor",
+      "title": "12 kW air-cooled electric motor",
+      "priceNetEur": null,
+      "erpSku": "CIAG 150_40",
+      "leadTime": "In stock (Slovenia warehouse)",
+      "inStock": false,
+      "packaging": null
+    },
+    {
+      "sku": "CIAG 200_30",
+      "slug": "13-kw-air-cooled-electric-motor",
+      "title": "13 kW air-cooled electric motor",
+      "priceNetEur": null,
+      "erpSku": "CIAG 200_30",
+      "leadTime": "Made to order (~2 months)",
+      "inStock": false,
+      "packaging": null
+    },
+    {
+      "sku": "CIAG 200_45",
+      "slug": "20-kw-air-cooled-electric-motor",
+      "title": "20 kW air-cooled electric motor",
+      "priceNetEur": null,
+      "erpSku": "CIAG 200_45",
+      "leadTime": "Made to order (~2 months)",
+      "inStock": false,
+      "packaging": null
+    },
+    {
+      "sku": "CIAG 250_50",
+      "slug": "50-kw-air-cooled-electric-motor",
+      "title": "50 kW air-cooled electric motor",
+      "priceNetEur": null,
+      "erpSku": "CIAG 250_50",
+      "leadTime": "Made to order (~2 months)",
+      "inStock": false,
+      "packaging": null
+    },
+    {
+      "sku": "CILG 200_50",
+      "slug": "liquid-cooled-50-kw-electric-motor",
+      "title": "50 kW liquid-cooled electric motor",
+      "priceNetEur": null,
+      "erpSku": "CILG 200_50",
+      "leadTime": "Made to order (~2 months)",
+      "inStock": false,
+      "packaging": null
+    },
+    {
+      "sku": "CILG 250_50",
+      "slug": "110-kw-liquid-cooled-electric-motor",
+      "title": "110 kW liquid-cooled electric motor",
+      "priceNetEur": null,
+      "erpSku": "CILG 250_50",
+      "leadTime": "Made to order (~2 months)",
+      "inStock": false,
+      "packaging": null
+    },
+    {
+      "sku": "CILG 300_70",
+      "slug": "170-kw-liquid-cooled-electric-motor",
+      "title": "170 kW liquid-cooled electric motor",
+      "priceNetEur": null,
+      "erpSku": "CILG 300_70",
+      "leadTime": "Made to order (~2 months)",
+      "inStock": false,
+      "packaging": null
+    }
+  ]
+}
