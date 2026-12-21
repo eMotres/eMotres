@@ -84,6 +84,22 @@ export interface Product {
   keyClaim?: string;
   inStock?: boolean;            // currently available to buy now (vs made-to-order)
   stripePaymentLink?: string;   // Stripe Payment Link URL — enables the "Buy now" button
+
+  // ── Shop fields (spec v1) ──────────────────────────────────────────────────
+  // `price` above is display copy for the marketing pages. The shop must never
+  // parse it: it computes from `priceNetEur` on the server, adds the VAT of the
+  // destination and returns the total before payment.
+  /** Net unit price in EUR, excluding VAT. Unset = quote-only, no Buy button. */
+  priceNetEur?: number;
+  /** Item code in the ERP, used to look up stock and to write the order line. */
+  erpSku?: string;
+  /** Packed parcel, needed to quote a carrier rate before payment (spec §5). */
+  packaging?: {
+    weightKg: number;   // gross, product in its box
+    lengthMm: number;
+    widthMm: number;
+    heightMm: number;
+  };
   imageUrl: string;
   category: 'Air-cooled' | 'Liquid-cooled';
   technology: 'AeroStator Core' | 'Classic';
@@ -248,6 +264,60 @@ export const products: Product[] = [
         { throttle: 90, rpm: 13370, voltage: 24.5, current: 59.3, thrust: 5160, torque: 0.872, pElec: 1454, pShaft: 1221, elecEff: 84.0, sysEff: 3.55 },
         { throttle: 100, rpm: 14255, voltage: 24.5, current: 74.0, thrust: 5764, torque: 0.979, pElec: 1813, pShaft: 1461, elecEff: 80.5, sysEff: 3.18 },
       ],
+    },
+  },
+  {
+    slug: 'ciano-40-20',
+    sku: 'CIANO14 40_20',
+    title: 'CIANO14 40_20 — High-Voltage Compact Motor',
+    price: 'Request a quote',
+    priceBadge: 'Engineering sample',
+    priceNote: 'Hand-built and individually bench-tested.',
+    keyClaim: '92.7 % efficiency from a 181 g motor — the long-stack 40 mm, wound for a 12S bus.',
+    inStock: false,
+    // Same 40 mm family as the 40_12, longer stack. Needs its own render before launch.
+    imageUrl: '/ciano14-40-12.png',
+    category: 'Air-cooled',
+    technology: 'AeroStator Core',
+    power: '1.1 kW',
+    status: 'Engineering samples — made to order (~1.5 months)',
+    description:
+      'The CIANO14 40_20 is the long-stack version of the 40 mm AeroStator Core platform: the same 14-pole / 12-slot tangential-magnet geometry as the 40_12 with a 20 mm active length instead of 12 mm. Wound for a 44.4 V bus, it draws roughly a quarter less phase current than the 40_12 for more torque, which lifts efficiency to 92.7 % and keeps the winding cooler on long duty cycles.',
+    applications: 'Long-endurance UAVs, heavy-lift multirotors and aerial robotics running a 12S pack.',
+    kvOptions: ['12S winding (44.4 V nominal bus)'],
+    voltageOptions: ['36–50.4 V (12S LiPo)'],
+    specs: [
+      { label: 'SKU', value: 'CIANO14 40_20' },
+      { label: 'Configuration', value: '14 Poles / 12 Slots' },
+      { label: 'Voltage', value: '36–50.4 V (12S LiPo), 44.4 V nominal' },
+      { label: 'Magnets', value: 'F52SH (150 °C)' },
+      { label: 'Core steel', value: '20SW1200' },
+      { label: 'Cooling', value: 'Air' },
+      { label: 'Protection', value: 'Open frame' },
+      { label: 'Outer diameter', value: '40 mm' },
+      { label: 'Active length', value: '20 mm' },
+      { label: 'Weight', value: '0.181 kg' },
+      { label: 'Max Temperature', value: '150 °C' },
+      { label: 'Warranty', value: '1 year' },
+    ],
+    // Simulated duty points from the saved AeroStator results (CIANO14 40 new / L20,
+    // saved 2026-11-25). No propeller-dynamometer sweep has been run on this motor yet,
+    // so there is no dynoTest block — unlike the 40_12, these are not bench figures.
+    performanceSpecs: {
+      continuous: {
+        power: '1,120 W',
+        torque: '0.82 Nm',
+        speed: '13,000 rpm',
+        current: '37 A',
+        efficiency: '92.7%',
+      },
+      peak: {
+        power: '1,390 W',
+        torque: '0.92 Nm',
+        speed: '14,400 rpm',
+        current: '42 A',
+        efficiency: '92.2%',
+      },
     },
   },
   {

@@ -128,6 +128,31 @@ export const productsZh: Record<string, ProductZh> = {
     },
   },
 
+  'ciano-40-20': {
+    title: 'CIANO14 40_20 — 高压紧凑型电机',
+    priceZh: '询价',
+    priceBadge: '工程样机',
+    priceNote: '手工制造，逐台台架测试。',
+    keyClaim: '181 g 电机实现 92.7 % 效率 —— 为 12S 母线绕制的长铁芯 40 mm 机型。',
+    status: '工程样机 —— 按订单生产（约 1.5 个月）',
+    description:
+      'CIANO14 40_20 是 40 mm AeroStator Core 平台的长铁芯版本：与 40_12 采用相同的 14 极 / 12 槽切向磁体结构，有效长度由 12 mm 增至 20 mm。它按 44.4 V 母线绕制，在输出更大扭矩的同时相电流约降低四分之一，因而效率提升至 92.7 %，长时间工作时绕组温度更低。',
+    applications: '长航时无人机、大载重多旋翼与使用 12S 电池组的空中机器人。',
+    specs: [
+      { label: 'SKU', value: 'CIANO14 40_20' },
+      { label: '槽极配置', value: '14 极 / 12 槽' },
+      { label: '电压', value: '36–50.4 V（12S 锂聚合物电池），额定 44.4 V' },
+      { label: '磁体', value: 'F52SH（150 °C）' },
+      { label: '铁芯材料', value: '20SW1200' },
+      { label: '冷却方式', value: '风冷' },
+      { label: '防护形式', value: '开放式结构' },
+      { label: '外径', value: '40 mm' },
+      { label: '有效长度', value: '20 mm' },
+      { label: '重量', value: '0.181 kg' },
+      { label: '最高温度', value: '150 °C' },
+      { label: '质保', value: '1 年' },
+    ],
+  },
   'ciano-150-30': {
     title: 'CIANO28 150_30 — 中功率航空电机',
     priceZh: '¥7,700',
