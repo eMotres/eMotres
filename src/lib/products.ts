@@ -110,7 +110,10 @@ export interface Product {
   /** Item code in the ERP, used to look up stock and to write the order line. */
   erpSku?: string;
   /**
-   * Packed parcel, needed to quote a carrier rate before payment (spec §5).
+   * The product in its own box, needed to quote a carrier rate before payment
+   * (spec §5). With `perMailer` set, up to that many boxes travel together in
+   * one padded bubble mailer; shop-service works out the mailer. Without it,
+   * each box is a parcel of its own.
    *
    * Gross weight is the bare motor plus 20 g of packaging — the owner's rule
    * of 2026-12-21 («вес голого мотора + 20 г упаковка»). The bare weight is
@@ -124,6 +127,7 @@ export interface Product {
     lengthMm: number;
     widthMm: number;
     heightMm: number;
+    perMailer?: number; // boxes that share one bubble mailer
   };
   imageUrl: string;
   category: 'Air-cooled' | 'Liquid-cooled';
@@ -160,9 +164,10 @@ export const products: Product[] = [
     // the price pair is 40_12 €100 / 40_20 €150).
     priceNetEur: 100,
     // 0.125 kg bare (see specs below) + 20 g packaging = 0.145 kg gross.
-    // The box holds a 40 mm Ø x 47 mm motor with padding on every side; it is
-    // the same carton for both 40-series motors.
-    packaging: { weightKg: 0.145, lengthMm: 100, widthMm: 100, heightMm: 90 },
+    // The retail box, outside, from packaging spec v8 (2026-12-12); it is the
+    // same box for both 40-series motors. Up to four go in one bubble mailer
+    // (owner, 2026-12-22).
+    packaging: { weightKg: 0.145, lengthMm: 81, widthMm: 51, heightMm: 51, perMailer: 4 },
     imageUrl: '/ciano14-40-12-v2.png',
     category: 'Air-cooled',
     technology: 'AeroStator Core',
@@ -320,8 +325,8 @@ export const products: Product[] = [
     // €150 NET, excluding VAT (owner, 2026-12-21: 40_12 €100 / 40_20 €150).
     priceNetEur: 150,
     // 0.18 kg bare (see specs below) + 20 g packaging = 0.20 kg gross. The same
-    // carton as the 40_12: the stack is 8 mm longer, which the padding absorbs.
-    packaging: { weightKg: 0.20, lengthMm: 100, widthMm: 100, heightMm: 90 },
+    // box and the same mailer as the 40_12.
+    packaging: { weightKg: 0.20, lengthMm: 81, widthMm: 51, heightMm: 51, perMailer: 4 },
     imageUrl: '/ciano14-40-20.png',
     category: 'Air-cooled',
     technology: 'AeroStator Core',

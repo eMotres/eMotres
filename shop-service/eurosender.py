@@ -59,10 +59,18 @@ ROUND_WEIGHT_UP = os.environ.get("EUROSENDER_ROUND_WEIGHT_UP", "").strip() in (
 
 # The smallest parcel Eurosender takes, from its own refusal of 2026-12-22:
 # "Minimum required dimensions are 15 cm x 11 cm x 1 cm and weight 1 kg."
-# A 40-series motor in its box is 10 x 10 x 9 cm and 0.15-0.2 kg, so it is
-# declared at the minimum (owner, 2026-12-21: round up if it does not pass).
+# One to four 40-series motors weigh 0.17-0.83 kg, so every such parcel is
+# declared at 1 kg (owner, 2026-12-21: round up if it does not pass).
 MIN_SIDES_CM = (15, 11, 1)
 MIN_WEIGHT_KG = 1.0
+
+# Small motors travel in their retail boxes inside one padded bubble mailer
+# (owner, 2026-12-22: one to four motors in one soft pack). How many fit is the
+# product's own `packaging.perMailer`. The mailer's own size and weight below
+# are allowances, not measurements: 10 mm of bubble wrap and seam on each side,
+# 30 g of mailer. Replace them once a packed one has been measured.
+MAILER_MARGIN_MM = 10
+MAILER_WEIGHT_KG = 0.03
 
 
 class ShippingUnavailable(RuntimeError):
@@ -120,8 +128,9 @@ def build_packages(lines: list[dict]) -> list[dict]:
     That is raised, not defaulted: inventing a box size would produce a price
     we could not honour.
     """
-    packages = []
-    for i, line in enumerate(lines, start=1):
+    boxes = []      # (packaging, quantity, value of one parcel in EUR)
+    mailer_units = []
+    for line in lines:
         packaging = line.get("packaging")
         if not packaging:
             raise ShippingUnavailable(
@@ -137,8 +146,50 @@ def build_packages(lines: list[dict]) -> list[dict]:
         unit_cents = line.get("unitNetCents")
         if not unit_cents:
             unit_cents = line["netCents"] / max(1, quantity)
-        packages.append(_package(i, packaging, quantity, unit_cents / 100))
-    return packages
+        if packaging.get("perMailer"):
+            mailer_units += [(packaging, unit_cents / 100)] * quantity
+        else:
+            boxes.append((packaging, quantity, unit_cents / 100))
+    boxes += _mailers(mailer_units)
+    return [_package(i, *box) for i, box in enumerate(boxes, start=1)]
+
+
+def _mailers(units: list[tuple[dict, float]]) -> list[tuple[dict, int, float]]:
+    """
+    Pack motors that ship in bubble mailers, whatever mix of models the cart
+    holds, and return them as parcels. Mailers that come out alike are one line
+    with a quantity.
+    """
+    if not units:
+        return []
+    size = min(int(p["perMailer"]) for p, _ in units)
+    parcels: dict[tuple, int] = {}
+    for start in range(0, len(units), size):
+        group = units[start:start + size]
+        length, width, height = _bundle([p for p, _ in group])
+        weight = round(sum(float(p["weightKg"]) for p, _ in group) + MAILER_WEIGHT_KG, 3)
+        value = round(sum(v for _, v in group), 2)
+        key = (length, width, height, weight, value)
+        parcels[key] = parcels.get(key, 0) + 1
+    return [
+        ({"lengthMm": l, "widthMm": w, "heightMm": h, "weightKg": kg}, count, value)
+        for (l, w, h, kg, value), count in parcels.items()
+    ]
+
+
+def _bundle(boxes: list[dict]) -> tuple[float, float, float]:
+    """
+    Outside size of a mailer holding these boxes in one flat layer, two abreast:
+    one box, two side by side, then further rows of two. Boxes of different
+    sizes are all taken at the largest.
+    """
+    sides = [sorted((float(b[k]) for k in ("lengthMm", "widthMm", "heightMm")), reverse=True)
+             for b in boxes]
+    length, width, height = (max(column) for column in zip(*sides))
+    abreast = min(2, len(boxes))
+    rows = -(-len(boxes) // 2)
+    margin = 2 * MAILER_MARGIN_MM
+    return rows * length + margin, abreast * width + margin, height + margin
 
 
 def quote(packages: list[dict], destination: dict) -> list[dict]:

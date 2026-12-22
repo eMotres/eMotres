@@ -46,18 +46,20 @@ test('a parcel is big enough to hold the motor it carries', () => {
   for (const product of products) {
     if (!product.packaging) continue;
     const dims = product.packaging;
-    // Whatever the motor's outside size, the box has to be at least that in
-    // every direction. The specs state it either as "40 × 47 mm" (D×L) or as
+    // The motor lies along the box: its length against the longest side, its
+    // diameter against the other two. The specs state it either as "40 × 47 mm" (D×L) or as
     // an outer diameter and an active length.
     const dxl = product.specs.find(sp => /dimensions/i.test(sp.label))?.value;
     const od = product.specs.find(sp => /outer diameter/i.test(sp.label))?.value;
     const sizes = (dxl || od || '').match(/[\d.]+/g)?.map(Number) ?? [];
-    const biggest = sizes.length ? Math.max(...sizes) : 0;
-    const smallestSide = Math.min(dims.lengthMm, dims.widthMm, dims.heightMm);
+    assert.ok(sizes.length > 0, `${product.sku} has a parcel but no dimensions in its specs`);
+    const down = (a: number, b: number) => b - a;
+    const [diameter, length = diameter] = sizes;
+    const motor = [diameter, diameter, length].sort(down);
+    const box = [dims.lengthMm, dims.widthMm, dims.heightMm].sort(down);
     assert.ok(
-      smallestSide >= biggest,
-      `${product.sku}: the box is ${smallestSide} mm across its smallest side, ` +
-        `but the motor measures ${biggest} mm`,
+      box.every((side, i) => side >= motor[i]),
+      `${product.sku}: a ${box.join(' x ')} mm box does not hold a ${motor.join(' x ')} mm motor`,
     );
   }
 });

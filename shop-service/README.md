@@ -103,16 +103,22 @@ One thing: a Eurosender API key (`EUROSENDER_API_KEY`). The API itself is free.
 
 The parcels are in place. Gross weight is the bare motor plus 20 g of
 packaging — the owner's rule of 2026-12-21 — taken from each product's own
-spec table, so 0.145 kg for the 40_12 and 0.201 kg for the 40_20. Both go in
-the same 100 x 100 x 90 mm carton. `src/lib/products.test.ts` fails if a
-packed weight stops matching its bare weight, which is the drift that would
+spec table, so 0.145 kg for the 40_12 and 0.20 kg for the 40_20. Both come in
+the same 81 x 51 x 51 mm retail box (packaging spec v8). One to four boxes, of
+either model, travel in one padded bubble mailer (owner, 2026-12-22):
+`packaging.perMailer`. A fifth motor opens a second mailer. The mailer itself is
+an allowance, 10 mm per side and 30 g, not a measurement.
+
+`src/lib/products.test.ts` fails if a packed weight stops matching its bare weight, which is the drift that would
 otherwise quote a rate for a parcel that is not the parcel.
 
 A product that is priced for online sale but has no parcel fails that test
 too: without it, the refusal arrives at checkout, in front of the customer.
 
 Weights go to the carrier as they are: Eurosender's own schema types `weight`
-as a number, so 0.145 kg is valid and nothing is rounded. If a carrier turns
+as a number. Its smallest parcel is 15 x 11 x 1 cm and 1 kg, so anything below
+that, which is every mailer of 40-series motors, is declared at the minimum. If
+a carrier turns
 out to refuse a fractional weight, `EUROSENDER_ROUND_WEIGHT_UP=1` rounds
 parcels up to whole kilograms — up, never down, for the same reason the
 dimensions round up.

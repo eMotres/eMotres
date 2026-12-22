@@ -579,6 +579,50 @@ class EurosenderClient(unittest.TestCase):
             (15, 11, 9),
         )
 
+    # The 40-series as it is sold: the retail box, up to four in a mailer.
+    BOXED = {"weightKg": 0.2, "lengthMm": 81, "widthMm": 51, "heightMm": 51, "perMailer": 4}
+
+    def _pack(self, *lines):
+        return svc.eurosender.build_packages([
+            {"sku": sku, "quantity": n, "unitNetCents": cents, "netCents": cents * n,
+             "packaging": self.BOXED}
+            for sku, n, cents in lines
+        ])
+
+    def _sides(self, pkg):
+        return pkg["length"], pkg["width"], pkg["height"]
+
+    def test_up_to_four_motors_share_one_mailer(self):
+        for n, sides in ((1, (15, 11, 8)), (2, (15, 11, 8)), (3, (19, 13, 8)), (4, (19, 13, 8))):
+            packages = self._pack(("CIANO14 40_20", n, 15000))
+            self.assertEqual(len(packages), 1, n)
+            self.assertEqual(packages[0]["quantity"], 1, n)
+            self.assertEqual(packages[0]["value"], 150 * n, n)
+            self.assertEqual(packages[0]["weight"], 1.0, n)
+            self.assertEqual(self._sides(packages[0]), sides, n)
+
+    def test_two_models_go_in_the_same_mailer(self):
+        packages = self._pack(("CIANO14 40_12", 1, 10000), ("CIANO14 40_20", 2, 15000))
+        self.assertEqual(len(packages), 1)
+        self.assertEqual(packages[0]["value"], 400)
+
+    def test_a_fifth_motor_opens_a_second_mailer(self):
+        packages = self._pack(("CIANO14 40_20", 5, 15000))
+        self.assertEqual([(p["quantity"], p["value"]) for p in packages], [(1, 600), (1, 150)])
+        self.assertEqual(len({p["parcelId"] for p in packages}), 2)
+
+    def test_mailers_that_are_alike_are_one_line(self):
+        packages = self._pack(("CIANO14 40_20", 8, 15000))
+        self.assertEqual([(p["quantity"], p["value"]) for p in packages], [(2, 600)])
+
+    def test_a_boxed_product_keeps_its_own_parcel(self):
+        packages = svc.eurosender.build_packages([
+            self._line(),
+            {"sku": "CIANO14 40_20", "quantity": 2, "unitNetCents": 15000,
+             "netCents": 30000, "packaging": self.BOXED},
+        ])
+        self.assertEqual([p["value"] for p in packages], [150, 300])
+
     def test_a_fractional_weight_is_sent_as_is_by_default(self):
         # Above the 1 kg minimum there is nothing to round.
         self.assertFalse(svc.eurosender.ROUND_WEIGHT_UP)
