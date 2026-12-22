@@ -20,6 +20,7 @@
 // accidentally "buyable".
 // ─────────────────────────────────────────────────────────────────────────────
 
+import type { Locale } from '../i18n/locales';
 import type { Product } from './products';
 
 export const STORE_ENABLED = false;
@@ -48,6 +49,14 @@ export const SHOP_ONLINE = process.env.NEXT_PUBLIC_SHOP_ONLINE === 'true';
  * A product with no net price is quote-only by definition — shop-service
  * refuses a line for it — so the cart must not offer it either.
  */
-export function isSellableOnline(product: Product): boolean {
-  return SHOP_ONLINE && product.priceNetEur !== undefined;
+export function isSellableOnline(product: Product, locale: Locale = 'en'): boolean {
+  return shopOpenIn(locale) && product.priceNetEur !== undefined;
+}
+
+/**
+ * The Chinese pages show the motors but do not sell them: buyers in China are
+ * supplied from the factory, so they are sent to an enquiry instead.
+ */
+export function shopOpenIn(locale: Locale): boolean {
+  return SHOP_ONLINE && locale !== 'zh';
 }

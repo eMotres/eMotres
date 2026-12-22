@@ -177,7 +177,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
 
               {/* The stock count the owner asked for, read from the ERP in the
                   browser. It prints nothing until there is something to print. */}
-              <StockLine sku={product.sku} />
+              <StockLine sku={product.sku} expectedAfter={product.expectedAfter} />
             </div>
 
             {product.keyClaim && (

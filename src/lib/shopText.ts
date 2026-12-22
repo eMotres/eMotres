@@ -13,6 +13,11 @@ export function shopErrorText(message: string, locale: Locale): string {
     'vatId is too long to be a VAT number': 'Identifikacijska številka za DDV je predolga.',
     'a phone number with the country code is required, e.g. +386 40 123 456': 'Vnesite telefonsko številko z mednarodno klicno številko, npr. +386 40 123 456.',
     'requestId must be 8..64 characters': 'Identifikator zahtevka mora imeti od 8 do 64 znakov.',
+    'a company name is required': 'Vnesite naziv podjetja.',
+    'a company registration number is required': 'Vnesite matično številko podjetja.',
+    'say what the motors are for': 'Izberite, za kaj potrebujete motorje.',
+    'say in what product or machine the motors will be used': 'Navedite izdelek ali stroj, v katerem bodo motorji uporabljeni.',
+    'confirm that you order for the company': 'Potrdite, da naročate za podjetje.',
     'a valid customer email is required': 'Vnesite veljaven e-poštni naslov kupca.',
     'this order cannot be paid by card now': 'Tega naročila trenutno ni mogoče plačati s kartico.',
   };

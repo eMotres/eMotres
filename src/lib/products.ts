@@ -107,6 +107,11 @@ export interface Product {
   // destination and returns the total before payment.
   /** Net unit price in EUR, excluding VAT. Unset = quote-only, no Buy button. */
   priceNetEur?: number;
+  /**
+   * ISO date after which the next motors are expected (owner, 2026-12-22).
+   * Shown only while nothing is in stock, and not once the date has passed.
+   */
+  expectedAfter?: string;
   /** Item code in the ERP, used to look up stock and to write the order line. */
   erpSku?: string;
   /**
@@ -163,6 +168,7 @@ export const products: Product[] = [
     // €100 NET, excluding VAT — the shop adds VAT on top (owner, 2026-12-21:
     // the price pair is 40_12 €100 / 40_20 €150).
     priceNetEur: 100,
+    expectedAfter: '2027-01-10',
     // 0.125 kg bare (see specs below) + 20 g packaging = 0.145 kg gross.
     // The retail box, outside, from packaging spec v8 (2026-12-12); it is the
     // same box for both 40-series motors. Up to four go in one bubble mailer
@@ -324,6 +330,7 @@ export const products: Product[] = [
     inStock: false,
     // €150 NET, excluding VAT (owner, 2026-12-21: 40_12 €100 / 40_20 €150).
     priceNetEur: 150,
+    expectedAfter: '2027-01-10',
     // 0.18 kg bare (see specs below) + 20 g packaging = 0.20 kg gross. The same
     // box and the same mailer as the 40_12.
     packaging: { weightKg: 0.20, lengthMm: 81, widthMm: 51, heightMm: 51, perMailer: 4 },

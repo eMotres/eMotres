@@ -45,6 +45,33 @@ The same rules live in `../src/lib/pricing.ts` for display, and the two test
 suites use the same cases on purpose: if one drifts, a test fails instead of a
 customer being charged the wrong amount.
 
+## Companies only, and orders that wait for sales
+
+The owner's decision of 2026-12-22. The rules live in `build_quote` and
+`create_order`; the browser only shows the answer.
+
+- **Who may buy.** `customerType` has to be `business`; consumers are refused
+  while `SELL_TO_CONSUMERS` is off. Inside the EU the proof is a VAT number that
+  VIES calls valid in the delivery country. Outside it there is no such register,
+  so the order carries the company's registration number and a person checks it.
+- **What for.** `purpose` is `integration`, `resale` or `own-use`. A buyer in
+  another EU country who builds the motor in or uses it is an end user, and then
+  MOTRES is the packaging producer there (Regulation (EU) 2025/40,
+  art. 3(1)(15)). A reseller carries that duty itself.
+- **Which orders wait.** Every delivery outside the EU, and every end user in an
+  EU country that is not in `PACKAGING_COUNTRIES`. Such an order is stored as
+  `awaiting_confirmation`: the motors are reserved, the ERP hears nothing, there
+  is no proforma and nothing to pay. Sales gets a mail with a link to
+  `/api/shop/staff/orders/<ref>?key=...`; opening it decides nothing, its two
+  buttons do. Confirmed, the order goes to the ERP and the buyer gets the
+  proforma. Declined, it is cancelled and the motors are free again. Whoever has
+  the link can decide, so it goes to `SHOP_STAFF_MAIL` alone.
+- **When.** `ORDERS_OPEN` is a second lock next to the stock: the first motors
+  booked into the ERP must not open the shop by themselves.
+
+Every order carries `agreedGrossCents`, the total on the screen; if it is no
+longer the total, the answer is `409` with the new quote.
+
 ## Catalogue
 
 Generated from the site's own product list, never scraped from the pages:

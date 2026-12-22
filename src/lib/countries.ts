@@ -46,7 +46,8 @@ export const COUNTRIES: Country[] = [
   { code: 'ES', sl: 'Španija', en: 'Spain', zh: '西班牙', eu: true },
   { code: 'SE', sl: 'Švedska', en: 'Sweden', zh: '瑞典', eu: true },
   // Outside the EU: exempt from Slovenian VAT, but only once proof of exit is
-  // on file — which is why these orders stop for a person to look at.
+  // on file — which is why these orders stop for a person to look at. China is
+  // not here: buyers there are supplied from the factory (owner, 2026-12-22).
   { code: 'CH', sl: 'Švica', en: 'Switzerland', zh: '瑞士', eu: false },
   { code: 'GB', sl: 'Združeno kraljestvo', en: 'United Kingdom', zh: '英国', eu: false },
   { code: 'NO', sl: 'Norveška', en: 'Norway', zh: '挪威', eu: false },
@@ -57,7 +58,6 @@ export const COUNTRIES: Country[] = [
   { code: 'CA', sl: 'Kanada', en: 'Canada', zh: '加拿大', eu: false },
   { code: 'AE', sl: 'Združeni arabski emirati', en: 'United Arab Emirates', zh: '阿联酋', eu: false },
   { code: 'IN', sl: 'Indija', en: 'India', zh: '印度', eu: false },
-  { code: 'CN', sl: 'Kitajska', en: 'China', zh: '中国', eu: false },
   { code: 'JP', sl: 'Japonska', en: 'Japan', zh: '日本', eu: false },
   { code: 'KR', sl: 'Južna Koreja', en: 'South Korea', zh: '韩国', eu: false },
   { code: 'SG', sl: 'Singapur', en: 'Singapore', zh: '新加坡', eu: false },

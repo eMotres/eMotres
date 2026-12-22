@@ -1,63 +1,80 @@
 'use client';
-import type { Locale } from '@/i18n/locales';
-
-// How many motors are on the shelf, on a product page.
-//
-// The owner took the lead-time promise off these pages on 2026-12-21 and asked
-// for the stock count instead. Two rules follow from where that number comes
-// from — the ERP, and nowhere else:
-//
-//   * a quantity is printed only when it is above zero. The ERP has no goods
-//     booked in yet, and sales open as soon as the factory ships, so "0 in
-//     stock" would be both true and useless: it would talk a customer out of
-//     an order we are happy to take.
-//   * "the ERP did not answer" is not "nothing in stock". The service sends
-//     null for that, and null prints nothing at all.
-//
-// The site is a static export, so this is read in the browser; until it
-// arrives, and whenever it says nothing, the page simply has no such line.
-
 import { useEffect, useState } from 'react';
 
-import { SHOP_API } from '@/lib/shopApi';
+import type { Locale } from '@/i18n/locales';
+import { useStock } from '@/lib/stock';
 
-interface StockRow {
+// How many motors are on the shelf and, when there are none, when we expect
+// them (owner, 2026-12-21 and 2026-12-22).
+//
+//   * The quantity comes from the ERP and nowhere else, and is printed only
+//     above zero.
+//   * "The ERP did not answer" is not "nothing in stock": then no quantity and
+//     no "out of stock" is claimed.
+//   * An expected date that has passed is not printed. A promise nobody has
+//     renewed is worse than none.
+
+const DATE_LOCALE: Record<Locale, string> = { en: 'en-GB', sl: 'sl-SI', zh: 'zh-CN' };
+
+const text = {
+  en: {
+    count: (n: number) => `${n} in stock`,
+    none: 'Out of stock',
+    expected: (d: string) => `Next motors expected after ${d}`,
+  },
+  sl: {
+    count: (n: number) => `Na zalogi: ${n}`,
+    none: 'Ni na zalogi',
+    expected: (d: string) => `Nove motorje pričakujemo po ${d}`,
+  },
+  zh: {
+    count: (n: number) => `现货 ${n} 台`,
+    none: '暂时缺货',
+    expected: (d: string) => `预计 ${d}之后到货`,
+  },
+} as const;
+
+export default function StockLine({
+  sku,
+  expectedAfter,
+  locale = 'en',
+}: {
   sku: string;
-  onHand: number | null;
-}
-
-export default function StockLine({ sku, locale = 'en' }: { sku: string; locale?: Locale }) {
-  const [onHand, setOnHand] = useState<number | null>(null);
-
+  /** ISO date, from the product; see `expectedAfter` in products.ts. */
+  expectedAfter?: string;
+  locale?: Locale;
+}) {
+  const stock = useStock(sku);
+  // Today is known only in the browser: the page itself was built some days ago.
+  const [ahead, setAhead] = useState(false);
   useEffect(() => {
-    let cancelled = false;
-    fetch(`${SHOP_API}/stock`, { headers: { Accept: 'application/json' } })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: { items?: StockRow[] } | null) => {
-        if (cancelled || !data?.items) return;
-        const row = data.items.find((i) => i.sku === sku);
-        setOnHand(typeof row?.onHand === 'number' ? row.onHand : null);
-      })
-      .catch(() => {
-        /* No answer is not zero: leave the line off the page. */
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setAhead(!!expectedAfter && new Date().toISOString().slice(0, 10) <= expectedAfter);
+  }, [expectedAfter]);
+
+  const s = text[locale];
+  const inStock = (stock?.onHand ?? 0) >= 1;
+  const parts: string[] = [];
+  if (inStock) parts.push(s.count(stock!.onHand!));
+  else {
+    if (stock?.onHand === 0) parts.push(s.none);
+    if (ahead && expectedAfter) {
+      const date = new Date(`${expectedAfter}T12:00:00Z`).toLocaleDateString(DATE_LOCALE[locale], {
+        // Slovenian in figures: a month name would have to be declined after "po".
+        day: 'numeric', month: locale === 'sl' ? 'numeric' : 'long', year: 'numeric', timeZone: 'UTC',
       });
-    return () => {
-      cancelled = true;
-    };
-  }, [sku]);
-
-  if (onHand === null || onHand < 1) return null;
-
-  const count = Math.floor(onHand);
-  const text =
-    locale === 'zh'
-      ? `现货 ${count} 台`
-      : locale === 'sl' ? `Na zalogi: ${count}` : `${count} in stock${count === 1 ? '' : ''}`;
+      parts.push(s.expected(date));
+    }
+  }
+  if (parts.length === 0) return null;
 
   return (
     <div className="flex items-center gap-2 mt-4">
-      <span className="w-2 h-2 rounded-full bg-green-500 inline-block" aria-hidden="true"></span>
-      <span className="text-sm text-text-secondary">{text}</span>
+      <span
+        className={`w-2 h-2 rounded-full inline-block shrink-0 ${inStock ? 'bg-green-500' : 'bg-amber-500'}`}
+        aria-hidden="true"
+      />
+      <span className="text-sm text-text-secondary">{parts.join(' · ')}</span>
     </div>
   );
 }

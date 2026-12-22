@@ -20,10 +20,9 @@ const supportLinks = [
   { en: '/get-a-quote', key: 'getQuote' },
   { en: '/terms-conditions', key: 'terms' },
   { en: '/delivery-returns', key: 'delivery' },
-  // ZVPot-1 art. 138.a: the withdrawal function has to be permanently
-  // available throughout the withdrawal period, plainly labelled, and
-  // somewhere visible. The footer is on every page of the site.
-  { en: '/withdraw', key: 'withdraw' },
+  // The shop sells to companies only (owner, 2026-12-22). If it ever sells to
+  // consumers again, '/withdraw' has to come back here: ZVPot-1 art. 138.a wants
+  // the withdrawal function permanently available and plainly visible.
   { en: '/privacy-policy', key: 'privacy' },
 ] as const;
 

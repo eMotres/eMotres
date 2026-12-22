@@ -5,7 +5,7 @@ import { localePath } from '@/i18n/locales';
 import Link from 'next/link';
 import type { Locale } from '@/i18n/dictionaries';
 import { useCart } from '@/lib/cart';
-import { SHOP_ONLINE } from '@/lib/store';
+import { shopOpenIn } from '@/lib/store';
 
 const label = { en: 'Cart', sl: 'Košarica', zh: '购物车' } as const;
 
@@ -24,7 +24,7 @@ export default function CartLink({
 }) {
   const { count, ready } = useCart();
 
-  if (!SHOP_ONLINE) return null;
+  if (!shopOpenIn(locale)) return null;
 
   return (
     <Link

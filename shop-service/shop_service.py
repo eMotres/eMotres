@@ -18,6 +18,7 @@ reports/shop-implementation-plan-2026-12-21.md.
 
 from __future__ import annotations
 
+import hmac
 import json
 import logging
 import os
@@ -77,6 +78,33 @@ SHIPMENT_WATCH_DAYS = int(os.environ.get("SHIPMENT_WATCH_DAYS", "180"))
 OUTBOX_MAX_ATTEMPTS = int(os.environ.get("OUTBOX_MAX_ATTEMPTS", "400"))
 # How often to ask Revolut about payments that are still open.
 PAYMENT_INTERVAL = float(os.environ.get("PAYMENT_INTERVAL", "30"))
+
+def _flag(name: str) -> bool:
+    return os.environ.get(name, "").strip().lower() in ("1", "true", "yes")
+
+
+# --- Who may buy (owner, 2026-12-22: companies only) -----------------------
+# Off until somebody decides to sell to private persons as well: that brings
+# back the consumer law, the EU-wide EUR 10,000 limit and WEEE registration.
+SELL_TO_CONSUMERS = _flag("SELL_TO_CONSUMERS")
+
+# A second lock besides the empty shelf. The first motors booked into the ERP
+# must not open the shop by themselves: the terms, the carrier's live key and
+# the packaging contract have to be ready first.
+ORDERS_OPEN = _flag("ORDERS_OPEN")
+
+# EU countries where MOTRES is registered as a packaging producer. Elsewhere in
+# the EU it is the producer for a buyer who uses the motor or builds it in, so a
+# person confirms such an order. A reseller carries that duty itself
+# (Regulation (EU) 2025/40, art. 3(1)(15)).
+PACKAGING_COUNTRIES = {
+    c.strip().upper() for c in os.environ.get("PACKAGING_COUNTRIES", "SI").split(",") if c.strip()
+}
+
+PURPOSES = ("integration", "resale", "own-use")
+
+# Who confirms or declines an order that needs a person.
+STAFF_MAIL = os.environ.get("SHOP_STAFF_MAIL", "sales@emotres.com").strip()
 
 # --- Single sign-on with AeroStator ---------------------------------------
 # The owner's rule (2026-12-21): a customer who is signed in to aerostator.com
@@ -290,6 +318,11 @@ CREATE TABLE IF NOT EXISTS orders (
     shipping_net_cents INTEGER NOT NULL DEFAULT 0,
     shipping_vat_cents INTEGER NOT NULL DEFAULT 0,
     erp_order_id  TEXT,
+    -- An order a person has to confirm first: the key in the mail to sales, the
+    -- ERP hand-off that waits with it, and when it was confirmed.
+    staff_key     TEXT,
+    held_payload  TEXT,
+    confirmed_at  TEXT,
     created_at    TEXT NOT NULL,
     updated_at    TEXT NOT NULL
 );
@@ -414,6 +447,9 @@ def init_db() -> None:
             ("shipping_service", "TEXT"),
             ("shipping_net_cents", "INTEGER NOT NULL DEFAULT 0"),
             ("shipping_vat_cents", "INTEGER NOT NULL DEFAULT 0"),
+            ("staff_key", "TEXT"),
+            ("held_payload", "TEXT"),
+            ("confirmed_at", "TEXT"),
         ):
             if column not in have:
                 conn.execute(f"ALTER TABLE orders ADD COLUMN {column} {ddl}")
@@ -522,7 +558,7 @@ def last_stock_seen(sku: str) -> tuple[float, float] | None:
 
 # An order holds its motors until the courier has them; from then on the ERP's
 # own count no longer includes them.
-HOLDING_STATUSES = ("awaiting_payment", "paid", "in_production")
+HOLDING_STATUSES = ("awaiting_confirmation", "awaiting_payment", "paid", "in_production")
 
 
 def promised(sku: str, conn: sqlite3.Connection) -> int:
@@ -764,6 +800,30 @@ def _validated_lines(raw_lines: object) -> list[tuple[dict, int]]:
     return out
 
 
+def company_blocker(country: str, vat_check: dict, validated: bool | None) -> str | None:
+    """Why this buyer is not yet a company we can sell to online, or None.
+
+    Inside the EU a VIES-valid number is the proof. Outside it there is no such
+    register, so the order names the company's registration number and a person
+    looks at it."""
+    if country not in EU_COUNTRIES or validated:
+        return None
+    return {
+        "not-provided": "vat-id-required",
+        "unverified": "vat-id-unverified",
+        # Valid, but not in the country the goods go to.
+        "valid": "manual-review",
+    }.get(vat_check["status"], "vat-id-invalid")
+
+
+def confirmation_reasons(country: str, purpose: str) -> list[str]:
+    if country not in EU_COUNTRIES:
+        return ["export"]
+    if purpose in PURPOSES and purpose != "resale" and country not in PACKAGING_COUNTRIES:
+        return ["packaging"]
+    return []
+
+
 def build_quote(data: dict, fresh_stock: bool = False) -> dict:
     """Price a cart. Creates nothing: no order, no reservation, no payment."""
     country = str(data.get("destinationCountry", "")).strip()
@@ -831,10 +891,21 @@ def build_quote(data: dict, fresh_stock: bool = False) -> dict:
         )
 
     blockers = []
+    confirmation: list[str] = []
+    if not ORDERS_OPEN:
+        blockers.append("not-open")
     if rate_bp is None:
         blockers.append("vat-undetermined")
-    if treatment.get("requiresManualReview"):
-        blockers.append("manual-review")
+    if customer_type == "business":
+        blocker = company_blocker(country.upper(), vat_check, vat_id_validated)
+        if blocker:
+            blockers.append(blocker)
+        confirmation = confirmation_reasons(country.upper(), str(data.get("purpose") or ""))
+    else:
+        if not SELL_TO_CONSUMERS:
+            blockers.append("companies-only")
+        if treatment.get("requiresManualReview"):
+            blockers.append("manual-review")
     with connect() as conn:
         short = out_of_stock(priced, conn)
     if short:
@@ -909,6 +980,9 @@ def build_quote(data: dict, fresh_stock: bool = False) -> dict:
         "payable": not blockers,
         "blockers": blockers,
         "outOfStock": short,
+        # Not a refusal: the order can be placed, but nobody pays before a
+        # person has confirmed it.
+        "needsConfirmation": confirmation,
     }
 
 
@@ -925,6 +999,33 @@ def normalise_phone(raw: object) -> str:
     if not PHONE_RE.match(phone):
         raise Invalid("a phone number with the country code is required, e.g. +386 40 123 456")
     return phone
+
+
+def _text(value: object, limit: int = 300) -> str:
+    return " ".join(str(value or "").split())[:limit]
+
+
+def company_details(data: dict, customer: dict, quote: dict) -> dict:
+    """What a company tells us about itself and the purchase, checked."""
+    country = str(data.get("destinationCountry", "")).strip().upper()
+    details = {
+        "company": _text(customer.get("company")),
+        "registrationNumber": _text(customer.get("registrationNumber"), 64),
+        "purpose": str(data.get("purpose") or "").strip(),
+        "application": _text(customer.get("application"), 1000),
+        "declaration": data.get("businessDeclaration") is True,
+    }
+    if len(details["company"]) < 2:
+        raise Invalid("a company name is required")
+    if country not in EU_COUNTRIES and len(details["registrationNumber"]) < 3:
+        raise Invalid("a company registration number is required")
+    if details["purpose"] not in PURPOSES:
+        raise Invalid("say what the motors are for")
+    if quote["needsConfirmation"] and len(details["application"]) < 3:
+        raise Invalid("say in what product or machine the motors will be used")
+    if not details["declaration"]:
+        raise Invalid("confirm that you order for the company")
+    return details
 
 
 def _reference() -> str:
@@ -993,9 +1094,10 @@ def create_order(data: dict, identity: dict | None = None) -> dict:
         quote = build_quote(data, fresh_stock=True)
         if not quote["payable"]:
             raise Invalid("this cart cannot be ordered online: " + ", ".join(quote["blockers"]))
+        if customer["customerType"] == "business":
+            customer.update(company_details(data, customer, quote))
         # An order binds the buyer to the total they saw, and to no other.
-        agreed = data.get("agreedGrossCents")
-        if agreed is not None and agreed != quote["grossCents"]:
+        if data.get("agreedGrossCents") != quote["grossCents"]:
             raise PriceChanged(quote)
 
     with connect() as conn:
@@ -1017,16 +1119,31 @@ def create_order(data: dict, identity: dict | None = None) -> dict:
         reference = _reference()
         token = uuid.uuid4().hex
         stamp = now_iso()
+        held = bool(quote["needsConfirmation"])
+        # The quote knows what was bought; the ERP also has to know WHO bought
+        # it, or it cannot open a customer card, address a delivery note or
+        # raise an invoice. Send the buyer with the order.
+        for_erp = {
+            "reference": reference,
+            "createdAt": stamp,
+            "customerType": customer["customerType"],
+            "customer": customer,
+            **quote,
+        }
         cur = conn.execute(
-            """INSERT INTO orders (reference, access_token, request_id, status, currency,
+            """INSERT INTO orders (reference, access_token, request_id, status,
+                                   staff_key, held_payload, currency,
                                    customer, vat_treatment, net_cents, vat_cents, gross_cents,
                                    shipping_service, shipping_net_cents, shipping_vat_cents,
                                    created_at, updated_at)
-               VALUES (?, ?, ?, 'awaiting_payment', 'EUR', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+               VALUES (?, ?, ?, ?, ?, ?, 'EUR', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (
                 reference,
                 token,
                 request_id,
+                "awaiting_confirmation" if held else "awaiting_payment",
+                uuid.uuid4().hex if held else None,
+                json.dumps(for_erp, ensure_ascii=False) if held else None,
                 json.dumps(customer, ensure_ascii=False),
                 json.dumps(quote["vatTreatment"], ensure_ascii=False),
                 quote["netCents"],
@@ -1056,32 +1173,60 @@ def create_order(data: dict, identity: dict | None = None) -> dict:
                     line["grossCents"],
                 ),
             )
-        # The quote knows what was bought; the ERP also has to know WHO bought
-        # it, or it cannot open a customer card, address a delivery note or
-        # raise an invoice. Send the buyer with the order.
-        enqueue(
-            conn,
-            order_id,
-            "order.created",
-            {
-                "reference": reference,
-                "createdAt": stamp,
-                "customerType": customer["customerType"],
-                "customer": customer,
-                **quote,
-            },
-        )
-        # The confirmation is queued, not sent inline: a slow or unreachable
-        # mail server must not fail an order that is already recorded.
-        enqueue(
-            conn,
-            order_id,
-            "order.confirmation",
-            {"reference": reference, "token": token, "email": email,
-             "locale": str(customer.get("locale") or "en")},
-        )
+        # Mails are queued, not sent inline: a slow or unreachable mail server
+        # must not fail an order that is already recorded.
+        mail = {"reference": reference, "token": token, "email": email,
+                "locale": str(customer.get("locale") or "en")}
+        if held:
+            # Nothing reaches the ERP and nobody pays until sales has said yes.
+            enqueue(conn, order_id, "request.received", mail)
+            enqueue(conn, order_id, "request.staff", {"reference": reference})
+        else:
+            enqueue(conn, order_id, "order.created", for_erp)
+            enqueue(conn, order_id, "order.confirmation", mail)
 
     return {"reference": reference, "accessToken": token, "replay": False}
+
+
+def staff_order(reference: str, key: str) -> sqlite3.Row | None:
+    """The order behind the link in the mail to sales, or None."""
+    with connect() as conn:
+        row = conn.execute(
+            "SELECT * FROM orders WHERE reference = ?", (reference,)).fetchone()
+    if row is None or not row["staff_key"] or not hmac.compare_digest(
+            row["staff_key"].encode(), key.encode()):
+        return None
+    return row
+
+
+def decide_order(reference: str, key: str, accept: bool, reason: str = "") -> str | None:
+    """Confirm or decline a held order. Returns its status; None = not found.
+
+    Only the first decision counts, so a second click changes nothing."""
+    row = staff_order(reference, key)
+    if row is None:
+        return None
+    stamp = now_iso()
+    with connect() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        changed = conn.execute(
+            "UPDATE orders SET status = ?, confirmed_at = ?, held_payload = NULL, updated_at = ?"
+            " WHERE id = ? AND status = 'awaiting_confirmation'",
+            ("awaiting_payment" if accept else "cancelled",
+             stamp if accept else None, stamp, row["id"]),
+        ).rowcount
+        if changed:
+            customer = json.loads(row["customer"])
+            mail = {"reference": reference, "token": row["access_token"],
+                    "email": customer["email"], "locale": str(customer.get("locale") or "en")}
+            if accept:
+                enqueue(conn, row["id"], "order.created", json.loads(row["held_payload"]))
+                enqueue(conn, row["id"], "order.confirmation", mail)
+            else:
+                enqueue(conn, row["id"], "request.declined", {**mail, "reason": reason[:1000]})
+            log.info("order %s %s by sales", reference, "confirmed" if accept else "declined")
+        return conn.execute(
+            "SELECT status FROM orders WHERE id = ?", (row["id"],)).fetchone()["status"]
 
 
 def enqueue(conn: sqlite3.Connection, order_id: int, kind: str, payload: dict,
@@ -1153,6 +1298,8 @@ def get_order(reference: str, token: str) -> dict | None:
         },
         "vatTreatment": json.loads(row["vat_treatment"]),
         "createdAt": row["created_at"],
+        # The proforma is dated, and its price guaranteed, from here.
+        "confirmedAt": row["confirmed_at"],
         "payment": {
             # After a payment that did not match, a person sorts it out first.
             "canPayByCard": card_payable(row)
@@ -1206,7 +1353,8 @@ def card_payable(order: sqlite3.Row) -> bool:
     if not revolut.configured() or order["status"] != "awaiting_payment":
         return False
     # The proforma promises its price for this long and no longer.
-    age = datetime.now(timezone.utc) - datetime.fromisoformat(order["created_at"])
+    age = datetime.now(timezone.utc) - datetime.fromisoformat(
+        order["confirmed_at"] or order["created_at"])
     return age <= timedelta(days=documents.PROFORMA_VALID_DAYS)
 
 
@@ -1492,7 +1640,8 @@ def record_withdrawal(data: dict) -> dict:
         # Only the receipt carries the access token, and only because it has to
         # read the order back. The token is the customer's key to their own
         # order: it has no business in a record the ERP keeps for years.
-        enqueue(conn, row["id"], "order.withdrawn", payload)
+        if row["status"] != "awaiting_confirmation":  # the ERP has not seen that one
+            enqueue(conn, row["id"], "order.withdrawn", payload)
         enqueue(conn, row["id"], "withdrawal.receipt",
                 {**payload, "token": row["access_token"]})
 
@@ -1548,6 +1697,10 @@ def push_event(row: sqlite3.Row) -> str | None:
             erp_call("POST", "/sales-orders", payload)
         elif row["kind"] == "order.confirmation":
             return send_confirmation(payload)
+        elif row["kind"] in ("request.received", "request.declined"):
+            return send_request_mail(row["kind"], payload)
+        elif row["kind"] == "request.staff":
+            return send_staff_mail(payload)
         elif row["kind"] == "order.withdrawn":
             erp_call("POST", "/sales-order-withdrawals", payload)
         elif row["kind"] == "withdrawal.receipt":
@@ -1605,6 +1758,47 @@ def send_confirmation(payload: dict) -> str | None:
     )
     try:
         mailer.send(payload["email"], subject, text, html_body)
+    except mailer.MailError as exc:
+        return f"mail: {exc}"
+    return None
+
+
+def send_request_mail(kind: str, payload: dict) -> str | None:
+    """Tell the buyer that sales is looking at the order, or has declined it."""
+    if not mailer.configured():
+        log.warning("order %s: %s mail NOT sent, mail is %s",
+                    payload.get("reference"), kind, mailer.describe())
+        return None
+    order = get_order(payload["reference"], payload["token"])
+    if order is None:
+        log.error("order %s vanished before its %s mail", payload.get("reference"), kind)
+        return None
+    try:
+        mailer.send(payload["email"], *documents.request_email(
+            order, payload.get("locale", "en"), payload["token"],
+            declined=kind == "request.declined", reason=payload.get("reason", ""),
+            title_for=catalogue_title))
+    except mailer.MailError as exc:
+        return f"mail: {exc}"
+    return None
+
+
+def send_staff_mail(payload: dict) -> str | None:
+    """Ask sales to confirm or decline a held order."""
+    if not mailer.configured():
+        log.error("order %s WAITS FOR SALES and nobody was told, mail is %s",
+                  payload.get("reference"), mailer.describe())
+        return None
+    with connect() as conn:
+        row = conn.execute("SELECT * FROM orders WHERE reference = ?",
+                           (payload["reference"],)).fetchone()
+    if row is None or row["status"] != "awaiting_confirmation":
+        return None
+    link = (f"{documents.SITE_URL}/api/shop/staff/orders/{row['reference']}"
+            f"?key={row['staff_key']}")
+    try:
+        mailer.send(STAFF_MAIL, *documents.staff_email(
+            get_order(row["reference"], row["access_token"]), link), bcc=False)
     except mailer.MailError as exc:
         return f"mail: {exc}"
     return None
@@ -1849,6 +2043,7 @@ class ShopHandler(BaseHTTPRequestHandler):
         # A document addressed to one person, reachable only with their token.
         self.send_header("Cache-Control", "private, no-store")
         self.send_header("X-Robots-Tag", "noindex, nofollow")
+        self.send_header("Referrer-Policy", "no-referrer")
         self._cors()
         self.end_headers()
         self.wfile.write(raw)
@@ -1866,6 +2061,24 @@ class ShopHandler(BaseHTTPRequestHandler):
             return json.loads(self.rfile.read(length))
         except ValueError:
             raise Invalid("body is not valid JSON") from None
+
+    def _read_form(self) -> dict:
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            raise Invalid("bad Content-Length") from None
+        if not 0 < length <= MAX_BODY_BYTES:
+            raise Invalid("bad body")
+        fields = urllib.parse.parse_qs(self.rfile.read(length).decode("utf-8", "replace"))
+        return {k: v[0] for k, v in fields.items()}
+
+    def _staff_page(self, reference: str, key: str) -> None:
+        row = staff_order(reference, key)
+        if row is None:
+            self._send(404, {"error": "not found"})
+            return
+        self._send_html(200, documents.staff_page(
+            get_order(reference, row["access_token"]), key))
 
     # -- routes -----------------------------------------------------------
     def do_OPTIONS(self) -> None:  # noqa: N802
@@ -1888,6 +2101,8 @@ class ShopHandler(BaseHTTPRequestHandler):
                 "mail": mailer.describe(),
                 "bankDetails": documents.bank_configured(),
                 "cardPayments": revolut.configured(),
+                "ordersOpen": ORDERS_OPEN,
+                "sellsToConsumers": SELL_TO_CONSUMERS,
             })
             return
 
@@ -1904,7 +2119,7 @@ class ShopHandler(BaseHTTPRequestHandler):
 
         if path == "/api/shop/stock":
             CATALOGUE.reload()
-            self._send(200, {"items": stock_view()})
+            self._send(200, {"items": stock_view(), "ordersOpen": ORDERS_OPEN})
             return
 
         if path == "/api/shop/catalogue":
@@ -1920,10 +2135,16 @@ class ShopHandler(BaseHTTPRequestHandler):
             token = (query.get("token") or [""])[0]
             lang = (query.get("lang") or ["en"])[0]
             order = get_order(reference, token)
-            if order is None:
+            # Before sales has confirmed there is nothing to pay.
+            if order is None or order["status"] == "awaiting_confirmation":
                 self._send(404, {"error": "not found"})
                 return
             self._send_html(200, documents.proforma_html(order, lang, catalogue_title))
+            return
+
+        if path.startswith("/api/shop/staff/orders/"):
+            self._staff_page(path.rsplit("/", 1)[-1],
+                             (urllib.parse.parse_qs(query).get("key") or [""])[0])
             return
 
         if path.startswith("/api/shop/orders/"):
@@ -1946,6 +2167,16 @@ class ShopHandler(BaseHTTPRequestHandler):
         try:
             if path == "/api/shop/quote":
                 self._send(200, build_quote(self._read_json()))
+                return
+            if path.startswith("/api/shop/staff/orders/"):
+                form = self._read_form()
+                reference = path.rsplit("/", 1)[-1]
+                key = form.get("key", "")
+                if form.get("decision") in ("confirm", "decline"):
+                    decide_order(reference, key, form["decision"] == "confirm",
+                                 _text(form.get("reason"), 1000))
+                    run_outbox_once()
+                self._staff_page(reference, key)
                 return
             if path == "/api/shop/withdrawals":
                 result = record_withdrawal(self._read_json())

@@ -29,6 +29,12 @@ const t = {
     checking: 'We are waiting for the bank to confirm your payment. This page updates by itself. Please do not pay twice.',
     thanksPaid: 'Thank you, your payment has arrived.',
     nextPaid: 'We have sent you a confirmation by e-mail. The tax invoice follows separately.',
+    thanksHeld: 'Thank you. We have received your order request.',
+    nextHeld: 'Please do not pay yet. Our sales team checks the request and e-mails you the proforma invoice, usually within two working days.',
+    thanksDeclined: 'We could not accept this order.',
+    nextDeclined: 'Nothing is due. We have written to you by e-mail.',
+    cancelAsked: 'You asked us to cancel this order on',
+    cancelRequest: 'Ask us to cancel this order',
     reference: 'Order reference',
     status: 'Status',
     placed: 'Placed',
@@ -60,6 +66,7 @@ const t = {
     none: 'No order to show. Open the link from your confirmation e-mail.',
     shop: 'Back to motors',
     statuses: {
+      awaiting_confirmation: 'Waiting for our confirmation',
       awaiting_payment: 'Recorded — awaiting payment',
       paid: 'Paid',
       in_production: 'In production',
@@ -81,6 +88,12 @@ const t = {
   "checking": "Čakamo, da banka potrdi vaše plačilo. Ta stran se osvežuje samodejno. Prosimo, ne plačajte dvakrat.",
   "thanksPaid": "Hvala, vaše plačilo smo prejeli.",
   "nextPaid": "Potrditev smo vam poslali po e-pošti. Račun boste prejeli ločeno.",
+  "thanksHeld": "Hvala. Prejeli smo vaše povpraševanje za naročilo.",
+  "nextHeld": "Prosimo, da še ne plačate. Naša prodaja povpraševanje pregleda in vam po e-pošti pošlje predračun, običajno v dveh delovnih dneh.",
+  "thanksDeclined": "Tega naročila nismo mogli sprejeti.",
+  "nextDeclined": "Plačati vam ni treba ničesar. Pisali smo vam po e-pošti.",
+  "cancelAsked": "Za preklic tega naročila ste nas prosili dne",
+  "cancelRequest": "Prosite nas za preklic naročila",
   "reference": "Številka naročila",
   "status": "Stanje",
   "placed": "Oddano",
@@ -112,6 +125,7 @@ const t = {
   "none": "Ni naročila za prikaz. Odprite povezavo v potrditvenem e-poštnem sporočilu.",
   "shop": "Nazaj na motorje",
   "statuses": {
+    "awaiting_confirmation": "Čaka na našo potrditev",
     "awaiting_payment": "Evidentirano — čaka na plačilo",
     "paid": "Plačano",
     "in_production": "V proizvodnji",
@@ -133,6 +147,12 @@ const t = {
     checking: '正在等待银行确认您的付款，本页面会自动更新。请勿重复付款。',
     thanksPaid: '谢谢，我们已收到您的付款。',
     nextPaid: '确认邮件已发送给您，正式发票将另行发送。',
+    thanksHeld: '谢谢，我们已收到您的订购申请。',
+    nextHeld: '请暂勿付款。销售人员审核后会通过邮件向您发送形式发票，通常在两个工作日内。',
+    thanksDeclined: '我们无法接受此订单。',
+    nextDeclined: '您无需支付任何款项。我们已通过邮件通知您。',
+    cancelAsked: '您已于以下时间申请取消此订单：',
+    cancelRequest: '申请取消此订单',
     reference: '订单编号',
     status: '状态',
     placed: '下单时间',
@@ -164,6 +184,7 @@ const t = {
     none: '暂无可显示的订单。请打开确认邮件中的链接。',
     shop: '返回电机列表',
     statuses: {
+      awaiting_confirmation: '等待我们确认',
       awaiting_payment: '已记录 —— 等待付款',
       paid: '已付款',
       in_production: '生产中',
@@ -301,6 +322,11 @@ export default function OrderStatusView({ locale = 'en' }: { locale?: Locale }) 
 
   const onItsWay = order.status === 'shipped' || order.status === 'delivered';
   const paid = order.payment.paidAt !== null;
+  const held = order.status === 'awaiting_confirmation';
+  const declined = order.status === 'cancelled';
+  const company = order.customer?.customerType === 'business';
+  // A company's request to cancel does not end the contract by itself.
+  const ended = (order.withdrawal !== null && order.withdrawal.statutory) || declined;
 
   return (
     <div className="space-y-6">
@@ -308,14 +334,18 @@ export default function OrderStatusView({ locale = 'en' }: { locale?: Locale }) 
           them at payment instructions: the contract is over. */}
       <div
         className={
-          order.withdrawal
+          ended
             ? 'rounded-xl border border-surface-tertiary bg-surface-secondary p-5'
             : 'rounded-xl border border-green-200 bg-green-50 p-5'
         }
       >
-        <p className={order.withdrawal ? 'font-bold text-text-primary' : 'font-bold text-green-900'}>
-          {order.withdrawal
+        <p className={ended ? 'font-bold text-text-primary' : 'font-bold text-green-900'}>
+          {declined
+            ? s.thanksDeclined
+            : ended
             ? s.thanksWithdrawn
+            : held
+            ? s.thanksHeld
             : order.status === 'delivered'
               ? s.thanksDelivered
               : onItsWay
@@ -325,10 +355,14 @@ export default function OrderStatusView({ locale = 'en' }: { locale?: Locale }) 
                   : s.thanks}
         </p>
         {/* Once the parcel has left, "nothing has been charged" is no longer true. */}
-        {(order.withdrawal || !onItsWay) && (
-          <p className={order.withdrawal ? 'text-sm text-text-secondary mt-1' : 'text-sm text-green-900 mt-1'}>
-            {order.withdrawal
+        {(ended || !onItsWay) && (
+          <p className={ended ? 'text-sm text-text-secondary mt-1' : 'text-sm text-green-900 mt-1'}>
+            {declined
+              ? s.nextDeclined
+              : ended
               ? s.nextWithdrawn
+              : held
+              ? s.nextHeld
               : paid
                 ? s.nextPaid
                 : confirming
@@ -447,10 +481,10 @@ export default function OrderStatusView({ locale = 'en' }: { locale?: Locale }) 
             whole withdrawal period. Shown plainly, not buried in a menu. */}
         {order.withdrawal ? (
           <p className="mt-4 text-sm text-text-secondary">
-            {s.withdrawn}{' '}
+            {order.withdrawal.statutory ? s.withdrawn : s.cancelAsked}{' '}
             <strong>{order.withdrawal.submittedAt.replace('T', ' ').slice(0, 19)} UTC</strong>
           </p>
-        ) : (
+        ) : declined ? null : (
           <p className="mt-4">
             <Link
               href={`${localePath('', locale)}/withdraw/?ref=${encodeURIComponent(
@@ -458,19 +492,19 @@ export default function OrderStatusView({ locale = 'en' }: { locale?: Locale }) 
               )}&token=${encodeURIComponent(tokenParam || tokenFor(order.reference) || '')}`}
               className="text-sm text-brand hover:underline"
             >
-              {s.withdraw} →
+              {company ? s.cancelRequest : s.withdraw} →
             </Link>
           </p>
         )}
 
-        <a
+        {!held && !declined && <a
           href={proformaUrl(order.reference, tokenParam || tokenFor(order.reference) || '', locale)}
           target="_blank"
           rel="noopener"
           className="inline-block mt-4 font-semibold text-brand hover:underline"
         >
           {s.proforma} →
-        </a>
+        </a>}
       </div>
 
       <Link href={`${prefix}/shop/`} className="inline-block text-brand font-semibold hover:underline">

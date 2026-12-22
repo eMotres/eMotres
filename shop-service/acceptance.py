@@ -76,12 +76,23 @@ def eur(cents):
     return f"€{cents / 100:.2f}"
 
 
-def cart(country="SI", postcode="1000", city="Ljubljana", kind="consumer",
-         vat_id=None, qty=1, sku=SKU):
+def place(body, expect=201, **changes):
+    """Place an order the way the checkout does: with the total it was shown."""
+    total = http("POST", f"{BASE}/quote", body)["grossCents"]
+    return http("POST", f"{BASE}/orders", {
+        "agreedGrossCents": total, "businessDeclaration": True, **body, **changes}, expect=expect)
+
+
+VAT_IDS = {"SI": "SI22399933", "DE": "DE123456789", "AT": "ATU12345678"}
+
+
+def cart(country="SI", postcode="1000", city="Ljubljana", kind="business",
+         vat_id=None, qty=1, sku=SKU, purpose="resale"):
+    vat_id = VAT_IDS.get(country) if vat_id is None else vat_id
     body = {
         "lines": [{"sku": sku, "quantity": qty}],
         "destinationCountry": country, "destinationPostcode": postcode,
-        "destinationCity": city, "customerType": kind,
+        "destinationCity": city, "customerType": kind, "purpose": purpose,
     }
     if vat_id:
         body["vatId"] = vat_id
@@ -91,6 +102,8 @@ def cart(country="SI", postcode="1000", city="Ljubljana", kind="consumer",
 def customer(email="acceptance@example.com", locale="en", **extra):
     return {
         "email": email, "name": "Acceptance Buyer", "locale": locale,
+        "company": "Acceptance d.o.o.", "registrationNumber": "1234567",
+        "application": "survey drone",
         "phone": "+386 40 123 456",
         "address": {"line1": "Kotnikova ulica 34", "postcode": "1000",
                     "city": "Ljubljana", "country": "SI"},
@@ -123,7 +136,7 @@ def main():
     check("it carries a Chinese title", bool(skus[SKU].get("titleZh")),
           str(skus[SKU].get("titleZh")))
 
-    print("\n=== 3. what a Slovenian consumer is charged ===")
+    print("\n=== 3. what a Slovenian company is charged ===")
     q = http("POST", f"{BASE}/quote", cart())
     check("goods are €100.00 net", q["netCents"] - q["shipping"]["netCents"] == 10000,
           eur(q["netCents"] - q["shipping"]["netCents"]))
@@ -136,9 +149,9 @@ def main():
     check("it can be ordered", q["payable"] is True, str(q["blockers"]))
 
     print("\n=== 4. VAT across the border ===")
-    de = http("POST", f"{BASE}/quote", cart(country="DE", postcode="10115", city="Berlin"))
-    check("a German consumer still pays Slovenian VAT (under the threshold)",
-          de["vatTreatment"]["rateBp"] == 2200, de["vatTreatment"]["kind"])
+    private = http("POST", f"{BASE}/quote", cart(kind="consumer"))
+    check("a private person cannot buy", private["blockers"] == ["companies-only"],
+          str(private["blockers"]))
 
     biz = http("POST", f"{BASE}/quote",
                cart(country="DE", postcode="10115", city="Berlin",
@@ -153,20 +166,37 @@ def main():
     liar = http("POST", f"{BASE}/quote",
                 cart(country="DE", postcode="10115", city="Berlin",
                      kind="business", vat_id="DE999999999"))
-    check("an invented VAT id is charged VAT", liar["vatCents"] > 0,
-          f"{eur(liar['vatCents'])} — {liar['vatTreatment']['kind']}")
+    check("an invented VAT id cannot order", liar["blockers"] == ["vat-id-invalid"],
+          str(liar["blockers"]))
 
     print("\n=== 5. what the shop refuses to sell ===")
     export = http("POST", f"{BASE}/quote",
                   cart(country="US", postcode="94105", city="San Francisco"))
-    check("an export is held for a human", export["payable"] is False,
-          str(export["blockers"]))
-    refused = http("POST", f"{BASE}/orders",
-                   {"requestId": f"acc-export-{RUN}", **cart(country="US", postcode="94105",
-                                                             city="San Francisco"),
-                    "customer": customer()}, expect=400)
-    check("and cannot be ordered anyway", "cannot be ordered" in str(refused.get("error")),
-          str(refused.get("error")))
+    check("an export waits for sales", export["needsConfirmation"] == ["export"],
+          str(export["needsConfirmation"]))
+    us = place({"requestId": f"acc-export-{RUN}",
+                **cart(country="US", postcode="94105", city="San Francisco"),
+                "customer": customer(address={"line1": "1 Market St", "postcode": "94105",
+                                              "city": "San Francisco", "country": "US"})})
+    where = f"{BASE}/orders/{us['reference']}"
+    held = http("GET", f"{where}?token={us['accessToken']}")
+    check("it is recorded, and nobody is asked to pay",
+          held["status"] == "awaiting_confirmation" and not held["payment"]["canPayByCard"],
+          held["status"])
+    http("GET", f"{where}/proforma?token={us['accessToken']}&lang=en", expect=404)
+    check("there is no proforma before sales confirms", True)
+    http("GET", f"{BASE}/staff/orders/{us['reference']}?key={us['accessToken']}", expect=404)
+    check("the buyer's own token does not open the sales page", True)
+    time.sleep(3)
+    check("the ERP has not heard of it", us["reference"] not in
+          [o.get("reference") for o in http("GET", f"{ERP}/received")["orders"]])
+    builder = http("POST", f"{BASE}/quote", cart(country="DE", postcode="10115", city="Berlin",
+                                                 purpose="integration"))
+    check("so does a German company that builds the motor in",
+          builder["needsConfirmation"] == ["packaging"], str(builder["needsConfirmation"]))
+    stale = place({"requestId": f"acc-stale-{RUN}", **cart(), "customer": customer()},
+                  expect=409, agreedGrossCents=1)
+    check("a total nobody agreed to is not ordered", "changed" in str(stale.get("error")))
 
     quote_only = http("POST", f"{BASE}/quote", cart(sku=QUOTE_ONLY_SKU), expect=400)
     check("a motor with no online price says so instead of inventing one",
@@ -175,11 +205,11 @@ def main():
     print("\n=== 6. placing the order ===")
     req_id = f"acc-order-{RUN}"
     body = {"requestId": req_id, **cart(qty=2), "customer": customer()}
-    created = http("POST", f"{BASE}/orders", body, expect=201)
+    created = place(body)
     ref, token = created["reference"], created["accessToken"]
     check("an order is created", bool(ref) and created["replay"] is False, ref)
 
-    again = http("POST", f"{BASE}/orders", body, expect=201)
+    again = place(body)
     check("a double submit does NOT create a second order",
           again["reference"] == ref and again["replay"] is True)
 
@@ -229,7 +259,7 @@ def main():
               e["shipping"]["netCents"] == order["shipping"]["netCents"],
               eur(e["shipping"]["netCents"]))
 
-    print("\n=== 10. withdrawing from the contract ===")
+    print("\n=== 10. asking to cancel ===")
     stranger = http("POST", f"{BASE}/withdrawals",
                     {"reference": ref, "name": "Someone Else",
                      "email": "stranger@example.com", "confirm": True}, expect=400)
@@ -245,8 +275,8 @@ def main():
     wd = http("POST", f"{BASE}/withdrawals",
               {"reference": ref, "token": token, "name": "Acceptance Buyer",
                "email": "acceptance@example.com", "confirm": True}, expect=201)
-    check("the withdrawal is recorded", wd["replay"] is False, wd["submittedAt"])
-    check("it is the statutory one (a consumer bought it)", wd["statutory"] is True)
+    check("the request is recorded", wd["replay"] is False, wd["submittedAt"])
+    check("no statutory 14 days are promised to a company", wd["statutory"] is False)
     check("the notice names the goods and the order",
           SKU in wd["statement"] and ref in wd["statement"])
 
@@ -257,7 +287,8 @@ def main():
           twice["submittedAt"] == wd["submittedAt"] and twice["replay"] is True)
 
     after = http("GET", f"{BASE}/orders/{ref}?token={token}")
-    check("the order is now withdrawn", after["status"] == "withdrawn", after["status"])
+    check("the order stands until we have answered", after["status"] == "awaiting_payment",
+          after["status"])
     check("and carries the notice back to the customer",
           (after["withdrawal"] or {}).get("statement") == wd["statement"])
 
@@ -268,15 +299,14 @@ def main():
         time.sleep(1)
     wd_events = [o for o in received["orders"] if o.get("reference") == ref
                  and "statement" in o]
-    check("the ERP was told to stop the order", len(wd_events) == 1)
+    check("the ERP was told about the request", len(wd_events) == 1)
     if wd_events:
         check("without the customer's access token", "token" not in wd_events[0],
               ", ".join(sorted(wd_events[0])))
 
     print("\n=== 10b. the other 40-series motor can actually be bought ===")
-    second = http("POST", f"{BASE}/orders",
-                  {"requestId": f"acc-40-20-{RUN}", **cart(sku=SECOND_SKU),
-                   "customer": customer()}, expect=201)
+    second = place({"requestId": f"acc-40-20-{RUN}", **cart(sku=SECOND_SKU),
+                    "customer": customer()})
     second_order = http("GET", f"{BASE}/orders/{second['reference']}"
                                f"?token={second['accessToken']}")
     check("the 40_20 orders at its own €150 net",
@@ -322,7 +352,7 @@ def main():
     print("\n=== 11. a Chinese customer, end to end ===")
     zh_body = {"requestId": f"acc-zh-{RUN}", **cart(),
                "customer": customer(locale="zh")}
-    zh = http("POST", f"{BASE}/orders", zh_body, expect=201)
+    zh = place(zh_body)
     zh_page = http("GET", f"{BASE}/orders/{zh['reference']}/proforma"
                           f"?token={zh['accessToken']}&lang=zh")
     check("the Chinese proforma names the motor in Chinese", "紧凑型高扭矩电机" in zh_page)
@@ -333,18 +363,6 @@ def main():
                   "confirm": True}, expect=201)
     check("a Chinese buyer's own notice is written in Chinese",
           "本人特此通知" in zh_wd["statement"], zh_wd["statement"][:40])
-
-    print("\n=== 12. a business buyer is told the truth ===")
-    b_body = {"requestId": f"acc-biz-{RUN}",
-              **cart(kind="business", vat_id="SI22399933"),
-              "customer": customer(company="MOTRES d.o.o.", vatId="SI22399933")}
-    biz_order = http("POST", f"{BASE}/orders", b_body, expect=201)
-    biz_wd = http("POST", f"{BASE}/withdrawals",
-                  {"reference": biz_order["reference"], "token": biz_order["accessToken"],
-                   "name": "Acceptance Buyer", "email": "acceptance@example.com",
-                   "confirm": True}, expect=201)
-    check("no statutory 14 days are promised to a company",
-          biz_wd["statutory"] is False)
 
     # ----------------------------------------------------------------------
     print("\n" + "=" * 70)

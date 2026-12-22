@@ -43,7 +43,7 @@ export interface VatTreatment {
 }
 
 export interface VatIdCheck {
-  status: 'valid' | 'invalid' | 'unverified';
+  status: 'valid' | 'invalid' | 'unverified' | 'not-provided';
   country: string | null;
   number: string | null;
   name: string | null;
@@ -67,7 +67,11 @@ export interface Quote {
   /** False whenever anything is unknown. Never charge a cart that is false. */
   payable: boolean;
   blockers: string[];
+  /** Not empty: it can be ordered, but sales confirms it before anybody pays. */
+  needsConfirmation: string[];
 }
+
+export type Purpose = 'integration' | 'resale' | 'own-use';
 
 export interface QuoteRequest {
   lines: { sku: string; quantity: number }[];
@@ -81,15 +85,24 @@ export interface QuoteRequest {
    * claim that it is already validated is ignored there on purpose.
    */
   vatId?: string;
+  /** What the company does with the motors; decides whether sales looks first. */
+  purpose?: Purpose;
 }
 
 export interface OrderRequest extends QuoteRequest {
   requestId: string;
+  /** The total on the screen when the button was pressed. */
+  agreedGrossCents: number;
+  /** "I order for the company" — ticked by the buyer, never defaulted. */
+  businessDeclaration: boolean;
   customer: {
     email: string;
     name?: string;
     company?: string;
     vatId?: string;
+    registrationNumber?: string;
+    /** In what product or machine the motors will be used. */
+    application?: string;
     phone?: string;
     address?: {
       line1?: string;
@@ -113,6 +126,7 @@ export interface OrderCreated {
 export interface OrderView {
   reference: string;
   status: string;
+  customer?: { customerType?: CustomerType };
   destinationCountry: string;
   currency: string;
   netCents: number;
@@ -160,15 +174,19 @@ export interface Health {
   /** True once AeroStator can answer "who is this token?" — see the README. */
   signInAvailable: boolean;
   cardPayments: boolean;
+  ordersOpen: boolean;
 }
 
 /** The shop said no, and said why. Carries the service's own wording. */
 export class ShopApiError extends Error {
   readonly status: number;
-  constructor(status: number, message: string) {
+  /** With 409: the total has changed since it was shown, and this is the new one. */
+  readonly quote?: Quote;
+  constructor(status: number, message: string, quote?: Quote) {
     super(message);
     this.name = 'ShopApiError';
     this.status = status;
+    this.quote = quote;
   }
 }
 
@@ -195,7 +213,7 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
       body && typeof body === 'object' && 'error' in body
         ? String((body as { error: unknown }).error)
         : `request failed (${res.status})`;
-    throw new ShopApiError(res.status, msg);
+    throw new ShopApiError(res.status, msg, (body as { quote?: Quote } | null)?.quote);
   }
   return body as T;
 }

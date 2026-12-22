@@ -60,6 +60,22 @@ Path(os.environ["SHOP_CATALOGUE_PATH"]).write_text(
 
 import shop_service as svc  # noqa: E402
 
+def place(body, identity=None):
+    """Order the way the checkout does: with the total the buyer was shown and,
+    for a company, what the form asks of one."""
+    if body.get("customerType") == "business":
+        body = {"purpose": "resale", "businessDeclaration": True, **body,
+                "customer": {"company": "Example GmbH", **body["customer"]}}
+        if body["destinationCountry"] == "SI" and not body.get("vatId"):
+            with fake_vies("valid", "SI", "22399933"):
+                return place({**body, "vatId": "SI22399933"}, identity)
+    if "agreedGrossCents" not in body:
+        quoted = body if body.get("vatId") else {
+            **body, "vatId": (body.get("customer") or {}).get("vatId", "")}
+        body = {**body, "agreedGrossCents": svc.build_quote(quoted)["grossCents"]}
+    return svc.create_order(body, identity)
+
+
 REAL_ON_HAND = svc.erp_on_hand_strict  # the tests below stand in for it
 
 
@@ -68,6 +84,9 @@ def setUpModule() -> None:
     shelf = unittest.mock.patch.object(svc, "erp_on_hand_strict", return_value=100000.0)
     shelf.start()
     unittest.addModuleCleanup(shelf.stop)
+    # Most tests below are about the shop as it sells to anybody. What the owner
+    # decided on 2026-12-22 is tested in CompaniesOnly.
+    svc.ORDERS_OPEN = svc.SELL_TO_CONSUMERS = True
     svc.CATALOGUE = svc.Catalogue(os.environ["SHOP_CATALOGUE_PATH"])
     svc.init_db()
 
@@ -252,7 +271,7 @@ class Orders(unittest.TestCase):
     def test_order_is_created_and_readable(self):
         body = {**cart(), "requestId": "req-create-001", "customer": CUSTOMER}
         with fake_shipping():
-            created = svc.create_order(body)
+            created = place(body)
         self.assertFalse(created["replay"])
 
         order = svc.get_order(created["reference"], created["accessToken"])
@@ -266,8 +285,8 @@ class Orders(unittest.TestCase):
     def test_same_request_id_never_creates_a_second_order(self):
         body = {**cart(), "requestId": "req-idem-002", "customer": CUSTOMER}
         with fake_shipping():
-            first = svc.create_order(body)
-            second = svc.create_order(body)
+            first = place(body)
+            second = place(body)
         self.assertTrue(second["replay"])
         self.assertEqual(first["reference"], second["reference"])
 
@@ -280,7 +299,7 @@ class Orders(unittest.TestCase):
     def test_a_wrong_token_looks_exactly_like_a_missing_order(self):
         body = {**cart(), "requestId": "req-token-003", "customer": CUSTOMER}
         with fake_shipping():
-            created = svc.create_order(body)
+            created = place(body)
         self.assertIsNone(svc.get_order(created["reference"], "wrong"))
         self.assertIsNone(svc.get_order(created["reference"], ""))
         self.assertIsNone(svc.get_order("EM-000000-XXXXXX", created["accessToken"]))
@@ -288,18 +307,18 @@ class Orders(unittest.TestCase):
     def test_an_order_needs_a_valid_email(self):
         body = {**cart(), "requestId": "req-mail-004", "customer": {"email": "nope"}}
         with fake_shipping(), self.assertRaises(svc.Invalid):
-            svc.create_order(body)
+            place(body)
 
     def test_an_unpayable_cart_is_refused(self):
         body = {**cart(country="US"), "requestId": "req-us-005", "customer": CUSTOMER}
         with fake_shipping(), self.assertRaises(svc.Invalid):
-            svc.create_order(body)
+            place(body)
 
     def test_creating_an_order_queues_exactly_one_erp_event(self):
         body = {**cart(), "requestId": "req-outbox-006", "customer": CUSTOMER}
         with fake_shipping():
-            svc.create_order(body)
-            svc.create_order(body)  # replay
+            place(body)
+            place(body)  # replay
         with svc.connect() as conn:
             order_id = conn.execute(
                 "SELECT id FROM orders WHERE request_id = ?", ("req-outbox-006",)
@@ -319,7 +338,7 @@ class Outbox(unittest.TestCase):
     def test_a_failing_push_backs_off_instead_of_dropping_the_event(self):
         body = {**cart(), "requestId": "req-retry-007", "customer": CUSTOMER}
         with fake_shipping():
-            svc.create_order(body)
+            place(body)
 
         # No ERP is configured, so the ERP push fails. (The confirmation in the
         # same sweep does not: with mail off it is logged, not retried.)
@@ -393,7 +412,7 @@ class SingleSignOn(unittest.TestCase):
         with self._answer(account):
             identity = svc.identity_from_token("tok-good")
         with fake_shipping():
-            created = svc.create_order(body, identity)
+            created = place(body, identity)
 
         with svc.connect() as conn:
             row = conn.execute(
@@ -410,7 +429,7 @@ class SingleSignOn(unittest.TestCase):
         with self._answer(account):
             identity = svc.identity_from_token("tok-good")
         with fake_shipping():
-            created = svc.create_order(body, identity)
+            created = place(body, identity)
         self.assertFalse(created["replay"])
 
     def test_a_rejected_token_is_an_error_not_an_anonymous_buyer(self):
@@ -736,7 +755,7 @@ class VatIdIsCheckedNotBelieved(unittest.TestCase):
         body["requestId"] = "vat-id-carry-across-0001"
         body["customer"] = {**CUSTOMER, "vatId": "DE123456789"}
         with fake_shipping(), fake_vies("valid", "DE"):
-            created = svc.create_order(body)
+            created = place(body)
         order = svc.get_order(created["reference"], created["accessToken"])
         self.assertEqual(order["vatCents"], 0)
         self.assertEqual(order["vatTreatment"]["kind"], "eu-business-reverse-charge")
@@ -750,7 +769,7 @@ class VatIdIsCheckedNotBelieved(unittest.TestCase):
         body["requestId"] = "carriage-on-the-order-0001"
         body["customer"] = dict(CUSTOMER)
         with fake_shipping():
-            created = svc.create_order(body)
+            created = place(body)
         order = svc.get_order(created["reference"], created["accessToken"])
         lines_gross = sum(l["gross_cents"] for l in order["lines"])
         self.assertEqual(order["shipping"]["netCents"], 1200)
@@ -773,7 +792,7 @@ class OrderDocuments(unittest.TestCase):
                         "city": "Berlin", "country": country},
         }
         with fake_shipping(), fake_vies("valid", country):
-            created = svc.create_order(body)
+            created = place(body)
         return svc.get_order(created["reference"], created["accessToken"])
 
     def test_the_proforma_says_it_is_not_an_invoice(self):
@@ -894,7 +913,7 @@ class WithdrawalFromTheContract(unittest.TestCase):
                             "address": {"line1": "Kotnikova ulica 34", "postcode": "1000",
                                         "city": "Ljubljana", "country": "SI"}}
         with fake_shipping():
-            return svc.create_order(body)
+            return place(body)
 
     def test_a_consumer_withdraws_with_the_link_from_their_confirmation(self):
         created = self._order("0001")
@@ -1111,7 +1130,7 @@ class WhatIsNotInStockCannotBeBought(unittest.TestCase):
 
     def order(self, quantity=1, **extra):
         with unittest.mock.patch.object(svc.eurosender, "quote", return_value=[SHIPPING_OPTION]):
-            return svc.create_order({
+            return place({
                 "requestId": f"stock-{svc.uuid.uuid4().hex}",
                 "destinationCountry": "SI",
                 "lines": [{"sku": "CIANO14 40_12", "quantity": quantity}],
@@ -1193,7 +1212,8 @@ class WhatIsNotInStockCannotBeBought(unittest.TestCase):
 
     def test_a_business_request_does_not_end_the_contract(self):
         with self.shelf(1):
-            made = self.order(customerType="business")
+            with fake_vies("valid", "SI", "22399933"):
+                made = self.order(customerType="business", vatId="SI22399933")
             answer = svc.record_withdrawal({
                 "reference": made["reference"], "token": made["accessToken"],
                 "name": "Buyer", "email": "buyer@example.com", "confirm": True})
@@ -1205,6 +1225,168 @@ class WhatIsNotInStockCannotBeBought(unittest.TestCase):
         self.assertIn("Request to cancel", subject)
         self.assertIn("does not end the contract", text)
         self.assertNotIn("Nothing further is required", text)
+
+
+class CompaniesOnly(unittest.TestCase):
+    """Owner, 2026-12-22: the shop sells to companies, and a person confirms an
+    order that has something to check first."""
+
+    def setUp(self):
+        for patcher in (
+            unittest.mock.patch.object(svc, "SELL_TO_CONSUMERS", False),
+            unittest.mock.patch.object(svc.eurosender, "quote", return_value=[SHIPPING_OPTION]),
+        ):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def body(self, country="DE", purpose="resale", **customer):
+        return {
+            "requestId": f"co-{svc.uuid.uuid4().hex}", "destinationCountry": country,
+            "customerType": "business", "purpose": purpose, "businessDeclaration": True,
+            "vatId": "" if country == "US" else f"{country}123456789",
+            "lines": [{"sku": "CIANO14 40_12", "quantity": 1}],
+            "customer": {**CUSTOMER, "company": "Example GmbH", "application": "survey drone",
+                         "registrationNumber": "HRB 1", **customer},
+        }
+
+    def ask(self, body, status="valid"):
+        with fake_vies(status, body["destinationCountry"]):
+            return svc.build_quote(body)
+
+    def buy(self, body, **changes):
+        body = {**body, "agreedGrossCents": self.ask(body)["grossCents"], **changes}
+        with fake_vies("valid", body["destinationCountry"]):
+            made = svc.create_order(body)
+        return made, svc.get_order(made["reference"], made["accessToken"])
+
+    def events(self, reference):
+        with svc.connect() as conn:
+            return [r["kind"] for r in conn.execute(
+                "SELECT kind FROM outbox JOIN orders o ON o.id = order_id"
+                " WHERE reference = ? ORDER BY outbox.id", (reference,))]
+
+    def key(self, reference):
+        with svc.connect() as conn:
+            return conn.execute("SELECT staff_key FROM orders WHERE reference = ?",
+                                (reference,)).fetchone()[0]
+
+    def test_a_private_person_cannot_order(self):
+        body = {**self.body("SI"), "customerType": "consumer"}
+        self.assertEqual(self.ask(body)["blockers"], ["companies-only"])
+        with self.assertRaisesRegex(svc.Invalid, "companies-only"):
+            svc.create_order(body)
+        body.pop("customerType")     # saying nothing is not being a company
+        self.assertIn("companies-only", self.ask(body)["blockers"])
+
+    def test_in_the_eu_only_a_vies_valid_number_proves_a_company(self):
+        for status, blocker in (("invalid", "vat-id-invalid"), ("unverified", "vat-id-unverified")):
+            self.assertEqual(self.ask(self.body(), status)["blockers"], [blocker])
+        self.assertEqual(self.ask({**self.body(), "vatId": ""})["blockers"], ["vat-id-required"])
+        with fake_vies("valid", "AT"):
+            self.assertEqual(svc.build_quote(self.body("DE"))["blockers"], ["manual-review"])
+        self.assertTrue(self.ask(self.body())["payable"])
+        self.assertTrue(self.ask(self.body("SI"))["payable"])
+
+    def test_a_reseller_in_the_eu_orders_without_waiting(self):
+        made, order = self.buy(self.body())
+        self.assertEqual((order["status"], order["vatCents"]), ("awaiting_payment", 0))
+        self.assertEqual(self.events(made["reference"]), ["order.created", "order.confirmation"])
+        self.assertIsNone(svc.staff_order(made["reference"], ""))
+
+    def test_who_has_to_wait(self):
+        for country, purpose, reasons in (
+            ("SI", "integration", []), ("DE", "integration", ["packaging"]),
+            ("DE", "own-use", ["packaging"]), ("US", "resale", ["export"]),
+        ):
+            quote = self.ask(self.body(country, purpose))
+            self.assertEqual((quote["needsConfirmation"], quote["payable"]), (reasons, True),
+                             (country, purpose))
+        with unittest.mock.patch.object(svc, "PACKAGING_COUNTRIES", {"SI", "DE"}):
+            self.assertEqual(self.ask(self.body("DE", "own-use"))["needsConfirmation"], [])
+
+    def test_a_held_order_reaches_nobody_until_sales_confirms_it(self):
+        made, order = self.buy(self.body(purpose="integration"))
+        ref = made["reference"]
+        self.assertEqual(order["status"], "awaiting_confirmation")
+        self.assertFalse(order["payment"]["canPayByCard"])
+        self.assertEqual(self.events(ref), ["request.received", "request.staff"])
+        with svc.connect() as conn:
+            self.assertGreaterEqual(svc.promised("CIANO14 40_12", conn), 1)
+
+        for wrong in ("", "wrong", made["accessToken"], "é"):
+            self.assertIsNone(svc.decide_order(ref, wrong, True))
+        key = self.key(ref)
+        self.assertEqual(svc.decide_order(ref, key, True), "awaiting_payment")
+        # A second click, or the other button, changes nothing.
+        self.assertEqual(svc.decide_order(ref, key, False), "awaiting_payment")
+        self.assertEqual(self.events(ref)[2:], ["order.created", "order.confirmation"])
+        order = svc.get_order(ref, made["accessToken"])
+        self.assertIsNotNone(order["confirmedAt"])
+        with svc.connect() as conn:
+            sent = json.loads(conn.execute(
+                "SELECT payload FROM outbox WHERE event_key LIKE '%order.created'"
+                " ORDER BY id DESC LIMIT 1").fetchone()[0])
+        self.assertEqual((sent["reference"], sent["customer"]["purpose"]), (ref, "integration"))
+        self.assertNotIn(key, json.dumps([sent, order]))
+
+    def test_a_declined_order_ends_and_frees_the_motor(self):
+        made, _ = self.buy(self.body("US"))
+        with svc.connect() as conn:
+            before = svc.promised("CIANO14 40_12", conn)
+        self.assertEqual(
+            svc.decide_order(made["reference"], self.key(made["reference"]), False, "no"),
+            "cancelled")
+        with svc.connect() as conn:
+            self.assertEqual(svc.promised("CIANO14 40_12", conn), before - 1)
+        self.assertEqual(self.events(made["reference"])[2:], ["request.declined"])
+
+    def test_the_erp_is_not_told_to_stop_an_order_it_never_got(self):
+        made, _ = self.buy(self.body("US"))
+        svc.record_withdrawal({"reference": made["reference"], "token": made["accessToken"],
+                               "name": "B", "email": "buyer@example.com", "confirm": True})
+        self.assertNotIn("order.withdrawn", self.events(made["reference"]))
+
+    def test_what_a_company_has_to_say(self):
+        good = self.body("US")
+        cases = [
+            ({**good, "customer": {**good["customer"], "company": " "}}, "company name"),
+            ({**good, "customer": {**good["customer"], "registrationNumber": ""}}, "registration"),
+            ({**good, "customer": {**good["customer"], "application": ""}}, "what product"),
+            ({**good, "purpose": "fun"}, "what the motors are for"),
+            ({**good, "businessDeclaration": "yes"}, "for the company"),
+        ]
+        for body, message in cases:
+            with self.assertRaisesRegex(svc.Invalid, message):
+                self.buy(body)
+        with self.assertRaises(svc.PriceChanged):
+            self.buy(good, agreedGrossCents=None)
+
+    def test_an_empty_shelf_is_not_the_only_lock(self):
+        with unittest.mock.patch.object(svc, "ORDERS_OPEN", False):
+            self.assertEqual(self.ask(self.body())["blockers"], ["not-open"])
+            with self.assertRaisesRegex(svc.Invalid, "not-open"):
+                self.buy(self.body())
+
+    def test_the_staff_paper_escapes_what_the_buyer_typed(self):
+        made, order = self.buy(self.body("US", application="<script>x</script>",
+                                         company="Evil\r\nBcc: a@b.c"))
+        subject, _, html_body = svc.documents.staff_email(order, "https://x/?key=1")
+        self.assertNotIn("\n", subject)
+        for paper in (html_body, svc.documents.staff_page(order, "k")):
+            self.assertNotIn("<script>", paper)
+        self.assertNotIn("<form", svc.documents.staff_page({**order, "status": "cancelled"}, "k"))
+
+    def test_the_mails_go_to_the_right_people(self):
+        made, _ = self.buy(self.body("US"))
+        key = self.key(made["reference"])
+        with unittest.mock.patch.object(svc.mailer, "configured", return_value=True), \
+                unittest.mock.patch.object(svc.mailer, "send") as send:
+            svc.run_outbox_once()
+        calls = {c.args[0]: c for c in send.call_args_list if made["reference"] in c.args[1]}
+        self.assertEqual(set(calls), {CUSTOMER["email"], svc.STAFF_MAIL})
+        self.assertIn(key, calls[svc.STAFF_MAIL].args[2])
+        self.assertNotIn(key, "".join(calls[CUSTOMER["email"]].args[2:]))
+        self.assertIn("do not pay yet", calls[CUSTOMER["email"]].args[2])
 
 
 class EveryLanguageOfThePaperwork(unittest.TestCase):
@@ -1229,6 +1411,8 @@ class EveryLanguageOfThePaperwork(unittest.TestCase):
             "shipped": "\n".join(d.shipped_email(order, {"carrier": "DPD"}, lang, "tok")),
             "consumer": "\n".join(d.withdrawal_receipt(order, {**wd, "statutory": True}, lang)),
             "business": "\n".join(d.withdrawal_receipt(order, {**wd, "statutory": False}, lang)),
+            "request": "\n".join(d.request_email(order, lang, "tok")),
+            "declined": "\n".join(d.request_email(order, lang, "tok", declined=True, reason="x")),
         }
 
     def test_the_languages_have_the_same_texts(self):
@@ -1268,7 +1452,7 @@ class Shipments(unittest.TestCase):
 
     def order(self, key):
         with fake_shipping():
-            made = svc.create_order({**cart(), "requestId": key, "customer": CUSTOMER})
+            made = place({**cart(), "requestId": key, "customer": CUSTOMER})
         with svc.connect() as conn:      # the ERP has accepted the order
             conn.execute("UPDATE outbox SET done_at = 'x' WHERE done_at IS NULL")
         return made["reference"], made["accessToken"]
@@ -1389,7 +1573,7 @@ class CardPayments(unittest.TestCase):
 
     def order(self, key):
         with fake_shipping():
-            made = svc.create_order({**cart(), "requestId": key, "customer": CUSTOMER})
+            made = place({**cart(), "requestId": key, "customer": CUSTOMER})
         return made["reference"], made["accessToken"]
 
     def finish(self, state="completed", **changes):

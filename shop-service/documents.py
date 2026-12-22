@@ -203,6 +203,19 @@ T = {
             "We have recorded it. Nothing has been charged — payment instructions "
             "are below and in the proforma invoice."
         ),
+        "confirmed_greeting": "We have confirmed your order.",
+        "reg_company": "Company registration No.",
+        "req_subject": "We have received your order request {ref}",
+        "req_greeting": "Thank you. We have received your order request.",
+        "req_body": (
+            "Our sales team checks it and answers by e-mail, usually within two working "
+            "days. Please do not pay yet: you get the proforma invoice with our "
+            "confirmation, and the contract is concluded only then."
+        ),
+        "dec_subject": "Your order request {ref}",
+        "dec_greeting": "We are sorry, we cannot accept this order.",
+        "dec_body": "No contract has been concluded and nothing is due. Reply to this e-mail if you have a question.",
+        "dec_reason": "Reason",
         "confirm_view": "View your order",
         "confirm_proforma": "Proforma invoice",
         "capital": "Share capital",
@@ -301,6 +314,19 @@ T = {
             "Naročilo smo zabeležili. Zaračunali vam nismo še ničesar — navodila za plačilo "
             "so spodaj in na predračunu."
         ),
+        "confirmed_greeting": "Vaše naročilo smo potrdili.",
+        "reg_company": "Matična številka podjetja",
+        "req_subject": "Prejeli smo vaše povpraševanje za naročilo {ref}",
+        "req_greeting": "Hvala. Prejeli smo vaše povpraševanje za naročilo.",
+        "req_body": (
+            "Naša prodaja ga pregleda in vam odgovori po e-pošti, običajno v dveh delovnih "
+            "dneh. Prosimo, da še ne plačate: predračun prejmete skupaj z našo potrditvijo in "
+            "šele takrat je pogodba sklenjena."
+        ),
+        "dec_subject": "Vaše povpraševanje za naročilo {ref}",
+        "dec_greeting": "Žal tega naročila ne moremo sprejeti.",
+        "dec_body": "Pogodba ni sklenjena in plačati vam ni treba ničesar. Če imate vprašanje, odgovorite na to sporočilo.",
+        "dec_reason": "Razlog",
         "confirm_view": "Oglejte si naročilo",
         "confirm_proforma": "Predračun",
         "confirm_card": "Plačajte s kartico ali z bančnim nakazilom",
@@ -381,6 +407,18 @@ T = {
         "confirm_subject": "您的 eMotres 订单 {ref}",
         "confirm_greeting": "感谢您的订购。",
         "confirm_body": "订单已记录。我们尚未收取任何款项 —— 付款说明见下方及形式发票。",
+        "confirmed_greeting": "我们已确认您的订单。",
+        "reg_company": "公司注册号",
+        "req_subject": "已收到您的订购申请 {ref}",
+        "req_greeting": "谢谢，我们已收到您的订购申请。",
+        "req_body": (
+            "销售人员将进行审核，并通常在两个工作日内通过邮件答复。请暂勿付款："
+            "我们确认后将随附形式发票，合同自我们确认时成立。"
+        ),
+        "dec_subject": "您的订购申请 {ref}",
+        "dec_greeting": "很抱歉，我们无法接受此订单。",
+        "dec_body": "合同未成立，您无需支付任何款项。如有疑问，请直接回复此邮件。",
+        "dec_reason": "原因",
         "confirm_view": "查看您的订单",
         "confirm_proforma": "形式发票",
         "capital": "注册资本",
@@ -462,6 +500,8 @@ def _address_lines(customer: dict, lang: str = "en") -> list[str]:
         lines.append(country_name(address["country"], lang))
     if customer.get("vatId"):
         lines.append(f"{T[lang]['vat_id']}: {customer['vatId']}")
+    if customer.get("registrationNumber"):
+        lines.append(f"{T[lang]['reg_company']}: {customer['registrationNumber']}")
     return [l for l in lines if l]
 
 
@@ -476,7 +516,7 @@ def proforma_html(order: dict, lang: str = "en", title_for=None) -> str:
     lang = lang if lang in T else "en"
     t = T[lang]
     customer = order.get("customer") or {}
-    created = order.get("createdAt") or ""
+    created = order.get("confirmedAt") or order.get("createdAt") or ""
     try:
         issued = datetime.fromisoformat(created.replace("Z", "+00:00"))
     except ValueError:
@@ -755,6 +795,7 @@ def confirmation_email(
     t = T[lang]
     ref = order.get("reference", "")
     order_url = order_link(ref, token, lang)
+    greeting = t["confirmed_greeting"] if order.get("confirmedAt") else t["confirm_greeting"]
     # With cards on, the order page is where the customer pays; say so.
     view = t["confirm_card"] if by_card else t["confirm_view"]
     proforma_url = f"{SITE_URL}/api/shop/orders/{ref}/proforma?token={token}&lang={lang}"
@@ -770,7 +811,7 @@ def confirmation_email(
 
     text = "\n".join(
         [
-            t["confirm_greeting"],
+            greeting,
             "",
             t["confirm_body"],
             "",
@@ -788,7 +829,7 @@ def confirmation_email(
     body_rows = "".join(f"<tr><td>{_esc(l)}</td></tr>" for l in lines)
     html_body = f"""<!DOCTYPE html><html><meta charset="utf-8">
 <body style="font:14px/1.6 -apple-system,'Segoe UI',system-ui,sans-serif;color:#111">
-<p><strong>{_esc(t['confirm_greeting'])}</strong></p>
+<p><strong>{_esc(greeting)}</strong></p>
 <p>{_esc(t['confirm_body'])}</p>
 <p>{_esc(t['reference'])}: <strong>{_esc(ref)}</strong></p>
 <table style="border-collapse:collapse">{body_rows}</table>
@@ -799,3 +840,130 @@ def confirmation_email(
 </body></html>"""
 
     return t["confirm_subject"].format(ref=ref), text, html_body
+
+
+def _order_rows(order: dict, lang: str, title_for=None) -> list[str]:
+    rows = [
+        f"{(title_for(l.get('sku'), lang) if title_for else None) or l.get('title')}"
+        f" x {l.get('quantity')}  {_eur(l.get('gross_cents', 0), lang)}"
+        for l in order.get("lines", [])
+    ]
+    shipping = order.get("shipping") or {}
+    if shipping.get("grossCents"):
+        rows.append(f"{T[lang]['delivery']}  {_eur(shipping['grossCents'], lang)}")
+    return rows
+
+
+def request_email(
+    order: dict, lang: str = "en", token: str = "", declined: bool = False,
+    reason: str = "", title_for=None,
+) -> tuple[str, str, str]:
+    """(subject, text, html) for an order that waits for sales, or was declined."""
+    lang = lang if lang in T else "en"
+    t = T[lang]
+    ref = order.get("reference", "")
+    kind = "dec" if declined else "req"
+    rows = _order_rows(order, lang, title_for)
+    total = f"{t['total']}: {_eur(order.get('grossCents', 0), lang)}"
+    why = f"{t['dec_reason']}: {reason}" if declined and reason else ""
+    link = order_link(ref, token, lang)
+    text = "\n".join([
+        t[f"{kind}_greeting"], "", t[f"{kind}_body"], *([why] if why else []), "",
+        f"{t['reference']}: {ref}", *rows, total, "",
+        f"{t['confirm_view']}: {link}", "", company_line(lang),
+    ])
+    html_body = f"""<!DOCTYPE html><html><meta charset="utf-8">
+<body style="font:14px/1.6 -apple-system,'Segoe UI',system-ui,sans-serif;color:#111">
+<p><strong>{_esc(t[kind + '_greeting'])}</strong></p>
+<p>{_esc(t[kind + '_body'])}</p>
+{f'<p>{_esc(why)}</p>' if why else ''}
+<p>{_esc(t['reference'])}: <strong>{_esc(ref)}</strong><br>
+{'<br>'.join(_esc(r) for r in rows)}<br><strong>{_esc(total)}</strong></p>
+<p><a href="{_esc(link)}">{_esc(t['confirm_view'])}</a></p>
+<p style="color:#666">{_esc(company_line(lang))}</p>
+</body></html>"""
+    return t[f"{kind}_subject"].format(ref=ref), text, html_body
+
+
+# --------------------------------------------------------------------------
+# For our own sales, in English
+# --------------------------------------------------------------------------
+
+PURPOSE_NAMES = {
+    "integration": "builds the motors into its own products",
+    "resale": "resells the motors unchanged",
+    "own-use": "uses the motors itself",
+}
+
+
+def _staff_facts(order: dict) -> list[tuple[str, str]]:
+    customer = order.get("customer") or {}
+    country = (customer.get("address") or {}).get("country", "")
+    kind = (order.get("vatTreatment") or {}).get("kind")
+    why = ("Delivery outside the EU: check the buyer, the end use and the export papers."
+           if kind == "export" else
+           "The buyer is an end user in another EU country, where MOTRES is the packaging"
+           " producer: check the registration there first.")
+    return [
+        ("Order", order.get("reference", "")),
+        ("Why it waits", why),
+        ("Company", customer.get("company", "")),
+        ("VAT ID (valid in VIES)" if kind != "export" else "VAT ID (not checked)",
+         customer.get("vatId") or "-"),
+        ("Registration number", customer.get("registrationNumber") or "-"),
+        ("Contact", f"{customer.get('name', '')}, {customer.get('email', '')}, {customer.get('phone', '')}"),
+        ("Deliver to", ", ".join(_address_lines({"address": customer.get("address")}, "en"))
+                       or country),
+        ("Purpose", PURPOSE_NAMES.get(customer.get("purpose"), customer.get("purpose") or "-")),
+        ("Used in", customer.get("application") or "-"),
+        ("Note", customer.get("note") or "-"),
+        ("Goods", "; ".join(_order_rows(order, "en"))),
+        ("Total", f"{_eur(order.get('grossCents', 0))} (VAT {_eur(order.get('vatCents', 0))})"),
+    ]
+
+
+def staff_email(order: dict, link: str) -> tuple[str, str, str]:
+    facts = _staff_facts(order)
+    text = "\n".join([
+        "An order waits for your decision. The buyer has not been asked to pay.", "",
+        *[f"{k}: {v}" for k, v in facts], "",
+        f"Confirm or decline: {link}",
+        "Do not forward this mail: whoever has the link can decide.",
+    ])
+    rows = "".join(
+        f"<tr><th style='text-align:left;vertical-align:top;padding:2px 14px 2px 0'>{_esc(k)}</th>"
+        f"<td>{_esc(v)}</td></tr>" for k, v in facts)
+    html_body = f"""<!DOCTYPE html><html><meta charset="utf-8">
+<body style="font:14px/1.6 -apple-system,'Segoe UI',system-ui,sans-serif;color:#111">
+<p><strong>An order waits for your decision.</strong> The buyer has not been asked to pay.</p>
+<table>{rows}</table>
+<p><a href="{_esc(link)}">Confirm or decline</a></p>
+<p style="color:#666">Do not forward this mail: whoever has the link can decide.</p>
+</body></html>"""
+    company = (order.get("customer") or {}).get("company", "")
+    subject = " ".join(f"Order {order.get('reference')} waits for confirmation: {company}".split())
+    return subject, text, html_body
+
+
+def staff_page(order: dict, key: str) -> str:
+    """The page behind that link. Opening it decides nothing; the buttons do."""
+    rows = "".join(f"<tr><th>{_esc(k)}</th><td>{_esc(v)}</td></tr>" for k, v in _staff_facts(order))
+    if order.get("status") == "awaiting_confirmation":
+        action = f"""<form method="post">
+<input type="hidden" name="key" value="{_esc(key)}">
+<p><button name="decision" value="confirm">Confirm: send the proforma invoice</button></p>
+<hr><p><label>Reason, sent to the buyer (optional)<br>
+<textarea name="reason" rows="3" cols="60" maxlength="1000"></textarea></label></p>
+<p><button name="decision" value="decline" class="no">Decline</button></p></form>"""
+    elif order.get("status") == "cancelled":
+        action = "<p><strong>Declined.</strong> The buyer is told by e-mail.</p>"
+    else:
+        action = "<p><strong>Confirmed.</strong> The proforma invoice goes out by e-mail.</p>"
+    return f"""<!DOCTYPE html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Order {_esc(order.get('reference'))}</title>
+<style>body{{font:15px/1.5 "Segoe UI",system-ui,sans-serif;max-width:760px;margin:2rem auto;padding:0 1rem;color:#111}}
+th{{text-align:left;vertical-align:top;padding:.3rem 1rem .3rem 0;white-space:nowrap}}td{{padding:.3rem 0}}
+button{{font:inherit;font-weight:700;padding:.7rem 1.2rem;border:0;border-radius:8px;background:#1d4ed8;color:#fff;cursor:pointer}}
+.no{{background:#b91c1c}}textarea{{font:inherit;max-width:100%}}</style>
+<h1>Order {_esc(order.get('reference'))}</h1><table>{rows}</table>{action}</html>"""

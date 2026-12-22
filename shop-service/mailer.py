@@ -58,7 +58,8 @@ def describe() -> str:
     return "off (no credentials and SMTP_NOAUTH is not set)"
 
 
-def send(to: str, subject: str, text: str, html_body: str | None = None) -> None:
+def send(to: str, subject: str, text: str, html_body: str | None = None,
+         bcc: bool = True) -> None:
     """Send one message. Raises MailError so the outbox can retry."""
     if not configured():
         raise MailError(f"mail is {describe()}")
@@ -67,7 +68,7 @@ def send(to: str, subject: str, text: str, html_body: str | None = None) -> None
     msg["From"] = MAIL_FROM
     msg["To"] = to
     msg["Subject"] = subject
-    if MAIL_BCC:
+    if MAIL_BCC and bcc:
         msg["Bcc"] = MAIL_BCC
     msg.set_content(text)
     if html_body:

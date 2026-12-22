@@ -22,24 +22,21 @@ import {
   normalisePhone,
   placeOrder,
   requestQuote,
-  type CustomerType,
+  type Purpose,
   type Quote,
 } from '@/lib/shopApi';
 
 const t = {
   en: {
-    title: 'Checkout',
     empty: 'Your cart is empty.',
     browse: 'Browse motors',
-    buyerHeading: 'Who is buying',
-    consumer: 'Private person',
-    business: 'Company',
+    buyerHeading: 'Your company',
     email: 'E-mail',
     emailNote: 'The order confirmation and the payment instructions go here.',
-    name: 'Full name',
+    name: 'Contact person',
     company: 'Company name',
     vatId: 'EU VAT number',
-    vatIdNote: 'Checked against VIES. A verified number in the delivery country is invoiced without VAT.',
+    vatIdNote: 'We check it in VIES. It has to be valid in the delivery country.',
     phone: 'Phone',
     phoneNote: 'With the country code, e.g. +386 40 123 456. The courier needs it.',
     deliveryHeading: 'Where it goes',
@@ -57,8 +54,7 @@ const t = {
     vat: 'VAT',
     total: 'Total',
     noVat: 'no VAT',
-    // Consumer Rights Directive 2011/83/EU art. 8(2): the button itself has to
-    // say that ordering obliges the consumer to pay.
+    // Said plainly, although Directive 2011/83/EU art. 8(2) asks it only for consumers.
     place: 'Order with obligation to pay',
     placing: 'Placing the order…',
     needCountry: 'Choose a delivery country and we will price the delivery.',
@@ -66,86 +62,120 @@ const t = {
     blockedTitle: 'This order cannot be completed online',
     blockShipping: 'We cannot quote the delivery for this cart yet, so the total would not be the total.',
     blockVat: 'The VAT for this destination has to be set by a person.',
-    blockManual: 'This destination needs a person to check the paperwork before we can invoice it.',
+    blockManual: 'This order needs a person to look at it first, for example because the VAT number is from another country than the delivery address.',
     blockedHelp: 'Send it to us as a quote request and we will come back with the full price, delivery included.',
     quoteInstead: 'Request a quote instead',
     paymentHeading: 'Payment',
-    paymentNote: 'No payment is taken on this page yet. We create the order, confirm it by e-mail and send payment instructions — nothing is charged automatically.',
+    paymentNote: 'Nothing is charged on this page. You pay by bank transfer using the proforma invoice that we e-mail you.',
     paymentNoteCard: 'Nothing is charged on this page. On the next one you pay by card on Revolut’s secure page, or by bank transfer using the proforma invoice.',
-    withdrawHeading: 'Your right to change your mind',
-    withdrawBody: 'If you are buying as a consumer, you have 14 days from the day the motor reaches you to withdraw from this contract, without giving a reason. You bear the direct cost of sending the motor back. Buying as a business, this right does not apply.',
-    withdrawLink: 'How to withdraw, and the model form',
     vatValid: 'VAT number verified',
-    vatInvalid: 'VIES does not recognise this VAT number, so the order is invoiced with Slovenian VAT.',
-    vatUnverified: 'VIES could not be reached, so the order is invoiced with VAT. Tell us and we will correct the invoice once the check goes through.',
-    required: 'Fill in e-mail, name, phone with the country code, street, postcode, city and country.',
-    leadTime: 'Lead time',
+    required: 'Fill in all the fields marked with *.',
+    companiesOnly: 'We sell to companies only. Buying as a private person? Write to sales@emotres.com.',
+    vatIdNoteOther: 'If you have one.',
+    regNo: 'Company registration number',
+    regNoNote: 'As in your national company register.',
+    purposeHeading: 'What the motors are for',
+    purpose: {
+      integration: 'We build them into our own product',
+      resale: 'We resell them unchanged',
+      'own-use': 'We use them ourselves, for example for tests or repairs',
+    },
+    application: 'What product or machine will they be used in?',
+    applicationNote: 'For example: survey drone, 6 motors per drone.',
+    declaration: 'I order for the company named above and for its business, and I accept the',
+    terms: 'Terms & Conditions',
+    noReexport: 'We will not sell or send these motors to Russia or Belarus.',
+    request: 'Send the order request',
+    requesting: 'Sending the request…',
+    waitTitle: 'We confirm this order first',
+    waitBody: 'Send it now and pay nothing yet. Our sales team checks it and sends you the proforma invoice, usually within two working days.',
+    priceChanged: 'The total has changed since it was shown to you. Please look at the new total and press the button again.',
+    blockVatRequired: 'Enter the EU VAT number of your company.',
+    blockVatInvalid: 'VIES does not recognise this VAT number. Please check it.',
+    blockVatUnverified: 'VIES is not answering at the moment, so we cannot check your VAT number. Please try again later.',
+    blockStock: 'There are not enough motors in stock for this order.',
+    blockClosed: 'Online ordering is not open yet.',
+    blockCompanies: 'We sell to companies only.',
   },
   sl: {
-  "title": "Zaključek nakupa",
-  "empty": "Vaša košarica je prazna.",
-  "browse": "Oglejte si motorje",
-  "buyerHeading": "Kdo kupuje",
-  "consumer": "Potrošnik (nakup za zasebne namene)",
-  "business": "Podjetje",
-  "email": "E-pošta",
-  "emailNote": "Na ta naslov bomo poslali potrditev naročila in navodila za plačilo.",
-  "name": "Ime in priimek",
-  "company": "Naziv podjetja",
-  "vatId": "Identifikacijska številka za DDV v EU",
-  "vatIdNote": "Preverimo jo v sistemu VIES. Če je številka potrjena v državi dostave, račun izdamo brez DDV.",
-  "phone": "Telefon",
-  "phoneNote": "Z mednarodno klicno številko, npr. +386 40 123 456. Potrebuje jo dostavljavec.",
-  "deliveryHeading": "Kam dostavimo",
-  "line1": "Ulica in hišna številka",
-  "line2": "Dodatna vrstica naslova",
-  "postcode": "Poštna številka",
-  "city": "Kraj",
-  "country": "Država",
-  "countryPick": "Izberite državo",
-  "note": "Kaj nam želite sporočiti",
-  "summary": "Povzetek naročila",
-  "pricing": "Izračun cene …",
-  "goods": "Blago brez DDV",
-  "shipping": "Dostava",
-  "vat": "DDV",
-  "total": "Skupaj",
-  "noVat": "brez DDV",
-  "place": "Naročilo z obveznostjo plačila",
-  "placing": "Oddajanje naročila …",
-  "needCountry": "Izberite državo dostave, da izračunamo stroške dostave.",
-  "offline": "Storitev trgovine trenutno ni dosegljiva, zato cene ni mogoče izračunati. Poskusite znova ali pišite na sales@emotres.com.",
-  "blockedTitle": "Tega naročila ni mogoče zaključiti prek spleta",
-  "blockShipping": "Za to košarico še ne moremo izračunati dostave, zato skupni znesek ne bi bil dokončen.",
-  "blockVat": "DDV za ta namembni kraj mora določiti naša ekipa.",
-  "blockManual": "Pred izdajo računa mora naša ekipa preveriti dokumentacijo za ta namembni kraj.",
-  "blockedHelp": "Pošljite nam zahtevek za ponudbo in odgovorili vam bomo s celotno ceno, vključno z dostavo.",
-  "quoteInstead": "Zahtevajte ponudbo",
-  "paymentHeading": "Plačilo",
-  "paymentNote": "Na tej strani še ne izvajamo plačil. Ustvarimo naročilo, ga potrdimo po e-pošti in pošljemo navodila za plačilo — ničesar ne zaračunamo samodejno.",
-  "paymentNoteCard": "Na tej strani ne zaračunamo ničesar. Na naslednji strani lahko plačate s kartico na varni strani Revolut ali z bančnim nakazilom po predračunu.",
-  "withdrawHeading": "Vaša pravica, da si premislite",
-  "withdrawBody": "Če kupujete kot potrošnik, lahko v 14 dneh od prejema motorja odstopite od te pogodbe brez navedbe razloga. Neposredne stroške vračila motorja krijete sami. Pri nakupu kot podjetje ta pravica ne velja.",
-  "withdrawLink": "Kako odstopiti od pogodbe in vzorčni obrazec",
-  "vatValid": "Identifikacijska številka za DDV je potrjena",
-  "vatInvalid": "Sistem VIES te identifikacijske številke za DDV ne prepozna, zato bomo račun izdali s slovenskim DDV.",
-  "vatUnverified": "Sistem VIES ni bil dosegljiv, zato bomo račun izdali z DDV. Obvestite nas in po uspešnem preverjanju bomo račun popravili.",
-  "required": "Vnesite e-poštni naslov, ime, telefon z mednarodno klicno številko, ulico, poštno številko, kraj in državo.",
-  "leadTime": "Dobavni rok"
-},
+    empty: 'Vaša košarica je prazna.',
+    browse: 'Oglejte si motorje',
+    buyerHeading: 'Vaše podjetje',
+    email: 'E-pošta',
+    emailNote: 'Na ta naslov bomo poslali potrditev naročila in navodila za plačilo.',
+    name: 'Kontaktna oseba',
+    company: 'Naziv podjetja',
+    vatId: 'Identifikacijska številka za DDV v EU',
+    vatIdNote: 'Preverimo jo v sistemu VIES. Veljavna mora biti v državi dostave.',
+    phone: 'Telefon',
+    phoneNote: 'Z mednarodno klicno številko, npr. +386 40 123 456. Potrebuje jo dostavljavec.',
+    deliveryHeading: 'Kam dostavimo',
+    line1: 'Ulica in hišna številka',
+    line2: 'Dodatna vrstica naslova',
+    postcode: 'Poštna številka',
+    city: 'Kraj',
+    country: 'Država',
+    countryPick: 'Izberite državo',
+    note: 'Kaj nam želite sporočiti',
+    summary: 'Povzetek naročila',
+    pricing: 'Izračun cene …',
+    goods: 'Blago brez DDV',
+    shipping: 'Dostava',
+    vat: 'DDV',
+    total: 'Skupaj',
+    noVat: 'brez DDV',
+    place: 'Naročilo z obveznostjo plačila',
+    placing: 'Oddajanje naročila …',
+    needCountry: 'Izberite državo dostave, da izračunamo stroške dostave.',
+    offline: 'Storitev trgovine trenutno ni dosegljiva, zato cene ni mogoče izračunati. Poskusite znova ali pišite na sales@emotres.com.',
+    blockedTitle: 'Tega naročila ni mogoče zaključiti prek spleta',
+    blockShipping: 'Za to košarico še ne moremo izračunati dostave, zato skupni znesek ne bi bil dokončen.',
+    blockVat: 'DDV za ta namembni kraj mora določiti naša ekipa.',
+    blockManual: 'To naročilo mora najprej pregledati naša ekipa, na primer ker številka za DDV ni iz države dostave.',
+    blockedHelp: 'Pošljite nam zahtevek za ponudbo in odgovorili vam bomo s celotno ceno, vključno z dostavo.',
+    quoteInstead: 'Zahtevajte ponudbo',
+    paymentHeading: 'Plačilo',
+    paymentNote: 'Na tej strani ne zaračunamo ničesar. Plačate z bančnim nakazilom po predračunu, ki vam ga pošljemo po e-pošti.',
+    paymentNoteCard: 'Na tej strani ne zaračunamo ničesar. Na naslednji strani lahko plačate s kartico na varni strani Revolut ali z bančnim nakazilom po predračunu.',
+    vatValid: 'Identifikacijska številka za DDV je potrjena',
+    required: 'Izpolnite vsa polja, označena z *.',
+    companiesOnly: 'Prodajamo samo podjetjem. Kupujete kot fizična oseba? Pišite na sales@emotres.com.',
+    vatIdNoteOther: 'Če jo imate.',
+    regNo: 'Matična številka podjetja',
+    regNoNote: 'Kot je vpisana v vašem nacionalnem registru podjetij.',
+    purposeHeading: 'Za kaj potrebujete motorje',
+    purpose: {
+      integration: 'Vgradimo jih v svoj izdelek',
+      resale: 'Prodamo jih naprej nespremenjene',
+      'own-use': 'Uporabimo jih sami, na primer za preizkuse ali popravila',
+    },
+    application: 'V katerem izdelku ali stroju bodo uporabljeni?',
+    applicationNote: 'Na primer: dron za snemanje terena, 6 motorjev na dron.',
+    declaration: 'Naročam v imenu zgoraj navedenega podjetja in za njegovo dejavnost ter sprejemam',
+    terms: 'splošne pogoje',
+    noReexport: 'Teh motorjev ne bomo prodali ali poslali v Rusijo ali Belorusijo.',
+    request: 'Pošljite povpraševanje za naročilo',
+    requesting: 'Pošiljanje povpraševanja …',
+    waitTitle: 'To naročilo najprej potrdimo mi',
+    waitBody: 'Pošljite ga zdaj in še ničesar ne plačajte. Naša prodaja ga pregleda in vam pošlje predračun, običajno v dveh delovnih dneh.',
+    priceChanged: 'Skupni znesek se je spremenil, odkar smo vam ga prikazali. Preverite novi znesek in znova pritisnite gumb.',
+    blockVatRequired: 'Vnesite identifikacijsko številko za DDV svojega podjetja.',
+    blockVatInvalid: 'Sistem VIES te identifikacijske številke za DDV ne prepozna. Preverite jo.',
+    blockVatUnverified: 'Sistem VIES trenutno ne odgovarja, zato vaše številke za DDV ne moremo preveriti. Poskusite znova pozneje.',
+    blockStock: 'Na zalogi ni dovolj motorjev za to naročilo.',
+    blockClosed: 'Spletno naročanje še ni odprto.',
+    blockCompanies: 'Prodajamo samo podjetjem.',
+  },
   zh: {
-    title: '结账',
     empty: '购物车是空的。',
     browse: '浏览电机',
-    buyerHeading: '购买方',
-    consumer: '个人',
-    business: '公司',
+    buyerHeading: '贵公司信息',
     email: '电子邮箱',
     emailNote: '订单确认与付款说明将发送至此邮箱。',
-    name: '姓名',
+    name: '联系人',
     company: '公司名称',
     vatId: '欧盟增值税号',
-    vatIdNote: '通过 VIES 核验。若该税号在收货国有效，则按不含增值税开具发票。',
+    vatIdNote: '我们将通过 VIES 核验。该税号须在收货国有效。',
     phone: '电话',
     phoneNote: '请包含国家代码，例如 +86 138 0013 8000。快递公司需要此号码。',
     deliveryHeading: '收货地址',
@@ -170,29 +200,52 @@ const t = {
     blockedTitle: '该订单无法在线完成',
     blockShipping: '目前无法为此购物车报出运费，因此合计金额并不完整。',
     blockVat: '该目的地的增值税需要由人工确定。',
-    blockManual: '该目的地需要人工核对单据后才能开具发票。',
+    blockManual: '此订单需要先由人工审核，例如增值税号与收货国不一致。',
     blockedHelp: '请改为提交询价，我们会回复含运费的完整价格。',
     quoteInstead: '改为提交询价',
     paymentHeading: '付款',
-    paymentNote: '本页面暂不收取款项。我们会创建订单、通过邮件确认并发送付款说明，不会自动扣款。',
+    paymentNote: '本页面不收取款项。请按我们通过邮件发送的形式发票进行银行转账。',
     paymentNoteCard: '本页面不收取款项。下一页您可以在 Revolut 的安全页面上用银行卡付款，或按形式发票进行银行转账。',
-    withdrawHeading: '您的反悔权',
-    withdrawBody: '若您以消费者身份购买，自收到电机之日起 14 天内可无理由撤销本合同。退货的直接运费由您承担。以企业身份购买时，此项权利不适用。',
-    withdrawLink: '如何撤约，以及范本表格',
     vatValid: '增值税号已核验',
-    vatInvalid: 'VIES 未能识别该增值税号，因此订单将按斯洛文尼亚增值税开具发票。',
-    vatUnverified: '暂时无法连接 VIES，因此订单将含增值税开具。核验通过后请告知我们，我们会更正发票。',
-    required: '请填写邮箱、姓名、电话（含国家代码）、街道、邮编、城市和国家/地区。',
-    leadTime: '交期',
+    required: '请填写所有带 * 的栏目。',
+    companiesOnly: '我们仅面向企业销售。如以个人身份购买，请发邮件至 sales@emotres.com。',
+    vatIdNoteOther: '如有，请填写。',
+    regNo: '公司注册号',
+    regNoNote: '以贵国公司登记机关的记录为准。',
+    purposeHeading: '电机用途',
+    purpose: {
+      integration: '装入我们自己的产品',
+      resale: '原样转售',
+      'own-use': '自用，例如测试或维修',
+    },
+    application: '将用于什么产品或设备？',
+    applicationNote: '例如：测绘无人机，每架 6 台电机。',
+    declaration: '本人代表上述公司为其经营活动订购，并接受',
+    terms: '条款与条件',
+    noReexport: '我们不会将这些电机出售或运送至俄罗斯或白俄罗斯。',
+    request: '提交订购申请',
+    requesting: '正在提交申请…',
+    waitTitle: '此订单需先由我们确认',
+    waitBody: '请先提交，暂勿付款。销售人员审核后会向您发送形式发票，通常在两个工作日内。',
+    priceChanged: '合计金额与先前显示的不同。请核对新的金额后再次点击按钮。',
+    blockVatRequired: '请填写贵公司的欧盟增值税号。',
+    blockVatInvalid: 'VIES 未能识别该增值税号，请核对。',
+    blockVatUnverified: 'VIES 暂时没有响应，无法核验您的增值税号。请稍后重试。',
+    blockStock: '现货数量不足以完成此订单。',
+    blockClosed: '在线订购尚未开放。',
+    blockCompanies: '我们仅面向企业销售。',
   },
 } as const;
 
 interface FormState {
-  customerType: CustomerType;
   email: string;
   name: string;
   company: string;
   vatId: string;
+  registrationNumber: string;
+  purpose: Purpose | '';
+  application: string;
+  declared: boolean;
   phone: string;
   line1: string;
   line2: string;
@@ -203,11 +256,14 @@ interface FormState {
 }
 
 const EMPTY: FormState = {
-  customerType: 'consumer',
   email: '',
   name: '',
   company: '',
   vatId: '',
+  registrationNumber: '',
+  purpose: '',
+  application: '',
+  declared: false,
   phone: '',
   line1: '',
   line2: '',
@@ -217,6 +273,15 @@ const EMPTY: FormState = {
   note: '',
 };
 
+const PURPOSES: Purpose[] = ['integration', 'resale', 'own-use'];
+
+/**
+ * Checkout for companies (owner, 2026-12-22: the shop sells to companies only).
+ *
+ * shop-service decides everything that matters: whether the company is real
+ * (VIES), what VAT applies, and whether sales has to confirm the order before
+ * anybody pays. This form only asks, and shows the answer.
+ */
 export default function CheckoutView({ locale = 'en' }: { locale?: Locale }) {
   const s = t[locale];
   const prefix = localePath('', locale);
@@ -249,6 +314,8 @@ export default function CheckoutView({ locale = 'en' }: { locale?: Locale }) {
     });
   }, []);
 
+  const inEu = COUNTRIES.find(c => c.code === form.country)?.eu ?? true;
+
   const lines = useMemo(
     () => items.map(i => ({ sku: i.sku, quantity: i.quantity })),
     [items],
@@ -272,8 +339,9 @@ export default function CheckoutView({ locale = 'en' }: { locale?: Locale }) {
         destinationCountry: form.country,
         destinationPostcode: form.postcode || undefined,
         destinationCity: form.city || undefined,
-        customerType: form.customerType,
-        vatId: form.customerType === 'business' ? form.vatId || undefined : undefined,
+        customerType: 'business',
+        vatId: form.vatId.trim() || undefined,
+        purpose: form.purpose || undefined,
       })
         .then(q => {
           if (cancelled) return;
@@ -291,7 +359,7 @@ export default function CheckoutView({ locale = 'en' }: { locale?: Locale }) {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [ready, lines, form.country, form.postcode, form.city, form.customerType, form.vatId, s.offline, locale]);
+  }, [ready, lines, form.country, form.postcode, form.city, form.vatId, form.purpose, s.offline, locale]);
 
   if (!ready) return <div className="min-h-[40vh]" aria-busy="true" />;
 
@@ -316,9 +384,16 @@ export default function CheckoutView({ locale = 'en' }: { locale?: Locale }) {
     form.line1.trim().length > 2 &&
     form.postcode.trim().length > 0 &&
     form.city.trim().length > 0 &&
-    form.country.length === 2;
+    form.country.length === 2 &&
+    form.company.trim().length > 1 &&
+    (inEu ? form.vatId.trim().length > 3 : form.registrationNumber.trim().length > 2) &&
+    form.purpose !== '' &&
+    (!quote?.needsConfirmation.length || form.application.trim().length > 2) &&
+    form.declared;
 
-  const canPlace = !!quote?.payable && detailsComplete && !placing;
+  // Not while a new price is on its way: the button binds to the total shown.
+  const canPlace = !!quote?.payable && detailsComplete && !placing && !pricing;
+  const held = !!quote?.needsConfirmation.length;
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -332,13 +407,18 @@ export default function CheckoutView({ locale = 'en' }: { locale?: Locale }) {
         destinationCountry: form.country,
         destinationPostcode: form.postcode || undefined,
         destinationCity: form.city || undefined,
-        customerType: form.customerType,
-        vatId: form.customerType === 'business' ? form.vatId || undefined : undefined,
+        customerType: 'business',
+        vatId: form.vatId.trim() || undefined,
+        purpose: form.purpose || undefined,
+        agreedGrossCents: quote.grossCents,
+        businessDeclaration: form.declared,
         customer: {
           email: form.email.trim(),
           name: form.name.trim(),
-          company: form.company.trim() || undefined,
+          company: form.company.trim(),
           vatId: form.vatId.trim() || undefined,
+          registrationNumber: form.registrationNumber.trim() || undefined,
+          application: form.application.trim() || undefined,
           phone: normalisePhone(form.phone) ?? undefined,
           address: {
             line1: form.line1.trim(),
@@ -357,8 +437,9 @@ export default function CheckoutView({ locale = 'en' }: { locale?: Locale }) {
         `${prefix}/order/?ref=${encodeURIComponent(created.reference)}&token=${encodeURIComponent(created.accessToken)}`,
       );
     } catch (err) {
+      if (err instanceof ShopApiError && err.quote) setQuote(err.quote);
       setPlaceError(
-        err instanceof ShopApiError && err.status === 0 ? s.offline : shopErrorText(String((err as Error).message), locale),
+        err instanceof ShopApiError && err.quote ? s.priceChanged : err instanceof ShopApiError && err.status === 0 ? s.offline : shopErrorText(String((err as Error).message), locale),
       );
       setPlacing(false);
     }
@@ -368,6 +449,12 @@ export default function CheckoutView({ locale = 'en' }: { locale?: Locale }) {
     'shipping-unquoted': s.blockShipping,
     'vat-undetermined': s.blockVat,
     'manual-review': s.blockManual,
+    'vat-id-required': s.blockVatRequired,
+    'vat-id-invalid': s.blockVatInvalid,
+    'vat-id-unverified': s.blockVatUnverified,
+    'out-of-stock': s.blockStock,
+    'not-open': s.blockClosed,
+    'companies-only': s.blockCompanies,
   };
 
   const field =
@@ -379,31 +466,33 @@ export default function CheckoutView({ locale = 'en' }: { locale?: Locale }) {
       <div className="space-y-8">
         {/* ── who is buying ── */}
         <section className="rounded-xl border border-surface-tertiary bg-surface-primary p-6">
-          <h2 className="text-lg font-extrabold text-text-primary mb-4">{s.buyerHeading}</h2>
-
-          <div className="flex gap-3 mb-5">
-            {(['consumer', 'business'] as CustomerType[]).map(kind => (
-              <button
-                key={kind}
-                type="button"
-                onClick={() => set('customerType', kind)}
-                className={`px-4 py-2 rounded-lg font-semibold text-sm border transition-colors ${
-                  form.customerType === kind
-                    ? 'bg-brand text-white border-brand'
-                    : 'bg-surface-primary text-text-secondary border-surface-tertiary hover:border-brand'
-                }`}
-              >
-                {kind === 'consumer' ? s.consumer : s.business}
-              </button>
-            ))}
-          </div>
+          <h2 className="text-lg font-extrabold text-text-primary mb-1">{s.buyerHeading}</h2>
+          <p className="text-sm text-text-secondary mb-5">{s.companiesOnly}</p>
 
           <div className="grid sm:grid-cols-2 gap-4">
             <div className="sm:col-span-2">
-              <label className={labelCls} htmlFor="co-email">{s.email} *</label>
-              <input id="co-email" type="email" required autoComplete="email" className={field}
-                value={form.email} onChange={e => set('email', e.target.value)} />
-              <p className="text-xs text-text-secondary mt-1">{s.emailNote}</p>
+              <label className={labelCls} htmlFor="co-company">{s.company} *</label>
+              <input id="co-company" required maxLength={200} autoComplete="organization" className={field}
+                value={form.company} onChange={e => set('company', e.target.value)} />
+            </div>
+            {!inEu && (
+              <div>
+                <label className={labelCls} htmlFor="co-reg">{s.regNo} *</label>
+                <input id="co-reg" required maxLength={60} className={field}
+                  value={form.registrationNumber} onChange={e => set('registrationNumber', e.target.value)} />
+                <p className="text-xs text-text-secondary mt-1">{s.regNoNote}</p>
+              </div>
+            )}
+            <div className={inEu ? 'sm:col-span-2' : undefined}>
+              <label className={labelCls} htmlFor="co-vat">{s.vatId}{inEu && ' *'}</label>
+              <input id="co-vat" required={inEu} maxLength={32} className={field} placeholder="DE123456789"
+                value={form.vatId} onChange={e => set('vatId', e.target.value)} />
+              <p className="text-xs text-text-secondary mt-1">{inEu ? s.vatIdNote : s.vatIdNoteOther}</p>
+              {quote?.vatIdCheck?.status === 'valid' && (
+                <p className="text-xs mt-1 text-green-700">
+                  {s.vatValid}{quote.vatIdCheck.name ? `: ${quote.vatIdCheck.name}` : ''}
+                </p>
+              )}
             </div>
             <div>
               <label className={labelCls} htmlFor="co-name">{s.name} *</label>
@@ -416,35 +505,35 @@ export default function CheckoutView({ locale = 'en' }: { locale?: Locale }) {
                 value={form.phone} onChange={e => set('phone', e.target.value)} />
               <p className="text-xs text-text-secondary mt-1">{s.phoneNote}</p>
             </div>
+            <div className="sm:col-span-2">
+              <label className={labelCls} htmlFor="co-email">{s.email} *</label>
+              <input id="co-email" type="email" required autoComplete="email" className={field}
+                value={form.email} onChange={e => set('email', e.target.value)} />
+              <p className="text-xs text-text-secondary mt-1">{s.emailNote}</p>
+            </div>
+          </div>
+        </section>
 
-            {form.customerType === 'business' && (
-              <>
-                <div>
-                  <label className={labelCls} htmlFor="co-company">{s.company}</label>
-                  <input id="co-company" autoComplete="organization" className={field}
-                    value={form.company} onChange={e => set('company', e.target.value)} />
-                </div>
-                <div>
-                  <label className={labelCls} htmlFor="co-vat">{s.vatId}</label>
-                  <input id="co-vat" className={field} placeholder="SI12345678"
-                    value={form.vatId} onChange={e => set('vatId', e.target.value)} />
-                  <p className="text-xs text-text-secondary mt-1">{s.vatIdNote}</p>
-                  {quote?.vatIdCheck && (
-                    <p
-                      className={`text-xs mt-1 ${
-                        quote.vatIdCheck.status === 'valid' ? 'text-green-700' : 'text-amber-800'
-                      }`}
-                    >
-                      {quote.vatIdCheck.status === 'valid'
-                        ? `${s.vatValid}${quote.vatIdCheck.name ? ` — ${quote.vatIdCheck.name}` : ''}`
-                        : quote.vatIdCheck.status === 'invalid'
-                          ? s.vatInvalid
-                          : s.vatUnverified}
-                    </p>
-                  )}
-                </div>
-              </>
-            )}
+        {/* ── what for: a reseller, a builder and a user are different cases
+            for packaging law and export papers ── */}
+        <section className="rounded-xl border border-surface-tertiary bg-surface-primary p-6">
+          <fieldset>
+            <legend className="text-lg font-extrabold text-text-primary mb-4">{s.purposeHeading} *</legend>
+            <div className="space-y-2">
+              {PURPOSES.map(p => (
+                <label key={p} className="flex items-start gap-3 text-sm text-text-primary cursor-pointer">
+                  <input type="radio" name="co-purpose" required className="mt-1 accent-brand"
+                    checked={form.purpose === p} onChange={() => set('purpose', p)} />
+                  {s.purpose[p]}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <div className="mt-5">
+            <label className={labelCls} htmlFor="co-application">{s.application}{held && ' *'}</label>
+            <input id="co-application" required={held} maxLength={500} className={field}
+              value={form.application} onChange={e => set('application', e.target.value)} />
+            <p className="text-xs text-text-secondary mt-1">{s.applicationNote}</p>
           </div>
         </section>
 
@@ -497,20 +586,6 @@ export default function CheckoutView({ locale = 'en' }: { locale?: Locale }) {
           </p>
         </section>
 
-        {/* ZVPot-1 art. 130(1)(6) and (7): the consumer has to be told about
-            the right of withdrawal and about bearing the return cost BEFORE
-            they order. Leave out (6) and the 14 days become a year; leave out
-            (7) and we pay the return carriage ourselves. */}
-        <section className="rounded-xl border border-surface-tertiary bg-surface-secondary p-6">
-          <h2 className="text-lg font-extrabold text-text-primary mb-2">{s.withdrawHeading}</h2>
-          <p className="text-sm text-text-secondary">{s.withdrawBody}</p>
-          <Link
-            href={localePath('/withdraw/', locale)}
-            className="mt-2 inline-block text-sm text-brand hover:underline"
-          >
-            {s.withdrawLink} →
-          </Link>
-        </section>
       </div>
 
       {/* ── summary ── */}
@@ -598,6 +673,25 @@ export default function CheckoutView({ locale = 'en' }: { locale?: Locale }) {
           </div>
         )}
 
+        {quote?.payable && held && (
+          <div className="mt-4 rounded-lg border border-surface-tertiary bg-surface-secondary p-4 text-sm">
+            <p className="font-semibold text-text-primary mb-1">{s.waitTitle}</p>
+            <p className="text-text-secondary">{s.waitBody}</p>
+          </div>
+        )}
+
+        <label className="mt-5 flex items-start gap-3 text-sm text-text-secondary cursor-pointer">
+          <input type="checkbox" required className="mt-1 accent-brand"
+            checked={form.declared} onChange={e => set('declared', e.target.checked)} />
+          <span>
+            {s.declaration}{' '}
+            <Link href={localePath('/terms-conditions/', locale)} target="_blank" className="text-brand hover:underline">
+              {s.terms}
+            </Link>
+            {locale === 'zh' ? '。' : '. '}{s.noReexport}
+          </span>
+        </label>
+
         {placeError && (
           <p className="mt-4 text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg p-3">
             {placeError}
@@ -609,7 +703,7 @@ export default function CheckoutView({ locale = 'en' }: { locale?: Locale }) {
           disabled={!canPlace}
           className="mt-5 w-full bg-brand text-white font-bold py-3 px-6 rounded-xl hover:bg-brand-dark transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
         >
-          {placing ? s.placing : s.place}
+          {placing ? (held ? s.requesting : s.placing) : held ? s.request : s.place}
         </button>
         {!detailsComplete && (
           <p className="text-xs text-text-secondary mt-2">{s.required}</p>

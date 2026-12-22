@@ -48,7 +48,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
 
   const related = products.filter(p => p.slug !== product.slug).slice(0, 4);
   const canBuy = isBuyable(product);
-  const canAddToCart = isSellableOnline(product);
+  const canAddToCart = isSellableOnline(product, 'sl');
 
   const ps = product.performanceSpecs;
   const perfRows = ps
@@ -179,7 +179,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
 
               {/* The stock count the owner asked for, read from the ERP in the
                   browser. It prints nothing until there is something to print. */}
-              <StockLine locale="sl" sku={product.sku} />
+              <StockLine locale="sl" sku={product.sku} expectedAfter={product.expectedAfter} />
             </div>
 
             {product.keyClaim && (

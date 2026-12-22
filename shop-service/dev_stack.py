@@ -330,6 +330,7 @@ def main() -> int:
         "REVOLUT_BASE_URL": f"http://127.0.0.1:{REVOLUT_PORT}",
         "REVOLUT_SECRET_KEY": "development-stand-in",
         "PAYMENT_INTERVAL": "2",
+        "ORDERS_OPEN": os.environ.get("ORDERS_OPEN", "1"),
         "SITE_URL": "http://localhost:3000",
         # Push to the ERP quickly so the hand-off is visible while watching.
         "OUTBOX_INTERVAL": "2",
