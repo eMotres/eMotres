@@ -47,15 +47,22 @@ PICKUP = {
 
 PARCEL_CONTENT = os.environ.get("EUROSENDER_CONTENT", "electric motor")
 
-# Eurosender's own schema says `weight` is a number, so 0.145 kg is valid and
-# nothing is rounded by default. If a carrier turns out to refuse a fractional
-# weight, set this to 1 and parcels are rounded UP to whole kilograms — the
+# Above the 1 kg minimum a fractional weight is sent as it is. If a carrier
+# turns out to refuse one, set this to 1 and parcels are rounded UP to whole kilograms — the
 # owner's instruction of 2026-12-21, and up for the same reason the dimensions
 # round up: a parcel declared lighter than it is buys a rate the courier will
 # not honour.
 ROUND_WEIGHT_UP = os.environ.get("EUROSENDER_ROUND_WEIGHT_UP", "").strip() in (
     "1", "true", "True", "yes",
 )
+
+
+# The smallest parcel Eurosender takes, from its own refusal of 2026-12-22:
+# "Minimum required dimensions are 15 cm x 11 cm x 1 cm and weight 1 kg."
+# A 40-series motor in its box is 10 x 10 x 9 cm and 0.15-0.2 kg, so it is
+# declared at the minimum (owner, 2026-12-21: round up if it does not pass).
+MIN_SIDES_CM = (15, 11, 1)
+MIN_WEIGHT_KG = 1.0
 
 
 class ShippingUnavailable(RuntimeError):
@@ -67,8 +74,8 @@ def configured() -> bool:
 
 
 def _weight(kg: float) -> float:
-    """Parcel weight in kilograms, rounded up to a whole kg only if asked."""
-    value = float(kg)
+    """Parcel weight in kilograms, never below the carrier's minimum."""
+    value = max(MIN_WEIGHT_KG, float(kg))
     if ROUND_WEIGHT_UP:
         return float(max(1, -(-int(round(value * 1000)) // 1000)))
     return value
@@ -88,14 +95,17 @@ def _package(index: int, packaging: dict, quantity: int, value_eur: float) -> di
     def up(mm: float) -> int:
         return max(1, -(-int(round(float(mm))) // 10))
 
-
+    # Longest side against the longest minimum, whichever way the box lies.
+    sides = sorted((up(packaging[k]) for k in ("lengthMm", "widthMm", "heightMm")),
+                   reverse=True)
+    length, width, height = (max(a, b) for a, b in zip(sides, MIN_SIDES_CM))
 
     return {
         "parcelId": f"A{index:05d}",
         "quantity": int(quantity),
-        "width": up(packaging["widthMm"]),
-        "height": up(packaging["heightMm"]),
-        "length": up(packaging["lengthMm"]),
+        "width": width,
+        "height": height,
+        "length": length,
         "weight": _weight(packaging["weightKg"]),
         "content": PARCEL_CONTENT,
         "value": max(1, int(round(value_eur))),

@@ -475,7 +475,7 @@ class EurosenderClient(unittest.TestCase):
         self.assertEqual(pkg["length"], 16)
         self.assertEqual(pkg["width"], 13)
         self.assertEqual(pkg["height"], 10)
-        self.assertEqual(pkg["weight"], 0.5)
+        self.assertEqual(pkg["weight"], 1.0)   # 0.5 kg is under the carrier's minimum
         self.assertEqual(pkg["quantity"], 1)
         self.assertEqual(pkg["value"], 150)
 
@@ -571,17 +571,19 @@ class EurosenderClient(unittest.TestCase):
         self.assertEqual(len(packages), 1)
         self.assertEqual(packages[0]["quantity"], 3)
         self.assertEqual(packages[0]["value"], 150)
-        self.assertEqual(packages[0]["weight"], 0.145)
-        # 100 mm and 90 mm round up to whole centimetres, never down.
+        # Eurosender's smallest parcel is 15 x 11 x 1 cm and 1 kg; a 10 x 10 x 9
+        # box is declared at that size rather than refused.
+        self.assertEqual(packages[0]["weight"], 1.0)
         self.assertEqual(
             (packages[0]["length"], packages[0]["width"], packages[0]["height"]),
-            (10, 10, 9),
+            (15, 11, 9),
         )
 
     def test_a_fractional_weight_is_sent_as_is_by_default(self):
-        # Eurosender's schema takes a number, so 0.145 kg needs no rounding.
+        # Above the 1 kg minimum there is nothing to round.
         self.assertFalse(svc.eurosender.ROUND_WEIGHT_UP)
-        self.assertEqual(svc.eurosender._weight(0.145), 0.145)
+        self.assertEqual(svc.eurosender._weight(1.245), 1.245)
+        self.assertEqual(svc.eurosender._weight(0.145), 1.0)
 
     def test_rounding_up_is_available_and_only_rounds_up(self):
         # The fallback for a carrier that refuses fractions: never down, and
