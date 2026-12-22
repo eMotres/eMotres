@@ -99,7 +99,7 @@ const ContactForm = ({ locale = 'en' }: { locale?: Locale }) => {
           email: form.email,
           subject: form.subject,
           message: form.message,
-          locale: locale === 'sl' ? 'en' : locale,
+          locale,
           company,
         }),
       });

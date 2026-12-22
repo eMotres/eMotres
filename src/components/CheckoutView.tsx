@@ -86,7 +86,7 @@ const t = {
   "empty": "Vaša košarica je prazna.",
   "browse": "Oglejte si motorje",
   "buyerHeading": "Kdo kupuje",
-  "consumer": "Fizična oseba",
+  "consumer": "Potrošnik (nakup za zasebne namene)",
   "business": "Podjetje",
   "email": "E-pošta",
   "emailNote": "Na ta naslov bomo poslali potrditev naročila in navodila za plačilo.",

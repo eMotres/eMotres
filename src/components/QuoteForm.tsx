@@ -91,7 +91,7 @@ const QuoteForm = ({ locale = 'en' }: { locale?: Locale }) => {
           name: form.name,
           email: form.email,
           message: form.message,
-          locale: locale === 'sl' ? 'en' : locale,
+          locale,
           company,
         }),
       });
