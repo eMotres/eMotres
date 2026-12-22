@@ -199,6 +199,11 @@ T = {
         "confirm_view": "View your order",
         "confirm_proforma": "Proforma invoice",
         "confirm_sign": "eMotres — MOTRES d.o.o., Ljubljana, Slovenia",
+        "confirm_card": "Pay by card or by bank transfer",
+        "paid_on": "Paid by card on {date}. Nothing more is due.",
+        "paid_subject": "Payment received for your eMotres order {ref}",
+        "paid_body": "We have received your payment. The tax invoice follows by e-mail.",
+        "paid_amount": "Amount paid",
         "shipped_subject": "Your eMotres order {ref} is on its way",
         "shipped_body": "Your parcel has been handed over to the courier.",
         "shipped_carrier": "Courier",
@@ -271,6 +276,11 @@ T = {
         "confirm_view": "查看您的订单",
         "confirm_proforma": "形式发票",
         "confirm_sign": "eMotres —— MOTRES d.o.o.，卢布尔雅那，斯洛文尼亚",
+        "confirm_card": "银行卡支付或银行转账",
+        "paid_on": "已于 {date} 通过银行卡付款，无需再支付任何款项。",
+        "paid_subject": "已收到您的 eMotres 订单 {ref} 的付款",
+        "paid_body": "我们已收到您的付款。正式发票将通过邮件发送给您。",
+        "paid_amount": "已付金额",
         "shipped_subject": "您的 eMotres 订单 {ref} 已发货",
         "shipped_body": "您的包裹已交付快递公司。",
         "shipped_carrier": "快递公司",
@@ -371,7 +381,10 @@ def proforma_html(order: dict, lang: str = "en", title_for=None) -> str:
     rate_bp = treatment.get("rateBp")
     vat_label = t["vat"] if not rate_bp else f"{t['vat']} {rate_bp / 100:g}%"
 
-    if bank_configured():
+    paid_at = (order.get("payment") or {}).get("paidAt")
+    if paid_at:
+        pay_block = f"<p>{_esc(t['paid_on'].format(date=paid_at[:10]))}</p>"
+    elif bank_configured():
         pay_block = (
             f"<p>{_esc(t['pay_by_transfer'])}</p><table class=kv>"
             f"<tr><th>{_esc(t['holder'])}</th><td>{_esc(BANK['holder'])}</td></tr>"
@@ -574,8 +587,32 @@ def shipped_email(
     return t["shipped_subject"].format(ref=ref), text, html_body
 
 
+def payment_email(order: dict, lang: str = "en", token: str = "") -> tuple[str, str, str]:
+    """(subject, plain text, html) for the mail sent when a card payment arrived."""
+    lang = lang if lang in T else "en"
+    t = T[lang]
+    ref = order.get("reference", "")
+    order_url = f"{SITE_URL}{'/zh' if lang == 'zh' else ''}/order/?ref={ref}&token={token}"
+    amount = _eur(order.get("grossCents", 0))
+    text = "\n".join([
+        t["paid_body"], "",
+        f"{t['reference']}: {ref}", f"{t['paid_amount']}: {amount}", "",
+        f"{t['confirm_view']}: {order_url}", "",
+        t["confirm_sign"],
+    ])
+    html_body = f"""<!DOCTYPE html><html><meta charset="utf-8">
+<body style="font:14px/1.6 -apple-system,'Segoe UI',system-ui,sans-serif;color:#111">
+<p><strong>{_esc(t['paid_body'])}</strong></p>
+<p>{_esc(t['reference'])}: <strong>{_esc(ref)}</strong><br>
+{_esc(t['paid_amount'])}: <strong>{_esc(amount)}</strong></p>
+<p><a href="{_esc(order_url)}">{_esc(t['confirm_view'])}</a></p>
+<p style="color:#666">{_esc(t['confirm_sign'])}</p>
+</body></html>"""
+    return t["paid_subject"].format(ref=ref), text, html_body
+
+
 def confirmation_email(
-    order: dict, lang: str = "en", token: str = "", title_for=None
+    order: dict, lang: str = "en", token: str = "", title_for=None, by_card: bool = False
 ) -> tuple[str, str, str]:
     """(subject, plain text, html) for the mail sent when an order is recorded."""
     lang = lang if lang in T else "en"
@@ -583,6 +620,8 @@ def confirmation_email(
     ref = order.get("reference", "")
     prefix = "/zh" if lang == "zh" else ""
     order_url = f"{SITE_URL}{prefix}/order/?ref={ref}&token={token}"
+    # With cards on, the order page is where the customer pays; say so.
+    view = t["confirm_card"] if by_card else t["confirm_view"]
     proforma_url = f"{SITE_URL}/api/shop/orders/{ref}/proforma?token={token}&lang={lang}"
 
     lines = [
@@ -604,7 +643,7 @@ def confirmation_email(
             *lines,
             f"{t['total']}: {_eur(order.get('grossCents', 0))}",
             "",
-            f"{t['confirm_view']}: {order_url}",
+            f"{view}: {order_url}",
             f"{t['confirm_proforma']}: {proforma_url}",
             "",
             t["confirm_sign"],
@@ -619,7 +658,7 @@ def confirmation_email(
 <p>{_esc(t['reference'])}: <strong>{_esc(ref)}</strong></p>
 <table style="border-collapse:collapse">{body_rows}</table>
 <p><strong>{_esc(t['total'])}: {_eur(order.get('grossCents', 0))}</strong></p>
-<p><a href="{_esc(order_url)}">{_esc(t['confirm_view'])}</a><br>
+<p><a href="{_esc(order_url)}">{_esc(view)}</a><br>
 <a href="{_esc(proforma_url)}">{_esc(t['confirm_proforma'])}</a></p>
 <p style="color:#666">{_esc(t['confirm_sign'])}</p>
 </body></html>"""

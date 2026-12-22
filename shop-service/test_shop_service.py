@@ -1184,6 +1184,218 @@ class Shipments(unittest.TestCase):
                 self.assertIn("DPD", part)
 
 
+class CardPayments(unittest.TestCase):
+    """Only Revolut's own "completed", for the right money, pays an order."""
+
+    def setUp(self):
+        self.remote = {}      # what Revolut holds, by its order id
+        self.cancelled = []
+        self.created = 0
+
+        def create(reference, amount, currency, email, redirect_url):
+            self.created += 1
+            oid = f"rev-{reference}-{self.created}"
+            self.redirect = redirect_url
+            self.remote[oid] = {
+                "id": oid, "state": "pending", "amountCents": amount, "currency": currency,
+                "reference": reference, "checkoutUrl": f"https://checkout.example/{oid}"}
+            return dict(self.remote[oid])
+
+        def cancel(oid):
+            self.cancelled.append(oid)
+            self.remote[oid]["state"] = "cancelled"
+
+        for name, value in (("SECRET_KEY", "test"), ("create_order", create),
+                            ("get_order", lambda oid: dict(self.remote[oid])),
+                            ("cancel_order", cancel)):
+            patch = unittest.mock.patch.object(svc.revolut, name, value)
+            patch.start()
+            self.addCleanup(patch.stop)
+        # Payments left open by another test are not in this test's Revolut.
+        with svc.connect() as conn:
+            conn.execute("DELETE FROM payments")
+
+    def tearDown(self):
+        # The database is shared and a sweep takes 50 events; leave no backlog.
+        with svc.connect() as conn:
+            conn.execute("UPDATE outbox SET done_at = 'x' WHERE done_at IS NULL")
+
+    def order(self, key):
+        with fake_shipping():
+            made = svc.create_order({**cart(), "requestId": key, "customer": CUSTOMER})
+        return made["reference"], made["accessToken"]
+
+    def finish(self, state="completed", **changes):
+        for order in self.remote.values():
+            order.update(state=state, **changes)
+        svc.poll_payments_once()
+
+    def events(self, ref, kind):
+        with svc.connect() as conn:
+            return [json.loads(r["payload"]) for r in conn.execute(
+                "SELECT e.payload FROM outbox e JOIN orders o ON o.id = e.order_id"
+                " WHERE o.reference = ? AND e.kind = ?", (ref, kind))]
+
+    def test_a_completed_payment_pays_the_order_once(self):
+        ref, token = self.order("req-pay-001")
+        svc.start_payment(ref, token)
+        self.assertEqual(svc.get_order(ref, token)["status"], "awaiting_payment")
+        self.finish()
+        self.finish()
+        order = svc.get_order(ref, token)
+        self.assertEqual(order["status"], "paid")
+        self.assertFalse(order["payment"]["canPayByCard"])
+        event, = self.events(ref, "order.paid")
+        self.assertEqual((event["amountCents"], event["currency"], event["afterWithdrawal"]),
+                         (order["grossCents"], "EUR", False))
+        self.assertEqual(len(self.events(ref, "payment.receipt")), 1)
+
+    def test_two_clicks_open_one_page(self):
+        ref, token = self.order("req-pay-002")
+        self.assertEqual(svc.start_payment(ref, token), svc.start_payment(ref, token))
+        self.assertEqual(self.created, 1)
+
+    def test_an_expired_page_can_be_replaced(self):
+        ref, token = self.order("req-pay-003")
+        svc.start_payment(ref, token)
+        self.finish("failed")
+        self.assertEqual(svc.get_order(ref, token)["status"], "awaiting_payment")
+        svc.start_payment(ref, token)
+        self.assertEqual(self.created, 2)
+
+    def test_money_that_does_not_match_does_not_pay(self):
+        for i, wrong in enumerate(({"amountCents": 1}, {"currency": "USD"},
+                                   {"reference": "EM-000000-OTHER1"})):
+            with self.subTest(wrong):
+                ref, token = self.order(f"req-pay-004-{i}")
+                svc.start_payment(ref, token)
+                self.finish(**wrong)
+                self.assertEqual(svc.get_order(ref, token)["status"], "awaiting_payment")
+                self.assertEqual(self.events(ref, "order.paid"), [])
+
+    def test_paying_twice_is_refused_even_before_the_poll_noticed(self):
+        ref, token = self.order("req-pay-005")
+        svc.start_payment(ref, token)
+        self.remote[f"rev-{ref}-1"]["state"] = "completed"
+        with self.assertRaises(svc.Invalid):
+            svc.start_payment(ref, token)
+        self.assertEqual(svc.get_order(ref, token)["status"], "paid")
+
+    def test_when_revolut_is_silent_no_second_page_is_opened(self):
+        ref, token = self.order("req-pay-006")
+        svc.start_payment(ref, token)
+        with unittest.mock.patch.object(svc.revolut, "get_order",
+                                        side_effect=svc.revolut.RevolutError("down")):
+            with self.assertRaises(svc.PaymentUnavailable):
+                svc.start_payment(ref, token)
+            svc.poll_payments_once()      # logs, does not raise
+            svc.refresh_for_view(ref, token)
+        self.assertEqual(self.created, 1)
+
+    def test_withdrawing_closes_the_payment_page(self):
+        ref, token = self.order("req-pay-007")
+        svc.start_payment(ref, token)
+        self.withdraw(ref, token)
+        svc.poll_payments_once()
+        self.assertEqual(self.cancelled, [f"rev-{ref}-1"])
+        with self.assertRaises(svc.Invalid):
+            svc.start_payment(ref, token)
+
+    def test_money_after_a_withdrawal_is_flagged_for_refund(self):
+        ref, token = self.order("req-pay-008")
+        svc.start_payment(ref, token)
+        self.withdraw(ref, token)
+        self.finish()
+        self.assertEqual(svc.get_order(ref, token)["status"], "withdrawn")
+        event, = self.events(ref, "order.paid")
+        self.assertTrue(event["afterWithdrawal"])
+        self.assertEqual(self.events(ref, "payment.receipt"), [])
+
+    def withdraw(self, ref, token):
+        svc.record_withdrawal({"reference": ref, "token": token, "name": "Buyer",
+                               "email": CUSTOMER["email"], "confirm": True})
+
+    def test_a_stranger_gets_nothing_and_revolut_never_sees_the_token(self):
+        ref, token = self.order("req-pay-009")
+        self.assertIsNone(svc.start_payment(ref, "wrong"))
+        svc.start_payment(ref, token)
+        self.assertNotIn(token, self.redirect)
+
+    def test_an_order_past_its_price_guarantee_is_not_payable(self):
+        ref, token = self.order("req-pay-010")
+        with svc.connect() as conn:
+            conn.execute("UPDATE orders SET created_at = '2026-01-01T00:00:00+00:00'"
+                         " WHERE reference = ?", (ref,))
+        self.assertFalse(svc.get_order(ref, token)["payment"]["canPayByCard"])
+        with self.assertRaises(svc.Invalid):
+            svc.start_payment(ref, token)
+
+    def test_without_a_key_there_is_no_card_button(self):
+        ref, token = self.order("req-pay-011")
+        with unittest.mock.patch.object(svc.revolut, "SECRET_KEY", ""):
+            self.assertFalse(svc.get_order(ref, token)["payment"]["canPayByCard"])
+            with self.assertRaises(svc.Invalid):
+                svc.start_payment(ref, token)
+
+    def test_the_mail_and_the_proforma_say_it_is_paid(self):
+        ref, token = self.order("req-pay-012")
+        svc.start_payment(ref, token)
+        self.finish()
+        order = svc.get_order(ref, token)
+        for lang in ("en", "zh"):
+            subject, text, body = svc.documents.payment_email(order, lang, token)
+            self.assertIn(ref, subject)
+            for part in (text, body):
+                self.assertIn(svc.format_eur(order["grossCents"]), part)
+        self.assertIn("Nothing more is due", svc.documents.proforma_html(order, "en"))
+
+
+class RevolutClient(unittest.TestCase):
+    ANSWER = {"id": "abc", "state": "PENDING", "amount": 18300, "currency": "EUR",
+              "merchant_order_data": {"reference": "EM-1"},
+              "checkout_url": "https://checkout.revolut.com/payment-link/x"}
+
+    def call(self, answer, fn):
+        seen = []
+
+        class Resp:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+            def read(self):
+                return json.dumps(answer).encode()
+
+        def opened(req, timeout=None):
+            seen.append(req)
+            return Resp()
+
+        with unittest.mock.patch.object(svc.revolut, "SECRET_KEY", "sk_test"), \
+                unittest.mock.patch("urllib.request.urlopen", opened):
+            return fn(), seen
+
+    def test_the_order_is_asked_for_in_cents_with_our_reference(self):
+        made, (req,) = self.call(self.ANSWER, lambda: svc.revolut.create_order(
+            "EM-1", 18300, "EUR", "b@example.com", "https://emotres.com/order/"))
+        sent = json.loads(req.data)
+        self.assertEqual((sent["amount"], sent["currency"], sent["capture_mode"]),
+                         (18300, "EUR", "automatic"))
+        self.assertEqual(sent["merchant_order_data"], {"reference": "EM-1"})
+        self.assertEqual(made["state"], "pending")
+
+    def test_an_unknown_state_is_an_error_not_a_guess(self):
+        with self.assertRaises(svc.revolut.RevolutError):
+            self.call({**self.ANSWER, "state": "maybe"}, lambda: svc.revolut.get_order("abc"))
+
+    def test_the_sandbox_is_the_default_and_plain_http_is_refused(self):
+        self.assertIn("sandbox", svc.revolut.BASE_URL)
+        with unittest.mock.patch.object(svc.revolut, "BASE_URL", "http://merchant.revolut.com"):
+            with self.assertRaises(svc.revolut.RevolutError):
+                self.call(self.ANSWER, lambda: svc.revolut.get_order("abc"))
+
+
 class PhoneForTheCourier(unittest.TestCase):
     def test_international_forms_are_normalised(self):
         for raw in ("+386 40 123-456", "0038640123456", "+386 (40) 123.456"):

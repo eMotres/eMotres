@@ -23,6 +23,7 @@ for the catalogue pages.
 | `GET`  | `/api/shop/catalogue` | what the shop knows how to sell |
 | `POST` | `/api/shop/quote` | prices a cart. Creates nothing — no order, no reservation, no payment |
 | `POST` | `/api/shop/orders` | creates the order, before any payment starts |
+| `POST` | `/api/shop/orders/<ref>/pay` | opens (or reopens) the card payment page and returns its address |
 | `GET`  | `/api/shop/orders/<ref>?token=…` | the customer's own view of one order |
 
 A wrong token and a missing order both answer `404`, so the endpoint cannot be
@@ -330,8 +331,26 @@ sudo nginx -t && sudo systemctl reload nginx
 Back up `/srv/motres/shop/shop.sqlite3`: it is the record of what people
 ordered.
 
+## Card payments
+
+`revolut.py`, Revolut's hosted checkout. Inert until `REVOLUT_SECRET_KEY` is
+set, and pointed at the sandbox unless `REVOLUT_BASE_URL` says otherwise.
+
+1. The order exists first. `POST /orders/<ref>/pay` creates one Revolut order
+   for exactly the recorded total; a second click returns the same page.
+2. The customer pays on Revolut's page. No card data reaches this service.
+3. The service asks Revolut (`PAYMENT_INTERVAL`, and when the customer looks at
+   the order page). Only `completed` with the right amount, currency and
+   reference makes the order `paid`. Coming back from the page proves nothing.
+4. `order.paid` goes to the ERP (`POST /sales-order-payments`), once per
+   payment, and one mail goes to the customer.
+
+An order can be paid by card for `PROFORMA_VALID_DAYS`. A withdrawn order has
+its open payment page cancelled; if the money still arrives, the order stays
+withdrawn, the ERP is told `afterWithdrawal: true`, and the log asks for a
+refund. There is no webhook: polling needs no second secret and no open door.
+
 ## Not built yet
 
-There is no payment provider wired in (step 5, Revolut first) and no order
-documents (step 6). Nothing here can take money today, by design. Shipping is
-implemented but inert until the API key and the parcel measurements exist.
+Stripe as the second payment provider. Refunds are deliberately manual: a
+person makes them in Revolut Business and records them in the ERP.

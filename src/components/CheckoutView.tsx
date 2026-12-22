@@ -53,7 +53,9 @@ const t = {
     vat: 'VAT',
     total: 'Total',
     noVat: 'no VAT',
-    place: 'Place the order',
+    // Consumer Rights Directive 2011/83/EU art. 8(2): the button itself has to
+    // say that ordering obliges the consumer to pay.
+    place: 'Order with obligation to pay',
     placing: 'Placing the order…',
     needCountry: 'Choose a delivery country and we will price the delivery.',
     offline: 'The shop service cannot be reached right now, so nothing can be priced. Please try again, or write to sales@emotres.com.',
@@ -65,6 +67,7 @@ const t = {
     quoteInstead: 'Request a quote instead',
     paymentHeading: 'Payment',
     paymentNote: 'No payment is taken on this page yet. We create the order, confirm it by e-mail and send payment instructions — nothing is charged automatically.',
+    paymentNoteCard: 'Nothing is charged on this page. On the next one you pay by card on Revolut’s secure page, or by bank transfer using the proforma invoice.',
     withdrawHeading: 'Your right to change your mind',
     withdrawBody: 'If you are buying as a consumer, you have 14 days from the day the motor reaches you to withdraw from this contract, without giving a reason. You bear the direct cost of sending the motor back. Buying as a business, this right does not apply.',
     withdrawLink: 'How to withdraw, and the model form',
@@ -104,7 +107,7 @@ const t = {
     vat: '增值税',
     total: '合计',
     noVat: '不含增值税',
-    place: '提交订单',
+    place: '提交订单并承担付款义务',
     placing: '正在提交…',
     needCountry: '请选择收货国家/地区，我们将计算运费。',
     offline: '暂时无法连接商店服务，因此无法计算价格。请稍后重试，或发邮件至 sales@emotres.com。',
@@ -116,6 +119,7 @@ const t = {
     quoteInstead: '改为提交询价',
     paymentHeading: '付款',
     paymentNote: '本页面暂不收取款项。我们会创建订单、通过邮件确认并发送付款说明，不会自动扣款。',
+    paymentNoteCard: '本页面不收取款项。下一页您可以在 Revolut 的安全页面上用银行卡付款，或按形式发票进行银行转账。',
     withdrawHeading: '您的反悔权',
     withdrawBody: '若您以消费者身份购买，自收到电机之日起 14 天内可无理由撤销本合同。退货的直接运费由您承担。以企业身份购买时，此项权利不适用。',
     withdrawLink: '如何撤约，以及范本表格',
@@ -170,6 +174,7 @@ export default function CheckoutView({ locale = 'en' }: { locale?: Locale }) {
   const [placing, setPlacing] = useState(false);
   const [placeError, setPlaceError] = useState<string | null>(null);
   const [signInAvailable, setSignInAvailable] = useState(false);
+  const [cardPayments, setCardPayments] = useState(false);
 
   // One idempotency key per visit to this page: every retry of this cart
   // returns the first order instead of creating another one.
@@ -185,7 +190,10 @@ export default function CheckoutView({ locale = 'en' }: { locale?: Locale }) {
   );
 
   useEffect(() => {
-    fetchHealthSafely().then(h => setSignInAvailable(!!h?.signInAvailable));
+    fetchHealthSafely().then(h => {
+      setSignInAvailable(!!h?.signInAvailable);
+      setCardPayments(!!h?.cardPayments);
+    });
   }, []);
 
   const lines = useMemo(
@@ -429,7 +437,9 @@ export default function CheckoutView({ locale = 'en' }: { locale?: Locale }) {
 
         <section className="rounded-xl border border-surface-tertiary bg-surface-secondary p-6">
           <h2 className="text-lg font-extrabold text-text-primary mb-2">{s.paymentHeading}</h2>
-          <p className="text-sm text-text-secondary">{s.paymentNote}</p>
+          <p className="text-sm text-text-secondary">
+            {cardPayments ? s.paymentNoteCard : s.paymentNote}
+          </p>
         </section>
 
         {/* ZVPot-1 art. 130(1)(6) and (7): the consumer has to be told about

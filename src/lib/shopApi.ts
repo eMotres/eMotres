@@ -121,6 +121,12 @@ export interface OrderView {
   /** Carriage, kept on the order so the lines and the total agree. */
   shipping: { service: string | null; netCents: number; vatCents: number; grossCents: number };
   vatTreatment: VatTreatment;
+  payment: {
+    /** The service decides: cards are on, the order is unpaid and still valid. */
+    canPayByCard: boolean;
+    state: 'pending' | 'processing' | 'authorised' | 'completed' | 'cancelled' | 'failed' | null;
+    paidAt: string | null;
+  };
   /** Parcels as the ERP reports them; empty until one is booked. */
   shipments: {
     carrier: string | null;
@@ -152,6 +158,7 @@ export interface Health {
   ok: boolean;
   /** True once AeroStator can answer "who is this token?" — see the README. */
   signInAvailable: boolean;
+  cardPayments: boolean;
 }
 
 /** The shop said no, and said why. Carries the service's own wording. */
@@ -257,6 +264,15 @@ export function fetchOrder(reference: string, token: string): Promise<OrderView>
   return call<OrderView>(
     `/orders/${encodeURIComponent(reference)}?token=${encodeURIComponent(token)}`,
   );
+}
+
+/** Open (or reopen) the card payment page for an order and say where it is. */
+export async function startCardPayment(reference: string, token: string): Promise<string> {
+  const { checkoutUrl } = await call<{ checkoutUrl: string }>(
+    `/orders/${encodeURIComponent(reference)}/pay`,
+    { method: 'POST', body: JSON.stringify({ token }) },
+  );
+  return checkoutUrl;
 }
 
 /** Eurosender's service codes in the names it uses itself; unknown ones as they are. */

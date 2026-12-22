@@ -286,6 +286,39 @@ def main():
           second_order["shipping"]["netCents"] > 0,
           eur(second_order["shipping"]["netCents"]))
 
+    print("\n=== 10c. paying by card ===")
+    pay = f"{BASE}/orders/{second['reference']}/pay"
+    where = f"{BASE}/orders/{second['reference']}?token={second['accessToken']}"
+    http("POST", pay, {"token": "wrong"}, expect=404)
+    check("a stranger cannot open the payment page", True)
+    first_page = http("POST", pay, {"token": second["accessToken"]})["checkoutUrl"]
+    same_page = http("POST", pay, {"token": second["accessToken"]})["checkoutUrl"]
+    check("two clicks open one payment page, not two", first_page == same_page)
+    check("opening the page pays nothing",
+          http("GET", where)["status"] == "awaiting_payment")
+    try:        # the stand-in "pays", then redirects to a site that may be off
+        urllib.request.urlopen(first_page, timeout=10).read()
+    except OSError:
+        pass
+    for _ in range(15):
+        paid = http("GET", where)
+        if paid["status"] == "paid":
+            break
+        time.sleep(1)
+    check("the order is paid once Revolut says so", paid["status"] == "paid",
+          str(paid["payment"]))
+    http("POST", pay, {"token": second["accessToken"]}, expect=400)
+    check("a paid order cannot be paid again", True)
+    for _ in range(15):
+        events = [o for o in http("GET", f"{ERP}/received")["orders"]
+                  if o.get("providerPaymentId") and o["reference"] == second["reference"]]
+        if events:
+            break
+        time.sleep(1)
+    check("the ERP is told once, with the full amount",
+          len(events) == 1 and events[0]["amountCents"] == paid["grossCents"],
+          eur(events[0]["amountCents"]) if events else "no event")
+
     print("\n=== 11. a Chinese customer, end to end ===")
     zh_body = {"requestId": f"acc-zh-{RUN}", **cart(),
                "customer": customer(locale="zh")}

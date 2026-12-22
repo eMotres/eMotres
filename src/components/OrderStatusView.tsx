@@ -4,8 +4,10 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import type { Locale } from '@/i18n/dictionaries';
-import { fetchOrder, proformaUrl, serviceName, ShopApiError, type OrderView } from '@/lib/shopApi';
-import { readPlacedOrders, tokenFor } from '@/lib/orders';
+import {
+  fetchOrder, proformaUrl, serviceName, ShopApiError, startCardPayment, type OrderView,
+} from '@/lib/shopApi';
+import { readPlacedOrders, rememberOrder, tokenFor } from '@/lib/orders';
 import { formatEur } from '@/lib/pricing';
 import { getProductBySku } from '@/lib/products';
 import { productTitleZh } from '@/lib/products.zh';
@@ -16,6 +18,14 @@ const t = {
     title: 'Your order',
     thanks: 'Thank you — your order is recorded.',
     next: 'We have it, and nothing has been charged. You will get a confirmation by e-mail, and payment instructions with it. Reply to that e-mail with anything you want changed.',
+    nextCard: 'Nothing has been charged yet. Pay by card now, or by bank transfer using the proforma invoice below.',
+    payCard: 'Pay by card',
+    opening: 'Opening the payment page…',
+    cardNote: 'You pay on Revolut’s secure page. We never see your card number.',
+    payFailed: 'The card payment page cannot be opened right now. Nothing was charged. Try again in a minute, or pay by bank transfer.',
+    checking: 'We are waiting for the bank to confirm your payment. This page updates by itself. Please do not pay twice.',
+    thanksPaid: 'Thank you, your payment has arrived.',
+    nextPaid: 'We have sent you a confirmation by e-mail. The tax invoice follows separately.',
     reference: 'Order reference',
     status: 'Status',
     placed: 'Placed',
@@ -47,7 +57,7 @@ const t = {
     none: 'No order to show. Open the link from your confirmation e-mail.',
     shop: 'Back to motors',
     statuses: {
-      awaiting_payment: 'Recorded — awaiting payment instructions',
+      awaiting_payment: 'Recorded — awaiting payment',
       paid: 'Paid',
       in_production: 'In production',
       shipped: 'Shipped',
@@ -60,6 +70,14 @@ const t = {
     title: '您的订单',
     thanks: '谢谢 —— 您的订单已记录。',
     next: '我们已收到订单，尚未收取任何款项。您将收到确认邮件及付款说明。如需修改，请直接回复该邮件。',
+    nextCard: '尚未收取任何款项。您可以现在用银行卡付款，或按下方形式发票进行银行转账。',
+    payCard: '银行卡付款',
+    opening: '正在打开付款页面…',
+    cardNote: '付款在 Revolut 的安全页面上完成，我们不会看到您的卡号。',
+    payFailed: '暂时无法打开银行卡付款页面，未收取任何款项。请稍后再试，或使用银行转账。',
+    checking: '正在等待银行确认您的付款，本页面会自动更新。请勿重复付款。',
+    thanksPaid: '谢谢，我们已收到您的付款。',
+    nextPaid: '确认邮件已发送给您，正式发票将另行发送。',
     reference: '订单编号',
     status: '状态',
     placed: '下单时间',
@@ -91,7 +109,7 @@ const t = {
     none: '暂无可显示的订单。请打开确认邮件中的链接。',
     shop: '返回电机列表',
     statuses: {
-      awaiting_payment: '已记录 —— 等待付款说明',
+      awaiting_payment: '已记录 —— 等待付款',
       paid: '已付款',
       in_production: '生产中',
       shipped: '已发货',
@@ -108,10 +126,13 @@ export default function OrderStatusView({ locale = 'en' }: { locale?: Locale }) 
   const params = useSearchParams();
   const reference = params.get('ref') || '';
   const tokenParam = params.get('token') || '';
+  const backFromCard = params.get('from') === 'card';
 
   const [order, setOrder] = useState<OrderView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [paying, setPaying] = useState(false);
+  const [payError, setPayError] = useState(false);
   const [mine, setMine] = useState<{ reference: string }[]>([]);
 
   useEffect(() => {
@@ -141,6 +162,47 @@ export default function OrderStatusView({ locale = 'en' }: { locale?: Locale }) 
       cancelled = true;
     };
   }, [reference, tokenParam, s.notFound, s.offline]);
+
+  // Coming back from the payment page proves nothing by itself; only the
+  // service, which asks Revolut, can say "paid". Keep asking for two minutes.
+  const payState = order?.payment.state ?? null;
+  const confirming =
+    order?.status === 'awaiting_payment' &&
+    (payState === 'processing' || payState === 'authorised' ||
+      (backFromCard && payState === 'pending'));
+  useEffect(() => {
+    if (!confirming) return;
+    const token = tokenParam || tokenFor(reference) || '';
+    let tries = 0;
+    const timer = setInterval(() => {
+      if (++tries >= 30) clearInterval(timer);
+      fetchOrder(reference, token).then(setOrder).catch(() => {});
+    }, 4000);
+    return () => clearInterval(timer);
+  }, [confirming, reference, tokenParam]);
+
+  async function payByCard() {
+    const token = tokenParam || tokenFor(reference) || '';
+    setPaying(true);
+    setPayError(false);
+    try {
+      // The way back carries no token, so this browser has to remember it.
+      rememberOrder(reference, token);
+      window.location.assign(await startCardPayment(reference, token));
+    } catch {
+      setPayError(true);
+      setPaying(false);
+      // Perhaps it was paid in another tab: show what is true now.
+      fetchOrder(reference, token).then(setOrder).catch(() => {});
+    }
+  }
+
+  // The browser's Back button can restore this page with the button still busy.
+  useEffect(() => {
+    const wake = (e: PageTransitionEvent) => e.persisted && setPaying(false);
+    window.addEventListener('pageshow', wake);
+    return () => window.removeEventListener('pageshow', wake);
+  }, []);
 
   if (loading) return <p className="text-text-secondary">{s.loading}</p>;
 
@@ -183,6 +245,7 @@ export default function OrderStatusView({ locale = 'en' }: { locale?: Locale }) 
   if (!order) return null;
 
   const onItsWay = order.status === 'shipped' || order.status === 'delivered';
+  const paid = order.payment.paidAt !== null;
 
   return (
     <div className="space-y-6">
@@ -202,13 +265,37 @@ export default function OrderStatusView({ locale = 'en' }: { locale?: Locale }) 
               ? s.thanksDelivered
               : onItsWay
                 ? s.thanksShipped
-                : s.thanks}
+                : paid
+                  ? s.thanksPaid
+                  : s.thanks}
         </p>
         {/* Once the parcel has left, "nothing has been charged" is no longer true. */}
         {(order.withdrawal || !onItsWay) && (
           <p className={order.withdrawal ? 'text-sm text-text-secondary mt-1' : 'text-sm text-green-900 mt-1'}>
-            {order.withdrawal ? s.nextWithdrawn : s.next}
+            {order.withdrawal
+              ? s.nextWithdrawn
+              : paid
+                ? s.nextPaid
+                : confirming
+                  ? s.checking
+                  : order.payment.canPayByCard
+                    ? s.nextCard
+                    : s.next}
           </p>
+        )}
+        {order.payment.canPayByCard && !confirming && (
+          <div className="mt-4">
+            <button
+              type="button"
+              onClick={payByCard}
+              disabled={paying}
+              className="bg-brand text-white font-bold py-3 px-8 rounded-xl hover:bg-brand-dark transition-colors disabled:opacity-60"
+            >
+              {paying ? s.opening : `${s.payCard} — ${order.grossDisplay}`}
+            </button>
+            <p className="text-xs text-green-900 mt-2">{s.cardNote}</p>
+            {payError && <p role="alert" className="text-sm text-red-700 mt-2">{s.payFailed}</p>}
+          </div>
         )}
       </div>
 

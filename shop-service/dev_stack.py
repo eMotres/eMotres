@@ -4,10 +4,11 @@ dev_stack.py — the whole shop, running on this machine, in one command.
 
     python dev_stack.py
 
-It starts three things and tells you where they are:
+It starts these and tells you where they are:
 
   * a stand-in Eurosender that answers with a fixed rate,
   * a stand-in ERP that just records what the shop pushes at it,
+  * a stand-in Revolut whose payment page says "paid" when it is opened,
   * shop_service itself, pointed at both, on a temporary database.
 
 WHY THE STAND-INS. The real Eurosender needs an API key we do not have yet,
@@ -27,7 +28,7 @@ The packaging fallback below only applies to a priced product that has no
 parcel of its own. The 40-series motors have theirs, so the carriage you see
 here is quoted from the real weights and the real box.
 
-Ctrl-C stops all three.
+Ctrl-C stops everything.
 """
 
 from __future__ import annotations
@@ -51,6 +52,7 @@ SHOP_PORT = int(os.environ.get("DEV_SHOP_PORT", "8099"))
 CARRIER_PORT = int(os.environ.get("DEV_CARRIER_PORT", "8097"))
 ERP_PORT = int(os.environ.get("DEV_ERP_PORT", "8098"))
 VIES_PORT = int(os.environ.get("DEV_VIES_PORT", "8096"))
+REVOLUT_PORT = int(os.environ.get("DEV_REVOLUT_PORT", "8095"))
 
 # A fallback parcel for a priced product that has none. Both 40-series motors
 # now carry their own (bare weight + 20 g, the owner's rule of 2026-12-21), so
@@ -85,6 +87,10 @@ CARRIER_RATE = {
 }
 
 RECEIVED: list[dict] = []
+
+# Payment pages the stand-in Revolut has open, by order id. Opening
+# /checkout/<id> in a browser "pays" it; no card and no money is involved.
+PAYMENTS: dict[str, dict] = {}
 
 # What the stand-in VIES says. Anything else is "not valid", which is also what
 # the real service says about an invented number. Using the real VIES for an
@@ -134,6 +140,24 @@ class Stub(BaseHTTPRequestHandler):
         except ValueError:
             payload = {"unparsed": body[:200].decode("utf-8", "replace")}
 
+        if self.role == "revolut":
+            parts = [p for p in self.path.split("/") if p]
+            if self.headers.get("Authorization") != "Bearer development-stand-in":
+                self._json(401, {"message": "bad key"})
+            elif parts == ["api", "orders"]:
+                oid = f"dev-{len(PAYMENTS) + 1:04d}"
+                PAYMENTS[oid] = {
+                    **payload, "id": oid, "type": "payment", "state": "pending",
+                    "checkout_url": f"http://127.0.0.1:{REVOLUT_PORT}/checkout/{oid}",
+                }
+                self._json(201, PAYMENTS[oid])
+            elif len(parts) == 4 and parts[3] == "cancel" and parts[2] in PAYMENTS:
+                PAYMENTS[parts[2]]["state"] = "cancelled"
+                self._json(200, PAYMENTS[parts[2]])
+            else:
+                self._json(404, {"message": "not here"})
+            return
+
         if self.role == "carrier":
             if not self.headers.get("x-api-key"):
                 # The real one rejects this too; better to notice here.
@@ -154,6 +178,20 @@ class Stub(BaseHTTPRequestHandler):
         self._json(201, {"id": f"ERP-{len(RECEIVED):04d}"})
 
     def do_GET(self) -> None:  # noqa: N802
+        if self.role == "revolut":
+            order = PAYMENTS.get(self.path.rstrip("/").rsplit("/", 1)[-1])
+            if order is None:
+                self._json(404, {"message": "not here"})
+            elif self.path.startswith("/checkout/"):
+                if order["state"] == "pending":
+                    order["state"] = "completed"
+                self.send_response(302)
+                self.send_header("Location", order["redirect_url"])
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+            else:
+                self._json(200, order)
+            return
         if self.role == "vies":
             # /ms/{MS}/vat/{NUM}, the shape the real REST API answers in.
             parts = [p for p in self.path.split("/") if p]
@@ -252,9 +290,11 @@ def main() -> int:
     carrier = serve(CARRIER_PORT, "carrier")
     erp = serve(ERP_PORT, "erp")
     vies = serve(VIES_PORT, "vies")
+    cards = serve(REVOLUT_PORT, "revolut")
     print(f"  carrier stub   http://127.0.0.1:{CARRIER_PORT}  (stands in for Eurosender)")
     print(f"  ERP stub       http://127.0.0.1:{ERP_PORT}/received  (stands in for the ERP)")
     print(f"  VIES stub      http://127.0.0.1:{VIES_PORT}  (stands in for the Commission)")
+    print(f"  Revolut stub   http://127.0.0.1:{REVOLUT_PORT}  (stands in for card payments)")
 
     env = {
         **os.environ,
@@ -266,6 +306,11 @@ def main() -> int:
         "ERP_BASE_URL": f"http://127.0.0.1:{ERP_PORT}",
         "VIES_URL": f"http://127.0.0.1:{VIES_PORT}",
         "ERP_TOKEN": "development-stand-in",
+        # Both set here, so a real key in the shell can never be used.
+        "REVOLUT_BASE_URL": f"http://127.0.0.1:{REVOLUT_PORT}",
+        "REVOLUT_SECRET_KEY": "development-stand-in",
+        "PAYMENT_INTERVAL": "2",
+        "SITE_URL": "http://localhost:3000",
         # Push to the ERP quickly so the hand-off is visible while watching.
         "OUTBOX_INTERVAL": "2",
         "SHIPMENT_INTERVAL": "2",
@@ -304,6 +349,7 @@ def main() -> int:
         carrier.shutdown()
         erp.shutdown()
         vies.shutdown()
+        cards.shutdown()
 
     signal.signal(signal.SIGINT, lambda *a: stop())
     try:

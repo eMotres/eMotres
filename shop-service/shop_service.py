@@ -35,6 +35,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import documents
 import eurosender
 import mailer
+import revolut
 import vies
 
 # --------------------------------------------------------------------------
@@ -72,6 +73,8 @@ OUTBOX_INTERVAL = float(os.environ.get("OUTBOX_INTERVAL", "30"))
 SHIPMENT_INTERVAL = float(os.environ.get("SHIPMENT_INTERVAL", "300"))
 SHIPMENT_WATCH_DAYS = int(os.environ.get("SHIPMENT_WATCH_DAYS", "180"))
 OUTBOX_MAX_ATTEMPTS = int(os.environ.get("OUTBOX_MAX_ATTEMPTS", "12"))
+# How often to ask Revolut about payments that are still open.
+PAYMENT_INTERVAL = float(os.environ.get("PAYMENT_INTERVAL", "30"))
 
 # --- Single sign-on with AeroStator ---------------------------------------
 # The owner's rule (2026-12-21): a customer who is signed in to aerostator.com
@@ -310,6 +313,22 @@ CREATE TABLE IF NOT EXISTS order_shipments (
     delivered_at   TEXT,
     updated_at     TEXT NOT NULL,
     PRIMARY KEY (order_id, erp_id)
+);
+
+-- One row per payment page opened at the provider. Closed ones stay: they are
+-- the record of what was tried, and of what was paid.
+CREATE TABLE IF NOT EXISTS payments (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    order_id     INTEGER NOT NULL REFERENCES orders(id),
+    provider     TEXT NOT NULL,
+    provider_id  TEXT NOT NULL UNIQUE,
+    checkout_url TEXT NOT NULL,
+    state        TEXT NOT NULL,
+    amount_cents INTEGER NOT NULL,
+    currency     TEXT NOT NULL,
+    created_at   TEXT NOT NULL,
+    checked_at   REAL NOT NULL,
+    paid_at      TEXT
 );
 
 -- The last thing the ERP said about stock, per SKU. When the ERP is down the
@@ -1019,6 +1038,12 @@ def get_order(reference: str, token: str) -> dict | None:
             " WHERE order_id = ? AND status != 'cancelled' ORDER BY erp_id",
             (row["id"],),
         ).fetchall()
+        # A completed payment outranks any later attempt.
+        payment = conn.execute(
+            "SELECT state, paid_at FROM payments WHERE order_id = ?"
+            " ORDER BY state = 'completed' DESC, id DESC LIMIT 1",
+            (row["id"],),
+        ).fetchone()
     customer = json.loads(row["customer"])
     return {
         "reference": row["reference"],
@@ -1042,6 +1067,11 @@ def get_order(reference: str, token: str) -> dict | None:
         },
         "vatTreatment": json.loads(row["vat_treatment"]),
         "createdAt": row["created_at"],
+        "payment": {
+            "canPayByCard": card_payable(row),
+            "state": payment["state"] if payment else None,
+            "paidAt": payment["paid_at"] if payment else None,
+        },
         "lines": [dict(l) for l in lines],
         "shipments": [
             {
@@ -1064,6 +1094,192 @@ def get_order(reference: str, token: str) -> dict | None:
             if withdrawal else None
         ),
     }
+
+
+# --------------------------------------------------------------------------
+# Card payments (Revolut hosted checkout, see revolut.py)
+# --------------------------------------------------------------------------
+#
+# The order exists before any payment does (spec §3), and only Revolut's own
+# "completed" for the right amount, currency and reference makes it paid.
+
+# One payment page per order at a time: two clicks must not open two pages
+# that could both be paid.
+_PAYMENT_LOCK = threading.Lock()
+
+
+class PaymentUnavailable(Exception):
+    """The provider could not be reached or refused. Nothing was charged."""
+
+
+def card_payable(order: sqlite3.Row) -> bool:
+    if not revolut.configured() or order["status"] != "awaiting_payment":
+        return False
+    # The proforma promises its price for this long and no longer.
+    age = datetime.now(timezone.utc) - datetime.fromisoformat(order["created_at"])
+    return age <= timedelta(days=documents.PROFORMA_VALID_DAYS)
+
+
+def start_payment(reference: str, token: str) -> dict | None:
+    """Where to send the customer to pay. None when the order is not theirs."""
+    with _PAYMENT_LOCK:
+        if get_order(reference, token) is None:
+            return None
+        _refresh_open_payment(reference)
+        with connect() as conn:
+            order = conn.execute(
+                "SELECT * FROM orders WHERE reference = ?", (reference,)
+            ).fetchone()
+            still_open = conn.execute(
+                "SELECT checkout_url FROM payments WHERE order_id = ? AND state IN (?, ?, ?)"
+                " ORDER BY id DESC LIMIT 1",
+                (order["id"], *revolut.OPEN_STATES),
+            ).fetchone()
+        if not card_payable(order):
+            raise Invalid("this order cannot be paid by card now")
+        if still_open:
+            return {"checkoutUrl": still_open["checkout_url"]}
+
+        customer = json.loads(order["customer"])
+        prefix = "/zh" if customer.get("locale") == "zh" else ""
+        # The access token stays out of this link: it is the customer's key to
+        # the order and Revolut has no use for it. Their browser remembers it.
+        back = (f"{documents.SITE_URL}{prefix}/order/"
+                f"?ref={urllib.parse.quote(reference)}&from=card")
+        try:
+            made = revolut.create_order(
+                reference, order["gross_cents"], order["currency"],
+                str(customer.get("email") or ""), back,
+            )
+        except revolut.RevolutError as exc:
+            log.error("order %s: no payment page: %s", reference, exc)
+            raise PaymentUnavailable from exc
+        with connect() as conn:
+            conn.execute(
+                """INSERT INTO payments (order_id, provider, provider_id, checkout_url,
+                                         state, amount_cents, currency, created_at, checked_at)
+                   VALUES (?, 'revolut', ?, ?, ?, ?, ?, ?, ?)""",
+                (order["id"], made["id"], made["checkoutUrl"], made["state"],
+                 order["gross_cents"], order["currency"], now_iso(), time.time()),
+            )
+        return {"checkoutUrl": made["checkoutUrl"]}
+
+
+def _refresh_open_payment(reference: str) -> None:
+    """Bring this order's open payment up to date, or say it cannot be done."""
+    with connect() as conn:
+        rows = conn.execute(
+            "SELECT p.* FROM payments p JOIN orders o ON o.id = p.order_id"
+            " WHERE o.reference = ? AND p.state IN (?, ?, ?)",
+            (reference, *revolut.OPEN_STATES),
+        ).fetchall()
+    for row in rows:
+        try:
+            record_payment(row["provider_id"], revolut.get_order(row["provider_id"]))
+        except revolut.RevolutError as exc:
+            log.warning("order %s: payment not refreshed: %s", reference, exc)
+            raise PaymentUnavailable from exc
+
+
+def refresh_for_view(reference: str, token: str) -> None:
+    """The customer is looking at the page: ask again, at most every 3 seconds."""
+    with connect() as conn:
+        due = conn.execute(
+            "SELECT 1 FROM payments p JOIN orders o ON o.id = p.order_id"
+            " WHERE o.reference = ? AND o.access_token = ? AND p.state IN (?, ?, ?)"
+            " AND p.checked_at < ?",
+            (reference, token, *revolut.OPEN_STATES, time.time() - 3),
+        ).fetchone()
+    if due and revolut.configured():
+        try:
+            _refresh_open_payment(reference)
+        except PaymentUnavailable:
+            pass  # the page shows the last known state; the poll tries again
+
+
+def record_payment(provider_id: str, remote: dict) -> None:
+    """Store what Revolut said. The first "completed" pays the order, once."""
+    with connect() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        row = conn.execute(
+            """SELECT p.id, p.order_id, p.state, p.amount_cents, p.currency, o.reference,
+                      o.status, o.access_token, o.customer
+               FROM payments p JOIN orders o ON o.id = p.order_id
+               WHERE p.provider_id = ?""", (provider_id,)
+        ).fetchone()
+        if row is None or row["state"] in revolut.CLOSED_STATES:
+            return
+        state = remote["state"]
+        if state == "completed" and (
+            remote["id"], remote["amountCents"], remote["currency"], remote["reference"]
+        ) != (provider_id, row["amount_cents"], row["currency"], row["reference"]):
+            # Money of the wrong size or for something else is a person's job.
+            log.error("order %s: payment %s is completed but does not match the order: "
+                      "%s %s for %s. NOT marked paid", row["reference"], provider_id,
+                      remote["amountCents"], remote["currency"], remote["reference"])
+            conn.execute("UPDATE payments SET checked_at = ? WHERE id = ?",
+                         (time.time(), row["id"]))
+            return
+        stamp = now_iso()
+        conn.execute(
+            "UPDATE payments SET state = ?, checked_at = ?, paid_at = ? WHERE id = ?",
+            (state, time.time(), stamp if state == "completed" else None, row["id"]),
+        )
+        if state != "completed":
+            return
+
+        after_withdrawal = row["status"] in ("withdrawn", "cancelled")
+        if row["status"] == "awaiting_payment":
+            conn.execute("UPDATE orders SET status = 'paid', updated_at = ? WHERE id = ?",
+                         (stamp, row["order_id"]))
+        enqueue(conn, row["order_id"], "order.paid", {
+            "reference": row["reference"],
+            "provider": "revolut",
+            "providerPaymentId": provider_id,
+            "amountCents": row["amount_cents"],
+            "currency": row["currency"],
+            "paidAt": stamp,
+            "afterWithdrawal": after_withdrawal,
+        }, part=provider_id)
+        if after_withdrawal:
+            log.error("order %s was paid AFTER it was withdrawn: refund it in Revolut",
+                      row["reference"])
+            return
+        customer = json.loads(row["customer"])
+        enqueue(conn, row["order_id"], "payment.receipt", {
+            "reference": row["reference"], "token": row["access_token"],
+            "email": customer.get("email"), "locale": str(customer.get("locale") or "en"),
+        }, part=provider_id)
+    log.info("order %s is paid (%s)", row["reference"], provider_id)
+
+
+def poll_payments_once() -> int:
+    """Ask Revolut about every open payment. Returns how many were asked."""
+    with connect() as conn:
+        rows = conn.execute(
+            "SELECT p.provider_id, o.reference, o.status FROM payments p"
+            " JOIN orders o ON o.id = p.order_id WHERE p.state IN (?, ?, ?) ORDER BY p.id",
+            revolut.OPEN_STATES,
+        ).fetchall()
+    for row in rows:
+        try:
+            remote = revolut.get_order(row["provider_id"])
+            # Nobody should be able to pay for a contract that has ended.
+            if row["status"] in ("withdrawn", "cancelled") and remote["state"] == "pending":
+                revolut.cancel_order(row["provider_id"])
+                remote = revolut.get_order(row["provider_id"])
+            record_payment(row["provider_id"], remote)
+        except revolut.RevolutError as exc:
+            log.warning("order %s: payment not refreshed: %s", row["reference"], exc)
+    return len(rows)
+
+
+def payment_loop(stop: threading.Event) -> None:
+    while not stop.wait(PAYMENT_INTERVAL):
+        try:
+            poll_payments_once()
+        except Exception:  # never let the worker thread die
+            log.exception("payment poll failed")
 
 
 # --------------------------------------------------------------------------
@@ -1236,6 +1452,10 @@ def push_event(row: sqlite3.Row) -> str | None:
             return send_withdrawal_receipt(payload)
         elif row["kind"] == "shipment.sent":
             return send_shipped(payload)
+        elif row["kind"] == "order.paid":
+            erp_call("POST", "/sales-order-payments", payload)
+        elif row["kind"] == "payment.receipt":
+            return send_payment_receipt(payload)
         else:
             log.warning("no ERP mapping for event %s — leaving it queued", row["kind"])
             return f"unmapped event kind {row['kind']}"
@@ -1274,7 +1494,28 @@ def send_confirmation(payload: dict) -> str | None:
         return None
 
     subject, text, html_body = documents.confirmation_email(
-        order, payload.get("locale", "en"), payload.get("token", ""), catalogue_title
+        order, payload.get("locale", "en"), payload.get("token", ""), catalogue_title,
+        by_card=order["payment"]["canPayByCard"],
+    )
+    try:
+        mailer.send(payload["email"], subject, text, html_body)
+    except mailer.MailError as exc:
+        return f"mail: {exc}"
+    return None
+
+
+def send_payment_receipt(payload: dict) -> str | None:
+    """Tell the customer the money arrived. None, or an error to retry."""
+    if not mailer.configured():
+        log.warning("order %s: payment mail NOT sent, mail is %s",
+                    payload.get("reference"), mailer.describe())
+        return None
+    order = get_order(payload["reference"], payload["token"])
+    if order is None:
+        log.error("order %s vanished before its payment mail", payload.get("reference"))
+        return None
+    subject, text, html_body = documents.payment_email(
+        order, payload.get("locale", "en"), payload["token"]
     )
     try:
         mailer.send(payload["email"], subject, text, html_body)
@@ -1536,6 +1777,7 @@ class ShopHandler(BaseHTTPRequestHandler):
                 "signInAvailable": sso_available(),
                 "mail": mailer.describe(),
                 "bankDetails": documents.bank_configured(),
+                "cardPayments": revolut.configured(),
             })
             return
 
@@ -1578,6 +1820,7 @@ class ShopHandler(BaseHTTPRequestHandler):
             reference = path.rsplit("/", 1)[-1]
             params = urllib.parse.parse_qs(query)
             token = (params.get("token") or [""])[0]
+            refresh_for_view(reference, token)
             order = get_order(reference, token)
             if order is None:
                 # Same answer for "no such order" and "wrong token".
@@ -1599,6 +1842,14 @@ class ShopHandler(BaseHTTPRequestHandler):
                 run_outbox_once()
                 self._send(201, result)
                 return
+            if path.startswith("/api/shop/orders/") and path.endswith("/pay"):
+                reference = urllib.parse.unquote(path[len("/api/shop/orders/"):-len("/pay")])
+                result = start_payment(reference, str(self._read_json().get("token") or ""))
+                if result is None:
+                    self._send(404, {"error": "not found"})
+                    return
+                self._send(200, result)
+                return
             if path == "/api/shop/orders":
                 body = self._read_json()
                 token = bearer_of(self.headers)
@@ -1615,6 +1866,9 @@ class ShopHandler(BaseHTTPRequestHandler):
             return
         except Invalid as exc:
             self._send(400, {"error": str(exc)})
+            return
+        except PaymentUnavailable:
+            self._send(503, {"error": "card payment is not available right now"})
             return
         except Exception:
             log.exception("unhandled error on %s", path)
@@ -1646,6 +1900,9 @@ def main() -> None:
     worker.start()
     if ERP_BASE_URL:
         threading.Thread(target=shipment_loop, args=(stop,), daemon=True).start()
+    if revolut.configured():
+        log.info("card payments are on: %s", revolut.BASE_URL)
+        threading.Thread(target=payment_loop, args=(stop,), daemon=True).start()
 
     server = ThreadingHTTPServer(("127.0.0.1", PORT), ShopHandler)
     log.info("shop service listening on 127.0.0.1:%d", PORT)
