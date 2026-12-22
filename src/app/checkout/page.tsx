@@ -1,3 +1,4 @@
+import { languageAlternates } from '@/i18n/locales';
 import { Metadata } from 'next';
 import CheckoutView from '@/components/CheckoutView';
 
@@ -6,7 +7,7 @@ export const metadata: Metadata = {
   description: 'Complete your order.',
   alternates: {
     canonical: '/checkout/',
-    languages: { en: '/checkout/', 'zh-CN': '/zh/checkout/' },
+    languages: languageAlternates('/checkout/'),
   },
   robots: { index: false, follow: true },
 };

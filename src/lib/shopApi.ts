@@ -1,3 +1,4 @@
+import type { Locale } from '@/i18n/locales';
 // ─────────────────────────────────────────────────────────────────────────────
 // Browser-side client for shop-service (see ../../shop-service/README.md).
 //
@@ -99,7 +100,7 @@ export interface OrderRequest extends QuoteRequest {
     };
     note?: string;
     /** Which language the shop was being used in, so the mail matches it. */
-    locale?: 'en' | 'zh';
+    locale?: Locale;
   };
 }
 
@@ -253,7 +254,7 @@ export function submitWithdrawal(body: WithdrawalRequest): Promise<WithdrawalRec
 }
 
 /** The printable proforma for an order — the customer's own, behind their token. */
-export function proformaUrl(reference: string, token: string, locale: 'en' | 'zh'): string {
+export function proformaUrl(reference: string, token: string, locale: Locale): string {
   return (
     `${SHOP_API}/orders/${encodeURIComponent(reference)}/proforma` +
     `?token=${encodeURIComponent(token)}&lang=${locale}`
@@ -276,13 +277,14 @@ export async function startCardPayment(reference: string, token: string): Promis
 }
 
 /** Eurosender's service codes in the names it uses itself; unknown ones as they are. */
-export function serviceName(code: string | null, locale: 'en' | 'zh'): string {
+export function serviceName(code: string | null, locale: Locale): string {
   const names: Record<string, [string, string]> = {
     selection: ['Standard', '标准快递'],
     flexi: ['Standard Flexi', '标准快递（灵活）'],
     regular_plus: ['Priority', '优先快递'],
     express: ['Priority Express', '特快专递'],
   };
+  if (locale === 'sl') return ({ selection: 'Standardna dostava', flexi: 'Standardna dostava Flexi', regular_plus: 'Prednostna dostava', express: 'Prednostna hitra dostava' } as Record<string, string>)[code ?? ''] ?? (code ?? '');
   const pair = names[code ?? ''];
   return pair ? pair[locale === 'zh' ? 1 : 0] : (code ?? '');
 }

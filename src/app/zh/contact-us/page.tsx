@@ -1,3 +1,4 @@
+import { languageAlternates } from '@/i18n/locales';
 import React from 'react';
 import ContactForm from '@/components/ContactForm';
 import { Metadata } from 'next';
@@ -6,7 +7,7 @@ export const metadata: Metadata = {
   title: '联系我们',
   alternates: {
     canonical: '/zh/contact-us/',
-    languages: { en: '/contact-us/', 'zh-CN': '/zh/contact-us/' },
+    languages: languageAlternates('/contact-us/'),
   },
   description: '如对我们的高性能电机有任何疑问，欢迎与 eMotres 联系。查看我们位于斯洛文尼亚卢布尔雅那的地址，并通过邮箱与我们联系。',
 };

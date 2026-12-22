@@ -116,7 +116,7 @@ export interface Product {
    * each box is a parcel of its own.
    *
    * Gross weight is the bare motor plus 20 g of packaging — the owner's rule
-   * of 2026-12-21 («вес голого мотора + 20 г упаковка»). The bare weight is
+   * of 2026-12-21 (bare motor weight + 20 g packaging). The bare weight is
    * the one in this product's own `specs`, so the two cannot drift apart.
    *
    * Unset means the parcel has not been established: shop-service then

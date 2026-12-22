@@ -1,15 +1,5 @@
-// Lightweight i18n for the additive Chinese (/zh) subtree.
-// English lives at the root and is the default; Simplified Chinese lives under /zh.
-// No middleware / no URL changes to the existing English site (ads-safe).
-
-export type Locale = 'en' | 'zh';
-
-export const locales: Locale[] = ['en', 'zh'];
-
-/** Detect locale from a pathname ('/zh' or '/zh/...' => 'zh', else 'en'). */
-export function localeFromPathname(pathname: string): Locale {
-  return pathname === '/zh' || pathname.startsWith('/zh/') ? 'zh' : 'en';
-}
+export { locales, localeFromPathname } from './locales';
+export type { Locale } from './locales';
 
 // Shared UI chrome strings (navbar etc.). Page bodies are translated in the
 // /zh page files themselves.
@@ -46,6 +36,36 @@ export const ui = {
       vat: 'VAT: ',
     },
   },
+  sl: {
+  "nav": {
+    "shop": "Motorji",
+    "technology": "Tehnologija",
+    "services": "Storitve",
+    "news": "Novice",
+    "blog": "Blog",
+    "faq": "Pogosta vprašanja"
+  },
+  "contact": "Kontakt",
+  "quote": "Pridobite ponudbo",
+  "footer": {
+    "company": "Podjetje",
+    "support": "Podpora",
+    "connect": "Povežite se z nami",
+    "service": "Storitve",
+    "technology": "Tehnologija",
+    "contacts": "Kontakti",
+    "faq": "Pogosta vprašanja",
+    "getQuote": "Pridobite ponudbo",
+    "terms": "Splošni pogoji",
+    "delivery": "Dostava in vračila",
+    "withdraw": "kliknite tukaj za odstop od pogodbe",
+    "privacy": "Politika zasebnosti",
+    "cookies": "Nastavitve piškotkov",
+    "rights": "Vse pravice pridržane.",
+    "regNo": "Matična št.: ",
+    "vat": "ID za DDV: "
+  }
+},
   zh: {
     nav: {
       shop: '电机产品',

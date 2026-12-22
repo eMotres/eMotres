@@ -1,3 +1,4 @@
+import { languageAlternates } from '@/i18n/locales';
 import { Suspense } from 'react';
 import { Metadata } from 'next';
 import WithdrawView from '@/components/WithdrawView';
@@ -9,7 +10,7 @@ export const metadata: Metadata = {
     'Withdraw from a purchase within 14 days, as a consumer, under the Slovenian Consumer Protection Act (ZVPot-1).',
   alternates: {
     canonical: '/withdraw/',
-    languages: { en: '/withdraw/', 'zh-CN': '/zh/withdraw/' },
+    languages: languageAlternates('/withdraw/'),
   },
 };
 

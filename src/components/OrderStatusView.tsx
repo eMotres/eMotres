@@ -1,4 +1,6 @@
 'use client';
+import { localePath } from '@/i18n/locales';
+
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
@@ -10,6 +12,7 @@ import {
 import { readPlacedOrders, rememberOrder, tokenFor } from '@/lib/orders';
 import { formatEur } from '@/lib/pricing';
 import { getProductBySku } from '@/lib/products';
+import { productTitleSl } from '@/lib/products.sl';
 import { productTitleZh } from '@/lib/products.zh';
 import { vatReason } from '@/lib/vatWording';
 
@@ -66,6 +69,58 @@ const t = {
       withdrawn: 'Withdrawn — the contract is at an end',
     } as Record<string, string>,
   },
+  sl: {
+  "title": "Vaše naročilo",
+  "thanks": "Hvala — vaše naročilo je evidentirano.",
+  "next": "Naročilo smo prejeli in ničesar nismo zaračunali. Po e-pošti boste prejeli potrditev in navodila za plačilo. Če želite kaj spremeniti, odgovorite na to sporočilo.",
+  "nextCard": "Ničesar še nismo zaračunali. Zdaj lahko plačate s kartico ali z bančnim nakazilom po spodnjem predračunu.",
+  "payCard": "Plačajte s kartico",
+  "opening": "Odpiranje strani za plačilo …",
+  "cardNote": "Plačilo opravite na varni strani Revolut. Številke vaše kartice nikoli ne vidimo.",
+  "payFailed": "Strani za plačilo s kartico trenutno ni mogoče odpreti. Ničesar nismo zaračunali. Poskusite znova čez minuto ali plačajte z bančnim nakazilom.",
+  "checking": "Čakamo, da banka potrdi vaše plačilo. Ta stran se osvežuje samodejno. Prosimo, ne plačajte dvakrat.",
+  "thanksPaid": "Hvala, vaše plačilo smo prejeli.",
+  "nextPaid": "Potrditev smo vam poslali po e-pošti. Račun boste prejeli ločeno.",
+  "reference": "Številka naročila",
+  "status": "Stanje",
+  "placed": "Oddano",
+  "total": "Skupaj",
+  "vat": "od tega DDV",
+  "lines": "Kaj ste naročili",
+  "delivery": "Dostava",
+  "proforma": "Predračun (za tiskanje)",
+  "withdraw": "kliknite tukaj za odstop od pogodbe",
+  "withdrawn": "Od te pogodbe ste odstopili dne",
+  "thanksWithdrawn": "Od tega naročila ste odstopili.",
+  "nextWithdrawn": "Pogodba je prenehala veljati in ničesar ne dolgujete. Če ste že plačali, vam plačilo vrnemo v 14 dneh od vašega obvestila. Če ste motor že prejeli, ga vrnite v 14 dneh od svojega obvestila.",
+  "parcels": "Paketi",
+  "tracking": "Številka za sledenje",
+  "track": "Sledite paketu",
+  "thanksShipped": "Vaše naročilo je odposlano.",
+  "thanksDelivered": "Vaše naročilo je dostavljeno.",
+  "parcel": {
+    "preparing": "Priprava za dostavljavca",
+    "handed_over": "Pri dostavljavcu",
+    "delivered": "Dostavljeno",
+    "exception": "Dostavljavec poroča o težavi — preverjamo jo"
+  },
+  "keep": "Shranite to povezavo — to je edini način za ponoven dostop do tega naročila.",
+  "notFound": "Tega naročila ne najdemo. Preverite povezavo ali pišite na sales@emotres.com in navedite številko naročila.",
+  "offline": "Storitev trgovine trenutno ni dosegljiva. Vaše naročilo ni izgubljeno — čez minuto znova odprite to povezavo.",
+  "loading": "Iskanje …",
+  "yours": "Naročila, oddana v tem brskalniku",
+  "none": "Ni naročila za prikaz. Odprite povezavo v potrditvenem e-poštnem sporočilu.",
+  "shop": "Nazaj na motorje",
+  "statuses": {
+    "awaiting_payment": "Evidentirano — čaka na plačilo",
+    "paid": "Plačano",
+    "in_production": "V proizvodnji",
+    "shipped": "Odposlano",
+    "delivered": "Dostavljeno",
+    "cancelled": "Preklicano",
+    "withdrawn": "Odstop od pogodbe — pogodba je prenehala veljati"
+  } as Record<string, string>
+},
   zh: {
     title: '您的订单',
     thanks: '谢谢 —— 您的订单已记录。',
@@ -122,7 +177,7 @@ const t = {
 
 export default function OrderStatusView({ locale = 'en' }: { locale?: Locale }) {
   const s = t[locale];
-  const prefix = locale === 'zh' ? '/zh' : '';
+  const prefix = localePath('', locale);
   const params = useSearchParams();
   const reference = params.get('ref') || '';
   const tokenParam = params.get('token') || '';
@@ -291,7 +346,7 @@ export default function OrderStatusView({ locale = 'en' }: { locale?: Locale }) 
               disabled={paying}
               className="bg-brand text-white font-bold py-3 px-8 rounded-xl hover:bg-brand-dark transition-colors disabled:opacity-60"
             >
-              {paying ? s.opening : `${s.payCard} — ${order.grossDisplay}`}
+              {paying ? s.opening : `${s.payCard} — ${locale === 'sl' ? formatEur(order.grossCents, locale) : order.grossDisplay}`}
             </button>
             <p className="text-xs text-green-900 mt-2">{s.cardNote}</p>
             {payError && <p role="alert" className="text-sm text-red-700 mt-2">{s.payFailed}</p>}
@@ -313,13 +368,13 @@ export default function OrderStatusView({ locale = 'en' }: { locale?: Locale }) 
           </div>
           <div>
             <dt className="text-text-secondary">{s.placed}</dt>
-            <dd className="text-text-primary">{new Date(order.createdAt).toLocaleString()}</dd>
+            <dd className="text-text-primary">{new Date(order.createdAt).toLocaleString(locale === 'sl' ? 'sl-SI' : undefined)}</dd>
           </div>
           <div>
             <dt className="text-text-secondary">{s.total}</dt>
-            <dd className="font-bold text-text-primary text-lg">{order.grossDisplay}</dd>
+            <dd className="font-bold text-text-primary text-lg">{locale === 'sl' ? formatEur(order.grossCents, locale) : order.grossDisplay}</dd>
             <dd className="text-xs text-text-secondary">
-              {s.vat}: {formatEur(order.vatCents)}
+              {s.vat}: {formatEur(order.vatCents, locale)}
             </dd>
           </div>
         </dl>
@@ -329,13 +384,13 @@ export default function OrderStatusView({ locale = 'en' }: { locale?: Locale }) 
           {order.lines.map(l => {
             const product = getProductBySku(l.sku);
             const title =
-              locale === 'zh' && product ? productTitleZh(product.slug, product.title) : l.title;
+              locale === 'zh' && product ? productTitleZh(product.slug, product.title) : locale === 'sl' && product ? productTitleSl(product.slug, product.title) : l.title;
             return (
             <li key={l.sku} className="flex justify-between py-2 text-sm">
               <span className="text-text-secondary">
                 {title} × {l.quantity}
               </span>
-              <span className="text-text-primary font-semibold">{formatEur(l.gross_cents)}</span>
+              <span className="text-text-primary font-semibold">{formatEur(l.gross_cents, locale)}</span>
             </li>
             );
           })}
@@ -348,7 +403,7 @@ export default function OrderStatusView({ locale = 'en' }: { locale?: Locale }) 
                 {order.shipping.service ? ` (${serviceName(order.shipping.service, locale)})` : ''}
               </span>
               <span className="text-text-primary font-semibold">
-                {formatEur(order.shipping.grossCents)}
+                {formatEur(order.shipping.grossCents, locale)}
               </span>
             </li>
           )}
@@ -398,7 +453,7 @@ export default function OrderStatusView({ locale = 'en' }: { locale?: Locale }) 
         ) : (
           <p className="mt-4">
             <Link
-              href={`${locale === 'zh' ? '/zh' : ''}/withdraw/?ref=${encodeURIComponent(
+              href={`${localePath('', locale)}/withdraw/?ref=${encodeURIComponent(
                 order.reference,
               )}&token=${encodeURIComponent(tokenParam || tokenFor(order.reference) || '')}`}
               className="text-sm text-brand hover:underline"

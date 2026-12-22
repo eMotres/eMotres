@@ -2,7 +2,7 @@ import { ComparisonPoint } from '@/lib/products';
 import type { Locale } from '@/i18n/dictionaries';
 import { yAxisFor, tickDecimals } from '@/lib/chartScale';
 
-const xAxisLabel = { en: 'Thrust (g)', zh: '推力 (g)' } as const;
+const xAxisLabel = { en: 'Thrust (g)', sl: 'Potisk (g)', zh: '推力 (g)' } as const;
 
 const BRAND = 'var(--color-brand)';
 const GRID = 'var(--color-border)';
@@ -51,8 +51,8 @@ export default function ComparisonChart({
   const yTicks = Array.from({ length: yTickCount + 1 }, (_, i) => yMin + i * yStep);
   const vLines = Array.from({ length: 7 }, (_, i) => pad.l + (i * plotW) / 6);
   const xTicks = [xMin, xMax / 2, xMax];
-  const fmtThrust = (n: number) => Math.round(n).toLocaleString('en-US');
-  const fmtY = (n: number) => n.toFixed(tickDecimals(yStep, yDecimals));
+  const fmtThrust = (n: number) => Math.round(n).toLocaleString(locale === 'sl' ? 'sl-SI' : 'en-US');
+  const fmtY = (n: number) => n.toFixed(tickDecimals(yStep, yDecimals)).replace('.', locale === 'sl' ? ',' : '.');
 
   return (
     <div className="bg-surface-secondary rounded-xl border border-border p-4">

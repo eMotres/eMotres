@@ -1,3 +1,4 @@
+import { languageAlternates } from '@/i18n/locales';
 import React from 'react';
 import Image from 'next/image';
 import { Metadata } from 'next';
@@ -6,10 +7,7 @@ export const metadata: Metadata = {
   title: 'Custom Motor Development Services',
   alternates: {
     canonical: '/motor-development-services/',
-    languages: {
-      en: '/motor-development-services/',
-      'zh-CN': '/zh/motor-development-services/',
-    },
+    languages: languageAlternates('/motor-development-services/'),
   },
   description: 'eMotres offers comprehensive motor development services, from conceptualization to mass production. We specialize in custom motors and generators (0.5 kW to 1 MW) using advanced electromagnetic, mechanical, and thermal simulations.',
 };

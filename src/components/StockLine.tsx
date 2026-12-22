@@ -1,4 +1,5 @@
 'use client';
+import type { Locale } from '@/i18n/locales';
 
 // How many motors are on the shelf, on a product page.
 //
@@ -25,7 +26,7 @@ interface StockRow {
   onHand: number | null;
 }
 
-export default function StockLine({ sku, locale = 'en' }: { sku: string; locale?: 'en' | 'zh' }) {
+export default function StockLine({ sku, locale = 'en' }: { sku: string; locale?: Locale }) {
   const [onHand, setOnHand] = useState<number | null>(null);
 
   useEffect(() => {
@@ -51,7 +52,7 @@ export default function StockLine({ sku, locale = 'en' }: { sku: string; locale?
   const text =
     locale === 'zh'
       ? `现货 ${count} 台`
-      : `${count} in stock${count === 1 ? '' : ''}`;
+      : locale === 'sl' ? `Na zalogi: ${count}` : `${count} in stock${count === 1 ? '' : ''}`;
 
   return (
     <div className="flex items-center gap-2 mt-4">

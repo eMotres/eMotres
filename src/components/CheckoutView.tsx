@@ -1,4 +1,6 @@
 'use client';
+import { localePath } from '@/i18n/locales';
+
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
@@ -8,8 +10,10 @@ import { useCart } from '@/lib/cart';
 import { rememberOrder } from '@/lib/orders';
 import { COUNTRIES } from '@/lib/countries';
 import { getProductBySku } from '@/lib/products';
+import { productTitleSl } from '@/lib/products.sl';
 import { productTitleZh } from '@/lib/products.zh';
 import { vatReason } from '@/lib/vatWording';
+import { shopErrorText } from '@/lib/shopText';
 import { formatEur } from '@/lib/pricing';
 import {
   ShopApiError,
@@ -77,6 +81,58 @@ const t = {
     required: 'Fill in e-mail, name, phone with the country code, street, postcode, city and country.',
     leadTime: 'Lead time',
   },
+  sl: {
+  "title": "Zaključek nakupa",
+  "empty": "Vaša košarica je prazna.",
+  "browse": "Oglejte si motorje",
+  "buyerHeading": "Kdo kupuje",
+  "consumer": "Fizična oseba",
+  "business": "Podjetje",
+  "email": "E-pošta",
+  "emailNote": "Na ta naslov bomo poslali potrditev naročila in navodila za plačilo.",
+  "name": "Ime in priimek",
+  "company": "Naziv podjetja",
+  "vatId": "Identifikacijska številka za DDV v EU",
+  "vatIdNote": "Preverimo jo v sistemu VIES. Če je številka potrjena v državi dostave, račun izdamo brez DDV.",
+  "phone": "Telefon",
+  "phoneNote": "Z mednarodno klicno številko, npr. +386 40 123 456. Potrebuje jo dostavljavec.",
+  "deliveryHeading": "Kam dostavimo",
+  "line1": "Ulica in hišna številka",
+  "line2": "Dodatna vrstica naslova",
+  "postcode": "Poštna številka",
+  "city": "Kraj",
+  "country": "Država",
+  "countryPick": "Izberite državo",
+  "note": "Kaj nam želite sporočiti",
+  "summary": "Povzetek naročila",
+  "pricing": "Izračun cene …",
+  "goods": "Blago brez DDV",
+  "shipping": "Dostava",
+  "vat": "DDV",
+  "total": "Skupaj",
+  "noVat": "brez DDV",
+  "place": "Naročilo z obveznostjo plačila",
+  "placing": "Oddajanje naročila …",
+  "needCountry": "Izberite državo dostave, da izračunamo stroške dostave.",
+  "offline": "Storitev trgovine trenutno ni dosegljiva, zato cene ni mogoče izračunati. Poskusite znova ali pišite na sales@emotres.com.",
+  "blockedTitle": "Tega naročila ni mogoče zaključiti prek spleta",
+  "blockShipping": "Za to košarico še ne moremo izračunati dostave, zato skupni znesek ne bi bil dokončen.",
+  "blockVat": "DDV za ta namembni kraj mora določiti naša ekipa.",
+  "blockManual": "Pred izdajo računa mora naša ekipa preveriti dokumentacijo za ta namembni kraj.",
+  "blockedHelp": "Pošljite nam zahtevek za ponudbo in odgovorili vam bomo s celotno ceno, vključno z dostavo.",
+  "quoteInstead": "Zahtevajte ponudbo",
+  "paymentHeading": "Plačilo",
+  "paymentNote": "Na tej strani še ne izvajamo plačil. Ustvarimo naročilo, ga potrdimo po e-pošti in pošljemo navodila za plačilo — ničesar ne zaračunamo samodejno.",
+  "paymentNoteCard": "Na tej strani ne zaračunamo ničesar. Na naslednji strani lahko plačate s kartico na varni strani Revolut ali z bančnim nakazilom po predračunu.",
+  "withdrawHeading": "Vaša pravica, da si premislite",
+  "withdrawBody": "Če kupujete kot potrošnik, lahko v 14 dneh od prejema motorja odstopite od te pogodbe brez navedbe razloga. Neposredne stroške vračila motorja krijete sami. Pri nakupu kot podjetje ta pravica ne velja.",
+  "withdrawLink": "Kako odstopiti od pogodbe in vzorčni obrazec",
+  "vatValid": "Identifikacijska številka za DDV je potrjena",
+  "vatInvalid": "Sistem VIES te identifikacijske številke za DDV ne prepozna, zato bomo račun izdali s slovenskim DDV.",
+  "vatUnverified": "Sistem VIES ni bil dosegljiv, zato bomo račun izdali z DDV. Obvestite nas in po uspešnem preverjanju bomo račun popravili.",
+  "required": "Vnesite e-poštni naslov, ime, telefon z mednarodno klicno številko, ulico, poštno številko, kraj in državo.",
+  "leadTime": "Dobavni rok"
+},
   zh: {
     title: '结账',
     empty: '购物车是空的。',
@@ -163,7 +219,7 @@ const EMPTY: FormState = {
 
 export default function CheckoutView({ locale = 'en' }: { locale?: Locale }) {
   const s = t[locale];
-  const prefix = locale === 'zh' ? '/zh' : '';
+  const prefix = localePath('', locale);
   const router = useRouter();
   const { items, ready, clear } = useCart();
 
@@ -179,9 +235,6 @@ export default function CheckoutView({ locale = 'en' }: { locale?: Locale }) {
   // One idempotency key per visit to this page: every retry of this cart
   // returns the first order instead of creating another one.
   const requestIdRef = useRef<string>('');
-  if (!requestIdRef.current && typeof window !== 'undefined') {
-    requestIdRef.current = newRequestId();
-  }
 
   const set = useCallback(
     <K extends keyof FormState>(key: K, value: FormState[K]) =>
@@ -206,6 +259,8 @@ export default function CheckoutView({ locale = 'en' }: { locale?: Locale }) {
   // request per keystroke.
   useEffect(() => {
     if (!ready || lines.length === 0 || !form.country) {
+      // Invalidate the external price immediately when its required inputs disappear.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setQuote(null);
       return;
     }
@@ -228,7 +283,7 @@ export default function CheckoutView({ locale = 'en' }: { locale?: Locale }) {
         .catch((err: unknown) => {
           if (cancelled) return;
           setQuote(null);
-          setQuoteError(err instanceof ShopApiError && err.status === 0 ? s.offline : String((err as Error).message));
+          setQuoteError(err instanceof ShopApiError && err.status === 0 ? s.offline : shopErrorText(String((err as Error).message), locale));
         })
         .finally(() => !cancelled && setPricing(false));
     }, 600);
@@ -236,7 +291,7 @@ export default function CheckoutView({ locale = 'en' }: { locale?: Locale }) {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [ready, lines, form.country, form.postcode, form.city, form.customerType, form.vatId, s.offline]);
+  }, [ready, lines, form.country, form.postcode, form.city, form.customerType, form.vatId, s.offline, locale]);
 
   if (!ready) return <div className="min-h-[40vh]" aria-busy="true" />;
 
@@ -272,7 +327,7 @@ export default function CheckoutView({ locale = 'en' }: { locale?: Locale }) {
     setPlaceError(null);
     try {
       const created = await placeOrder({
-        requestId: requestIdRef.current,
+        requestId: requestIdRef.current || (requestIdRef.current = newRequestId()),
         lines,
         destinationCountry: form.country,
         destinationPostcode: form.postcode || undefined,
@@ -303,7 +358,7 @@ export default function CheckoutView({ locale = 'en' }: { locale?: Locale }) {
       );
     } catch (err) {
       setPlaceError(
-        err instanceof ShopApiError && err.status === 0 ? s.offline : String((err as Error).message),
+        err instanceof ShopApiError && err.status === 0 ? s.offline : shopErrorText(String((err as Error).message), locale),
       );
       setPlacing(false);
     }
@@ -450,7 +505,7 @@ export default function CheckoutView({ locale = 'en' }: { locale?: Locale }) {
           <h2 className="text-lg font-extrabold text-text-primary mb-2">{s.withdrawHeading}</h2>
           <p className="text-sm text-text-secondary">{s.withdrawBody}</p>
           <Link
-            href={locale === 'zh' ? '/zh/withdraw/' : '/withdraw/'}
+            href={localePath('/withdraw/', locale)}
             className="mt-2 inline-block text-sm text-brand hover:underline"
           >
             {s.withdrawLink} →
@@ -472,14 +527,14 @@ export default function CheckoutView({ locale = 'en' }: { locale?: Locale }) {
             const title =
               locale === 'zh' && product
                 ? productTitleZh(product.slug, product.title)
-                : line?.title ?? product?.title ?? i.sku;
+                : locale === 'sl' && product ? productTitleSl(product.slug, product.title) : line?.title ?? product?.title ?? i.sku;
             return (
               <li key={i.sku} className="flex justify-between gap-3 text-sm">
                 <span className="text-text-secondary">
                   {title} × {i.quantity}
                 </span>
                 <span className="text-text-primary font-semibold shrink-0">
-                  {line ? formatEur(line.netCents) : '—'}
+                  {line ? formatEur(line.netCents, locale) : '—'}
                 </span>
               </li>
             );
@@ -501,13 +556,13 @@ export default function CheckoutView({ locale = 'en' }: { locale?: Locale }) {
             <div className="flex justify-between">
               <span className="text-text-secondary">{s.goods}</span>
               <span className="text-text-primary">
-                {formatEur(quote.lines.reduce((n, l) => n + l.netCents, 0))}
+                {formatEur(quote.lines.reduce((n, l) => n + l.netCents, 0), locale)}
               </span>
             </div>
             <div className="flex justify-between">
               <span className="text-text-secondary">{s.shipping}</span>
               <span className="text-text-primary">
-                {quote.shipping ? formatEur(quote.shipping.netCents) : '—'}
+                {quote.shipping ? formatEur(quote.shipping.netCents, locale) : '—'}
               </span>
             </div>
             <div className="flex justify-between">
@@ -516,11 +571,11 @@ export default function CheckoutView({ locale = 'en' }: { locale?: Locale }) {
                 {quote.vatTreatment.rateBp === 0 && ` (${s.noVat})`}
                 {!!quote.vatTreatment.rateBp && ` ${quote.vatTreatment.rateBp / 100}%`}
               </span>
-              <span className="text-text-primary">{formatEur(quote.vatCents)}</span>
+              <span className="text-text-primary">{formatEur(quote.vatCents, locale)}</span>
             </div>
             <div className="flex justify-between text-lg font-extrabold text-text-primary border-t border-surface-tertiary pt-2">
               <span>{s.total}</span>
-              <span>{quote.grossDisplay}</span>
+              <span>{locale === 'sl' ? formatEur(quote.grossCents, locale) : quote.grossDisplay}</span>
             </div>
             <p className="text-xs text-text-secondary">
               {vatReason(quote.vatTreatment.kind, form.country, locale, quote.vatTreatment.reason)}
@@ -563,7 +618,7 @@ export default function CheckoutView({ locale = 'en' }: { locale?: Locale }) {
           <p className="text-xs text-text-secondary mt-2">
             {locale === 'zh'
               ? '您也可以使用 AeroStator 账户登录后结账。'
-              : 'You can also sign in with your AeroStator account.'}
+              : locale === 'sl' ? 'Prijavite se lahko tudi s svojim računom AeroStator.' : 'You can also sign in with your AeroStator account.'}
           </p>
         )}
       </aside>

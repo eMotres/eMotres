@@ -1,3 +1,4 @@
+import { languageAlternates } from '@/i18n/locales';
 import { Suspense } from 'react';
 import { Metadata } from 'next';
 import OrderStatusView from '@/components/OrderStatusView';
@@ -7,7 +8,7 @@ export const metadata: Metadata = {
   description: 'The state of your order.',
   alternates: {
     canonical: '/order/',
-    languages: { en: '/order/', 'zh-CN': '/zh/order/' },
+    languages: languageAlternates('/order/'),
   },
   // The reference and token live in the query string: this must never be
   // indexed, and the link is the customer's to keep.

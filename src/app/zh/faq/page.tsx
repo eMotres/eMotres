@@ -1,3 +1,4 @@
+import { languageAlternates } from '@/i18n/locales';
 import React from 'react';
 import FaqItem from '@/components/FaqItem';
 import { Metadata } from 'next';
@@ -7,7 +8,7 @@ export const metadata: Metadata = {
   description: '关于我们 AeroStator Core™ 电机的常见问题——生产、付款、配送、保修、技术、定制设计与交期。',
   alternates: {
     canonical: '/zh/faq/',
-    languages: { en: '/faq/', 'zh-CN': '/zh/faq/' },
+    languages: languageAlternates('/faq/'),
   },
 };
 

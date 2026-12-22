@@ -33,7 +33,15 @@ export function vatReason(
     export: `配送至${country}（欧盟境外）—— 不收取增值税；取得离境凭证后按出口免税处理。进口关税及当地税费由您承担。`,
     manual: '该订单的增值税需由人工确定后方可开具发票。',
   };
+  const sl: Record<string, string> = {
+    domestic: 'Dostava znotraj Slovenije — slovenski DDV po stopnji 22 %.',
+    'eu-consumer-origin': `Dostava v državo ${country} — uporablja se slovenski DDV po stopnji 22 %.`,
+    'eu-consumer-destination': `Dostava v državo ${country} — uporablja se stopnja DDV namembne države.`,
+    'eu-business-reverse-charge': `Dobava podjetju, identificiranemu za DDV, v državi ${country} — obrnjena davčna obveznost, DDV se ne obračuna.`,
+    export: `Dostava v državo ${country} zunaj EU — brez DDV, oproščeno kot izvoz po pridobitvi dokazila o izstopu. Uvozne dajatve in lokalne davke krijete vi.`,
+    manual: 'DDV za to naročilo mora pred izdajo računa določiti naša ekipa.',
+  };
   // An unknown kind means the service grew one we do not know about yet: show
   // its own sentence rather than nothing.
-  return (locale === 'zh' ? zh : en)[kind] ?? serverReason;
+  return ({ en, sl, zh }[locale])[kind] ?? (locale === 'sl' ? sl.manual : serverReason);
 }

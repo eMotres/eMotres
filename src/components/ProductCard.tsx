@@ -17,6 +17,7 @@ const strings = {
     cta: 'Select options',
     view: (title: string) => `View ${title}`,
   },
+  sl: { cta: 'Izberite možnosti', view: (title: string) => `Oglejte si ${title}` },
   zh: {
     cta: '选择规格',
     view: (title: string) => `查看 ${title}`,

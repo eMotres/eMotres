@@ -1,3 +1,4 @@
+import { languageAlternates } from '@/i18n/locales';
 import Link from 'next/link';
 import { Metadata } from 'next';
 
@@ -6,7 +7,7 @@ export const metadata: Metadata = {
   description: '感谢您的订购。',
   alternates: {
     canonical: '/zh/order-confirmed/',
-    languages: { en: '/order-confirmed/', 'zh-CN': '/zh/order-confirmed/' },
+    languages: languageAlternates('/order-confirmed/'),
   },
   robots: { index: false, follow: true },
 };

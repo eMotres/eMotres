@@ -1,4 +1,6 @@
 'use client';
+import { localePath } from '@/i18n/locales';
+
 
 // Asks before Google Analytics or Google Ads is loaded. "Reject" is as easy as
 // "Accept", nothing is ticked in advance, and the same panel opens again from
@@ -23,6 +25,17 @@ const t = {
     ads: 'Google Ads: whether an ad led to an enquiry',
     save: 'Save my choice',
   },
+  sl: {
+  "title": "Ali smemo uporabljati Google Analytics in Google Ads?",
+  "body": "MOTRES d.o.o. vas prosi za privolitev za uporabo storitve Google Analytics, ki nam pokaže, katere strani obiskujete, in storitve Google Ads, ki nam pokaže, ali je kateri od naših oglasov privedel do povpraševanja. Obe uporabljata piškotke in Googlu, tudi v Združene države Amerike, pošiljata podatke o vašem obisku, brskalniku in napravi. Nobena se ne naloži brez vaše privolitve, spletno mesto pa v obeh primerih deluje enako. Privolitev lahko kadar koli prekličete v razdelku »Nastavitve piškotkov« na dnu strani. Podatki, roki hrambe in uporabniki podatkov:",
+  "policy": "Politika zasebnosti",
+  "accept": "Sprejmi oboje",
+  "reject": "Zavrni oboje",
+  "choose": "Izberi",
+  "analytics": "Google Analytics: katere strani so obiskane",
+  "ads": "Google Ads: ali je oglas privedel do povpraševanja",
+  "save": "Shrani mojo izbiro"
+},
   zh: {
     title: '我们可以使用 Google Analytics 和 Google Ads 吗？',
     body: 'MOTRES d.o.o. 请求您的同意，以使用 Google Analytics（了解哪些页面被访问）和 Google Ads（了解我们的广告是否带来询价）。两者都使用 Cookie，并将您的访问、浏览器和设备数据发送给 Google（包括在美国）。未经您同意，两者均不会加载；无论您如何选择，网站功能都不受影响。您可以随时通过页面底部的“Cookie 设置”撤回同意。有关数据、保存期限和接收方，请参阅：',
@@ -98,7 +111,7 @@ export default function CookieConsent() {
         <p className="font-bold text-text-primary mb-1">{s.title}</p>
         <p className="text-sm text-text-secondary leading-relaxed">
           {s.body}{' '}
-          <Link href={locale === 'zh' ? '/zh/privacy-policy/' : '/privacy-policy/'} className="text-brand underline">
+          <Link href={localePath('/privacy-policy/', locale)} className="text-brand underline">
             {s.policy}
           </Link>
         </p>

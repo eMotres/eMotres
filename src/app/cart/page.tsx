@@ -1,3 +1,4 @@
+import { languageAlternates } from '@/i18n/locales';
 import { Metadata } from 'next';
 import CartView from '@/components/CartView';
 
@@ -6,7 +7,7 @@ export const metadata: Metadata = {
   description: 'The motors you have selected.',
   alternates: {
     canonical: '/cart/',
-    languages: { en: '/cart/', 'zh-CN': '/zh/cart/' },
+    languages: languageAlternates('/cart/'),
   },
   // A cart is one person's working state, not a page for search results.
   robots: { index: false, follow: true },

@@ -1,3 +1,4 @@
+import { languageAlternates } from '@/i18n/locales';
 import { Suspense } from 'react';
 import { Metadata } from 'next';
 import WithdrawView from '@/components/WithdrawView';
@@ -8,7 +9,7 @@ export const metadata: Metadata = {
   description: '依据斯洛文尼亚消费者保护法（ZVPot-1），消费者可在 14 天内撤销购买合同。',
   alternates: {
     canonical: '/zh/withdraw/',
-    languages: { en: '/withdraw/', 'zh-CN': '/zh/withdraw/' },
+    languages: languageAlternates('/withdraw/'),
   },
 };
 

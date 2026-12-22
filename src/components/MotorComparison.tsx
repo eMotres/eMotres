@@ -13,6 +13,14 @@ const strings = {
     chartPower: 'Electric power (W)',
     highlighted: 'Highlighted = advantage.',
   },
+  sl: {
+  "vs": "v primerjavi z ",
+  "chartSysEff": "Izkoristek sistema (%) — motor + krmilnik",
+  "chartThrustEff": "Učinkovitost potiska (gf/W)",
+  "chartCurrent": "Tok (A)",
+  "chartPower": "Električna moč (W)",
+  "highlighted": "Poudarjeno = prednost."
+},
   zh: {
     vs: '对比 ',
     chartSysEff: '系统效率 (%) —— 电机 + 控制器',

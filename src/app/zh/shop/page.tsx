@@ -1,3 +1,4 @@
+import { languageAlternates } from '@/i18n/locales';
 import React from 'react';
 import ProductCard from '@/components/ProductCard';
 import { products } from '@/lib/products';
@@ -9,7 +10,7 @@ export const metadata: Metadata = {
   description: '探索我们的高性能电机系列。我们提供从 5 kW 到 170 kW 的风冷和液冷电机，专为无人机、航空及其他高要求应用而设计。',
   alternates: {
     canonical: '/zh/shop/',
-    languages: { en: '/shop/', 'zh-CN': '/zh/shop/' },
+    languages: languageAlternates('/shop/'),
   },
 };
 
