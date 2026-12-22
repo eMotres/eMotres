@@ -41,6 +41,7 @@ const ShopPage = () => {
               {coreProducts.map(product => (
                 <ProductCard
                   key={product.slug}
+                  product={product}
                   imageUrl={product.imageUrl}
                   title={product.title}
                   price={product.price}
@@ -68,6 +69,7 @@ const ShopPage = () => {
               {classicProducts.map(product => (
                 <ProductCard
                   key={product.slug}
+                  product={product}
                   imageUrl={product.imageUrl}
                   title={product.title}
                   price={product.price}

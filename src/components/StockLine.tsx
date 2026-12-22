@@ -21,16 +21,19 @@ const text = {
     count: (n: number) => `${n} in stock`,
     none: 'Out of stock',
     expected: (d: string) => `Next motors expected after ${d}`,
+    soon: (d: string) => `expected after ${d}`,
   },
   sl: {
     count: (n: number) => `Na zalogi: ${n}`,
     none: 'Ni na zalogi',
     expected: (d: string) => `Nove motorje pričakujemo po ${d}`,
+    soon: (d: string) => `pričakujemo po ${d}`,
   },
   zh: {
     count: (n: number) => `现货 ${n} 台`,
     none: '暂时缺货',
     expected: (d: string) => `预计 ${d}之后到货`,
+    soon: (d: string) => `预计 ${d}之后到货`,
   },
 } as const;
 
@@ -38,11 +41,13 @@ export default function StockLine({
   sku,
   expectedAfter,
   locale = 'en',
+  className = 'mt-4',
 }: {
   sku: string;
   /** ISO date, from the product; see `expectedAfter` in products.ts. */
   expectedAfter?: string;
   locale?: Locale;
+  className?: string;
 }) {
   const stock = useStock(sku);
   // Today is known only in the browser: the page itself was built some days ago.
@@ -62,14 +67,14 @@ export default function StockLine({
       const date = new Date(`${expectedAfter}T12:00:00Z`).toLocaleDateString(DATE_LOCALE[locale], {
         // Slovenian in figures: a month name would have to be declined after "po".
         day: 'numeric', month: locale === 'sl' ? 'numeric' : 'long', year: 'numeric', timeZone: 'UTC',
-      });
-      parts.push(s.expected(date));
+      }).replaceAll(' ', '\u00a0'); // a date does not break across lines
+      parts.push(parts.length ? s.soon(date) : s.expected(date));
     }
   }
   if (parts.length === 0) return null;
 
   return (
-    <div className="flex items-center gap-2 mt-4">
+    <div className={`flex items-center gap-2 ${className}`}>
       <span
         className={`w-2 h-2 rounded-full inline-block shrink-0 ${inStock ? 'bg-green-500' : 'bg-amber-500'}`}
         aria-hidden="true"
