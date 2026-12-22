@@ -4,6 +4,7 @@ import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { ui, localeFromPathname } from '@/i18n/dictionaries';
+import CookieSettingsButton from '@/components/CookieSettingsButton';
 
 // en href is the original; zh href points to the equivalent Chinese page.
 const companyLinks = [
@@ -76,6 +77,9 @@ const Footer = () => {
                   </Link>
                 </li>
               ))}
+              <li>
+                <CookieSettingsButton className="hover:text-white transition-colors cursor-pointer" />
+              </li>
             </ul>
           </div>
 

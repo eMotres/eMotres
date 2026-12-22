@@ -1,4 +1,5 @@
 import { Metadata } from 'next';
+import CookieSettingsButton from '@/components/CookieSettingsButton';
 
 export const metadata: Metadata = {
   title: '隐私政策',
@@ -14,111 +15,96 @@ export default function PrivacyPolicyPage() {
     <main className="bg-surface-primary min-h-screen">
       <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
         <h1 className="text-4xl font-extrabold text-text-primary mb-2">隐私政策</h1>
-        <p className="text-sm text-text-secondary mb-10">最后更新：2025 年 5 月</p>
+        <p className="text-sm text-text-secondary mb-10">最后更新：2026 年 12 月</p>
 
         <div className="prose prose-sm max-w-none space-y-8 text-text-secondary leading-relaxed">
 
           <section>
             <h2 className="text-lg font-bold text-text-primary mb-3">1. 数据控制者</h2>
             <p>
-              您的个人数据由 <strong className="text-text-primary">MOTRES D.O.O.</strong> 处理，
-              地址：Kotnikova 34, Ljubljana 1000, Slovenia（欧盟）。<br />
+              您的个人数据由 <strong className="text-text-primary">MOTRES d.o.o.</strong> 负责处理，地址：Kotnikova ulica 34, 1000 Ljubljana, Slovenia（欧盟）。<br />
               注册号：7255691000 · 增值税号：SI22399933<br />
               电子邮箱：<a href="mailto:sales@emotres.com" className="text-brand hover:underline">sales@emotres.com</a>
             </p>
           </section>
 
           <section>
-            <h2 className="text-lg font-bold text-text-primary mb-3">2. 我们收集的数据</h2>
-            <p>当您使用我们的网站或与我们联系时，我们可能收集以下个人数据：</p>
-            <ul className="list-disc pl-5 space-y-1 mt-2">
-              <li>姓名与电子邮箱地址（联系表单与询价表单）</li>
-              <li>公司名称与电话号码（如已提供）</li>
-              <li>通过表单提交的留言内容</li>
-              <li>技术数据：IP 地址、浏览器类型、访问页面（通过服务器日志）</li>
-            </ul>
-            <p className="mt-3">我们<strong className="text-text-primary">不会</strong>将 Cookie 用于跟踪或广告。我们不使用 Google Analytics 或类似的第三方跟踪服务。</p>
-          </section>
-
-          <section>
-            <h2 className="text-lg font-bold text-text-primary mb-3">3. 处理目的与法律依据</h2>
-            <div className="space-y-3">
-              <div>
-                <p className="font-semibold text-text-primary">回复咨询与报价请求</p>
-                <p>法律依据：合法利益（GDPR 第 6(1)(f) 条）以及订立合同前的必要措施（GDPR 第 6(1)(b) 条）。</p>
-              </div>
-              <div>
-                <p className="font-semibold text-text-primary">订单履行与开具发票</p>
-                <p>法律依据：合同的履行（GDPR 第 6(1)(b) 条）以及法定义务（GDPR 第 6(1)(c) 条）。</p>
-              </div>
-              <div>
-                <p className="font-semibold text-text-primary">营销通讯</p>
-                <p>法律依据：您的明示同意（GDPR 第 6(1)(a) 条）。您可随时撤回同意。</p>
-              </div>
-            </div>
-          </section>
-
-          <section>
-            <h2 className="text-lg font-bold text-text-primary mb-3">4. 数据保存期限</h2>
-            <p>
-              联系与询价咨询数据自最后一次联系起最长保存 <strong className="text-text-primary">3 年</strong>。
-              发票与订单数据依据斯洛文尼亚会计法规保存 <strong className="text-text-primary">10 年</strong>。
-              除法律要求继续保存外，我们将依您的请求删除相关数据。
-            </p>
-          </section>
-
-          <section>
-            <h2 className="text-lg font-bold text-text-primary mb-3">5. 数据共享</h2>
-            <p>我们不会出售或出租您的个人数据。我们可能与以下方共享数据：</p>
-            <ul className="list-disc pl-5 space-y-1 mt-2">
-              <li>物流合作伙伴（GLS、DHL）——仅用于订单配送</li>
-              <li>会计与法律服务提供商——在严格保密的前提下</li>
-              <li>Firebase（Google LLC）——网站托管；数据可能依据标准合同条款（Standard Contractual Clauses）在欧盟/美国境内处理</li>
-            </ul>
-          </section>
-
-          <section>
-            <h2 className="text-lg font-bold text-text-primary mb-3">6. 您的权利（GDPR）</h2>
-            <p>根据 GDPR，您享有以下权利：</p>
-            <ul className="list-disc pl-5 space-y-1 mt-2">
-              <li><strong className="text-text-primary">访问权</strong>——请求获取您个人数据的副本</li>
-              <li><strong className="text-text-primary">更正权</strong>——更正不准确的数据</li>
-              <li><strong className="text-text-primary">删除权</strong>——请求删除数据（“被遗忘权”）</li>
-              <li><strong className="text-text-primary">限制处理权</strong>——限制我们处理您数据的方式</li>
-              <li><strong className="text-text-primary">可携带权</strong>——以机器可读格式获取您的数据</li>
-              <li><strong className="text-text-primary">反对权</strong>——反对基于合法利益进行的处理</li>
-              <li><strong className="text-text-primary">撤回同意</strong>——随时撤回对基于同意的处理的授权</li>
+            <h2 className="text-lg font-bold text-text-primary mb-3">2. 我们处理哪些数据、为何处理、保存多久</h2>
+            <ul className="list-disc pl-5 space-y-2 mt-2">
+              <li><strong className="text-text-primary">联系表单与询价表单。</strong>我们保存您的姓名、电子邮箱、主题、留言、表单类型及语言、提交时间、IP 地址、浏览器和设备类型（User-Agent）以及来源页面。我们使用您的留言回复您：若您要求我们采取与您订约前的措施，法律依据为 GDPR 第 6(1)(b) 条；对于其他咨询（包括代表公司提出的咨询），法律依据为我们回复咨询的合法利益（第 6(1)(f) 条）。技术数据用于防止表单被滥用，这同样属于我们的合法利益。咨询内容（包括邮件副本）的保存期不超过就该事项最后一次联系后 3 年，除非为履行法定义务或处理法律请求而需要更长时间。</li>
+              <li><strong className="text-text-primary">订单与发票。</strong>若您向我们订购：履行订单和开具发票所需的数据，这是合同和税法的要求。法律依据：合同（第 6(1)(b) 条）和法定义务（第 6(1)(c) 条）。发票依据斯洛文尼亚税法，自其所属年度结束后保存 10 年。</li>
+              <li><strong className="text-text-primary">服务器日志。</strong>您的 IP 地址、访问时间和请求的页面。用于运行网站和防范攻击。法律依据：合法利益（第 6(1)(f) 条）。网页服务器日志保存 14 天。表单服务的技术日志也可能包含 IP 地址，达到容量上限后会被覆盖，通常在一年之内。</li>
+              <li><strong className="text-text-primary">Google Analytics 和 Google Ads。</strong>仅在您同意后使用，见第 3 条。</li>
             </ul>
             <p className="mt-3">
-              如需行使任何权利，请发送邮件至 <a href="mailto:sales@emotres.com" className="text-brand hover:underline">sales@emotres.com</a>。
-              您也有权向斯洛文尼亚信息专员公署
-              （<a href="https://www.ip-rs.si" target="_blank" rel="noopener noreferrer" className="text-brand hover:underline">ip-rs.si</a>）提出投诉。
+              您无需填写表单，也无需接受 Google Analytics 或 Google Ads，即可浏览本网站。服务器日志中的技术连接数据在任何情况下都会被处理。填写表单是自愿的；若缺少姓名、电子邮箱和留言，我们无法回复您。
             </p>
           </section>
 
           <section>
-            <h2 className="text-lg font-bold text-text-primary mb-3">7. 安全</h2>
+            <h2 className="text-lg font-bold text-text-primary mb-3">3. Cookie、Google Analytics 与 Google Ads</h2>
             <p>
-              我们采用行业标准措施保护您的数据，包括 HTTPS 加密与访问控制。
-              互联网上的任何传输方式都无法做到 100% 安全，因此我们无法保证绝对的安全性。
+              您首次访问时，我们会询问是否可以使用两项 Google 服务。在您同意之前，其脚本不会加载，也不会设置任何 Cookie。您可以同意其中一项、两项或都不同意，网站功能不受影响。
+            </p>
+            <ul className="list-disc pl-5 space-y-2 mt-2">
+              <li><strong className="text-text-primary">Google Analytics</strong> 让我们了解哪些页面被访问。它使用 <code>_ga</code> Cookie 区分浏览器，使用 <code>_ga_6BEVZ36QEB</code> Cookie 保持访问状态。有效期最长 2 年，再次访问时可能续期；您的浏览器可能会提前删除。Google 会收到您访问的页面、大致位置以及浏览器和设备数据。单个事件的数据在我们的账户中最长保存 14 个月。不涉及单个访客的汇总报告保存时间更长。</li>
+              <li><strong className="text-text-primary">Google Ads</strong> 让我们了解通过广告到访的人是否发送了询价。它使用以 <code>_gcl_</code> 开头的 Cookie（例如 <code>_gcl_au</code>，以及点击广告后的 <code>_gcl_aw</code>），也可能使用以 <code>_gac_</code> 开头的 Cookie，有效期最长 90 天。它还可能在您浏览器的本地存储中保存条目 <code>_gcl_ls</code>，该条目会保留到您在此撤回同意或清除存储为止。Google 还会按其自身规则在其服务器上保存衡量数据。我们不用它向您展示个性化广告。</li>
+            </ul>
+            <p className="mt-3">
+              法律依据：您的同意（GDPR 第 6(1)(a) 条及斯洛文尼亚《电子通信法》ZEKom-2 第 225 条）。您可以随时撤回对任一服务的同意：<CookieSettingsButton />。撤回后，我们会停止在本网站使用该服务，并删除其在本网站地址下保存的内容。这不会删除 Google 已收到的数据或 Google 自有域名上的 Cookie。撤回不影响此前基于您同意所进行处理的合法性。
+            </p>
+            <p className="mt-3">
+              为记住您的选择，网站会在您浏览器的本地存储中保存一个条目 <code>emotres.consent.v1</code>，内容为您的答复及其时间。一年后我们会再次询问。
+            </p>
+            <p className="mt-3">
+              英文联系页面提供 Google Maps 链接，本网站不会从中加载任何内容。若您点击该链接，则适用 Google 自己的隐私政策。
             </p>
           </section>
 
           <section>
-            <h2 className="text-lg font-bold text-text-primary mb-3">8. 本政策的变更</h2>
+            <h2 className="text-lg font-bold text-text-primary mb-3">4. 谁会收到您的数据</h2>
             <p>
-              我们可能不时更新本隐私政策。本页顶部的“最后更新”日期表示最近一次修订的时间。
-              在变更后继续使用我们的网站即视为接受更新后的政策。
+              我们不会出售或出租您的数据。以下各方在必要时会收到数据：
+            </p>
+            <ul className="list-disc pl-5 space-y-2 mt-2">
+              <li>Hetzner Online GmbH（德国）：本网站及其表单所在的服务器</li>
+              <li>Google Ireland Limited：我们的电子邮件，以及在您同意后的 Google Analytics，均代表我们处理。对于 Google Ads（在您同意后），Google 对其自身的处理负责</li>
+              <li>来自中文页面的询问：还包括我们在中国的合作伙伴，协助我们用中文答复</li>
+              <li>快递公司：配送所需的姓名、地址和联系方式</li>
+              <li>我们的会计和法律顾问（负有保密义务），以及法律要求时的公共机关</li>
+            </ul>
+            <p className="mt-3">
+              Google 可能在欧洲经济区以外（包括美国）处理数据。对 Google LLC 适用欧盟委员会关于欧盟—美国数据隐私框架的充分性决定；在该决定不适用时，Google 的条款包含欧盟委员会的标准合同条款。详情见 <a href="https://policies.google.com/privacy/frameworks" target="_blank" rel="noopener noreferrer" className="text-brand hover:underline">Google 数据传输框架</a>。对于中国，目前没有充分性决定。我们仅为答复您在询问中提出的请求而转发来自中文页面的询问（GDPR 第 49(1)(b) 条）。
             </p>
           </section>
 
           <section>
-            <h2 className="text-lg font-bold text-text-primary mb-3">9. 联系方式</h2>
+            <h2 className="text-lg font-bold text-text-primary mb-3">5. 您的权利</h2>
             <p>
-              如有任何与隐私相关的问题或请求，请联系：<br />
-              <strong className="text-text-primary">MOTRES D.O.O.</strong><br />
-              Kotnikova 34, Ljubljana 1000, Slovenia<br />
-              <a href="mailto:sales@emotres.com" className="text-brand hover:underline">sales@emotres.com</a>
+              您可以要求访问、更正、删除您的数据，限制其处理，或获取机器可读格式的副本。您也可以随时撤回任何同意。
+            </p>
+            <p className="mt-3">
+              <strong className="text-text-primary">反对权：您可以随时基于与您自身情况有关的理由，反对基于我们合法利益的处理。</strong>
+            </p>
+            <p className="mt-3">
+              请写信至 <a href="mailto:sales@emotres.com" className="text-brand hover:underline">sales@emotres.com</a>，我们将在一个月内答复。您也可以向斯洛文尼亚信息专员公署（<a href="https://www.ip-rs.si" target="_blank" rel="noopener noreferrer" className="text-brand hover:underline">ip-rs.si</a>）或您居住地的数据保护机构投诉。
+            </p>
+            <p className="mt-3">
+              我们不会仅凭自动化方式（包括画像）作出对您产生法律效力或类似重大影响的决定。自动检查仅用于过滤垃圾信息和限制表单的提交频率。
+            </p>
+          </section>
+
+          <section>
+            <h2 className="text-lg font-bold text-text-primary mb-3">6. 安全</h2>
+            <p>
+              与本网站的连接经过加密，只有因工作需要的人员才能访问您的数据。
+            </p>
+          </section>
+
+          <section>
+            <h2 className="text-lg font-bold text-text-primary mb-3">7. 变更</h2>
+            <p>
+              如果我们改变数据处理方式，会更新本页面及顶部日期。如变更需要您的同意，我们会再次询问。
             </p>
           </section>
 

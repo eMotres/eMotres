@@ -40,16 +40,14 @@ const ContactPage = () => {
                 </div>
               </div>
               <div className="mt-8">
-                <iframe
-                  src="https://maps.google.com/maps?q=Kotnikova%2034%2C%20Ljubljana%201000%2C%20Slovenia&t=m&z=12&output=embed&iwloc=near"
-                  width="100%"
-                  height="450"
-                  frameBorder="0"
-                  style={{ border: 0 }}
-                  allowFullScreen={true}
-                  aria-hidden="false"
-                  tabIndex={0}
-                ></iframe>
+                <a
+                  href="https://www.google.com/maps/search/?api=1&query=Kotnikova%2034%2C%20Ljubljana%201000%2C%20Slovenia"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-block px-5 py-2.5 rounded-xl border border-brand text-sm font-semibold text-brand hover:bg-surface-secondary transition-colors"
+                >
+                  Open in Google Maps
+                </a>
               </div>
             </div>
           </div>

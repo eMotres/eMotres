@@ -13,10 +13,6 @@ export const metadata: Metadata = {
 
 const faqs = [
   {
-    question: "你们的电机在哪里生产？",
-    answer: "我们的电机在中国生产，并可应要求在欧盟进行最终组装与测试。",
-  },
-  {
     question: "我如何付款？",
     answer: "目前通过发票付款。直接通过我们在线商店购买的选项即将上线。",
   },

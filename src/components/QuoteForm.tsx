@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { trackLead } from '@/lib/gtag';
 import { FORMS_ENDPOINT } from '@/lib/forms';
 import type { Locale } from '@/i18n/dictionaries';
@@ -11,14 +12,14 @@ const strings = {
     errName: 'Name is required',
     errEmail: 'Valid email required',
     errMessage: 'Please write a message',
-    errAgree: 'Please accept the privacy policy',
     successTitle: 'Request received!',
     successBody: "We'll calculate an approximate cost within 2 business days.",
     sendAnother: 'Send another request',
     phName: 'Name',
     phEmail: 'E-mail',
     phMessage: 'Hi! If possible, please specify: Continuous Power, RPM, Voltage, etc.',
-    consent: 'I consent to processing my data in accordance with the Privacy Policy.',
+    notice: 'MOTRES d.o.o. uses what you enter to answer you and to protect this form from abuse. Legal bases, storage periods and your rights:',
+    policy: 'Privacy Policy',
     errorBefore: 'Something went wrong. Email us directly: ',
     sending: 'Sending…',
     submit: 'Send Request',
@@ -27,14 +28,14 @@ const strings = {
     errName: '请填写姓名',
     errEmail: '请输入有效的电子邮箱',
     errMessage: '请填写留言内容',
-    errAgree: '请同意隐私政策',
     successTitle: '申请已收到！',
     successBody: '我们将在 2 个工作日内为您估算大致成本。',
     sendAnother: '再提交一份申请',
     phName: '姓名',
     phEmail: '电子邮箱',
     phMessage: '您好！如有可能，请说明：持续功率、转速、电压等参数。',
-    consent: '我同意依据隐私政策处理我的个人数据。',
+    notice: 'MOTRES d.o.o. 使用您填写的信息回复您，并防止表单被滥用。来自中文页面的询问也会发送给我们在中国的合作伙伴，以便用中文答复。法律依据、保存期限及您的权利，请参阅：',
+    policy: '隐私政策',
     errorBefore: '发生错误，请直接发送邮件至：',
     sending: '发送中…',
     submit: '提交申请',
@@ -43,7 +44,7 @@ const strings = {
 
 const QuoteForm = ({ locale = 'en' }: { locale?: Locale }) => {
   const t = strings[locale];
-  const [form, setForm] = useState({ name: '', email: '', message: '', agree: false });
+  const [form, setForm] = useState({ name: '', email: '', message: '' });
   const [company, setCompany] = useState(''); // honeypot — must stay empty
   const [errors, setErrors] = useState<Partial<Record<string, string>>>({});
   const [status, setStatus] = useState<'idle' | 'sending' | 'success' | 'error'>('idle');
@@ -53,7 +54,6 @@ const QuoteForm = ({ locale = 'en' }: { locale?: Locale }) => {
     if (!form.name.trim()) e.name = t.errName;
     if (!form.email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) e.email = t.errEmail;
     if (!form.message.trim()) e.message = t.errMessage;
-    if (!form.agree) e.agree = t.errAgree;
     setErrors(e);
     return Object.keys(e).length === 0;
   };
@@ -80,7 +80,7 @@ const QuoteForm = ({ locale = 'en' }: { locale?: Locale }) => {
 
       if (res.ok) {
         setStatus('success');
-        setForm({ name: '', email: '', message: '', agree: false });
+        setForm({ name: '', email: '', message: '' });
         setCompany('');
         trackLead('get-a-quote');
       } else {
@@ -158,19 +158,12 @@ const QuoteForm = ({ locale = 'en' }: { locale?: Locale }) => {
         {errors.message && <p className="mt-1 text-sm text-red-500">{errors.message}</p>}
       </div>
 
-      <div className="flex items-start gap-3">
-        <input
-          id="agree-quote"
-          type="checkbox"
-          checked={form.agree}
-          onChange={e => setForm(f => ({ ...f, agree: e.target.checked }))}
-          className="mt-0.5 h-5 w-5 text-brand border-gray-300 rounded cursor-pointer"
-        />
-        <label htmlFor="agree-quote" className="text-sm text-text-secondary cursor-pointer">
-          {t.consent}
-        </label>
-      </div>
-      {errors.agree && <p className="text-sm text-red-500">{errors.agree}</p>}
+      <p className="text-sm text-text-secondary">
+        {t.notice}{' '}
+        <Link href={locale === 'zh' ? '/zh/privacy-policy/' : '/privacy-policy/'} className="text-brand underline">
+          {t.policy}
+        </Link>
+      </p>
 
       {status === 'error' && (
         <p className="text-sm text-red-500 bg-red-50 border border-red-200 rounded-lg px-4 py-3">

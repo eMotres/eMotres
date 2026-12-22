@@ -1,9 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
-import Script from "next/script";
 import "./globals.css";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
+import CookieConsent from "@/components/CookieConsent";
 import { SITE_URL } from "@/lib/site";
 
 const inter = Inter({
@@ -46,8 +46,7 @@ export const metadata: Metadata = {
     follow: true,
   },
   // Search Console ownership for https://emotres.com/. Verification by Google
-  // Analytics is not an option here: Next renders the gtag snippet into the
-  // body, and Google only accepts it from <head>. Keep this tag — removing it
+  // Analytics is not an option here: that script loads only after consent. Keep this tag — removing it
   // un-verifies the property.
   verification: {
     google: "KWXihWoJAhJoTlGBs23IgdtfKKiCalLeelzB4clynQ8",
@@ -111,22 +110,10 @@ export default function RootLayout({
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationSchema) }}
         />
-        <Script
-          src="https://www.googletagmanager.com/gtag/js?id=G-6BEVZ36QEB"
-          strategy="afterInteractive"
-        />
-        <Script id="google-analytics" strategy="afterInteractive">
-          {`
-            window.dataLayer = window.dataLayer || [];
-            function gtag(){dataLayer.push(arguments);}
-            gtag('js', new Date());
-            gtag('config', 'G-6BEVZ36QEB'); // Google Analytics (GA4)
-            gtag('config', 'AW-796970697'); // Google Ads
-          `}
-        </Script>
         <Navbar />
         {children}
         <Footer />
+        <CookieConsent />
       </body>
     </html>
   );

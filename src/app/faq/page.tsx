@@ -13,10 +13,6 @@ export const metadata: Metadata = {
 
 const faqs = [
   {
-    question: "Where are your motors produced?",
-    answer: "Our motors are manufactured in China, with final assembly and testing available in the EU on request.",
-  },
-  {
     question: "How can I make a payment?",
     answer: "Payment is currently made by invoice. An option to buy directly through our online shop is coming soon.",
   },

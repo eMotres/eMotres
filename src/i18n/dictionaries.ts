@@ -38,6 +38,7 @@ export const ui = {
       delivery: 'Delivery & Returns',
       withdraw: 'Click here to withdraw from the contract',
       privacy: 'Privacy Policy',
+      cookies: 'Cookie settings',
       rights: 'All rights reserved.',
       // The trailing space is the separator before the number; the Chinese
       // labels end in a full-width colon, which already carries its own space.
@@ -69,6 +70,7 @@ export const ui = {
       delivery: '配送与退货',
       withdraw: '点击此处撤销合同',
       privacy: '隐私政策',
+      cookies: 'Cookie 设置',
       rights: '保留所有权利。',
       regNo: '注册号：',
       vat: '增值税号：',

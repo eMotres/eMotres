@@ -24,9 +24,8 @@ export default function DeliveryReturnsPage() {
 
             <h3 className="font-semibold text-text-primary mb-2">交货周期</h3>
             <p>
-              所有 eMotres 电机均在斯洛文尼亚卢布尔雅那<strong className="text-text-primary">按订单组装</strong>，没有现货库存。
-              每款电机的交货周期在其产品页面和购物车中于您下单前即已标明 —— 目录电机约为
-              <strong className="text-text-primary"> 1.5 至 2 个月</strong>。我们将在订单确认中确认预计发货日期。
+              目录电机通常在您下单后<strong className="text-text-primary"> 1.5 至 2 个月</strong>内发货。
+              我们将在订单确认中告知预计发货日期。
             </p>
 
             <h3 className="font-semibold text-text-primary mb-2 mt-5">承运商</h3>
