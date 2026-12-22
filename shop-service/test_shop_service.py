@@ -1150,6 +1150,22 @@ class WhatIsNotInStockCannotBeBought(unittest.TestCase):
                 "name": "Buyer", "email": "buyer@example.com", "confirm": True})
             self.assertTrue(self.quote()["payable"])
 
+    def test_slovenian_vat_stops_at_the_eu_wide_limit(self):
+        def quote(country, quantity=1, **extra):
+            with unittest.mock.patch.object(svc.eurosender, "quote", return_value=[SHIPPING_OPTION]):
+                return svc.build_quote({"destinationCountry": country, **extra,
+                                        "lines": [{"sku": "CIANO14 40_12", "quantity": quantity}]})
+        net = quote("DE")["netCents"]
+        with svc.connect() as conn:
+            own = svc.eu_consumer_sales_cents(conn)
+        room = svc.EU_CONSUMER_LIMIT_CENTS - own
+        with unittest.mock.patch.object(svc, "EU_CONSUMER_ELSEWHERE_CENTS", room - net):
+            self.assertTrue(quote("DE")["payable"])          # exactly 10,000 is within
+        with unittest.mock.patch.object(svc, "EU_CONSUMER_ELSEWHERE_CENTS", room - net + 1):
+            self.assertEqual(quote("DE")["blockers"], ["manual-review"])
+            self.assertEqual(quote("FR")["blockers"], ["manual-review"])  # one limit, not one each
+            self.assertTrue(quote("SI")["payable"])          # Slovenia does not count
+
     def test_two_buyers_at_once_get_one_motor(self):
         results = []
 

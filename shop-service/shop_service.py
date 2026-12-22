@@ -184,6 +184,27 @@ def resolve_vat(country: str, customer_type: str, vat_id_validated: bool | None)
     }
 
 
+# Directive 2006/112/EC art. 59c: Slovenian VAT applies to consumers in other
+# member states only while MOTRES's sales to all of them together stay within
+# EUR 10,000 net, in this calendar year and in the last one. It is one limit
+# for the whole company, so sales made outside the shop have to be told to it.
+EU_CONSUMER_LIMIT_CENTS = 1_000_000
+EU_CONSUMER_ELSEWHERE_CENTS = round(
+    float(os.environ.get("EU_CONSUMER_SALES_ELSEWHERE_EUR", "0") or 0) * 100)
+
+
+def eu_consumer_sales_cents(conn: sqlite3.Connection) -> int:
+    """This year's net sales, carriage included, to consumers in other member
+    states: the shop's own orders plus what was sold elsewhere."""
+    own = conn.execute(
+        "SELECT COALESCE(SUM(net_cents), 0) AS n FROM orders"
+        " WHERE json_extract(vat_treatment, '$.kind') = 'eu-consumer-origin'"
+        " AND status NOT IN ('withdrawn', 'cancelled') AND created_at >= ?",
+        (f"{datetime.now(timezone.utc).year}-01-01",),
+    ).fetchone()["n"]
+    return own + EU_CONSUMER_ELSEWHERE_CENTS
+
+
 def round_cents(value: float) -> int:
     """Round half away from zero, the rule invoices use."""
     return -int(-value + 0.5) if value < 0 else int(value + 0.5)
@@ -853,6 +874,18 @@ def build_quote(data: dict, fresh_stock: bool = False) -> dict:
         shipping_error = str(exc)
         blockers.append("shipping-unquoted")
         log.info("no shipping rate: %s", exc)
+
+    # The order that crosses the limit already owes the destination's VAT. The
+    # shop must not charge 22 % on it, so it stops until OSS is set up.
+    if treatment["kind"] == "eu-consumer-origin":
+        with connect() as conn:
+            sold = eu_consumer_sales_cents(conn)
+        if sold + net_total > EU_CONSUMER_LIMIT_CENTS:
+            log.error("EU consumer sales reached EUR %.2f of 10,000: register for OSS and set"
+                      " OSS_ACTIVE before selling on", (sold + net_total) / 100)
+            blockers.append("manual-review")
+        elif sold + net_total > EU_CONSUMER_LIMIT_CENTS * 0.8:
+            log.warning("EU consumer sales are at EUR %.2f of 10,000", (sold + net_total) / 100)
 
     for line in priced:
         line.pop("packaging", None)
