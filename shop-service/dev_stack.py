@@ -345,6 +345,7 @@ def main() -> int:
     erp = serve(ERP_PORT, "erp")
     vies = serve(VIES_PORT, "vies")
     cards = serve(REVOLUT_PORT, "revolut")
+    socketserver.ThreadingTCPServer.allow_reuse_address = os.name != "nt"  # restart at once
     mail = socketserver.ThreadingTCPServer(("127.0.0.1", MAIL_PORT), MailSink)
     mail.daemon_threads = True
     threading.Thread(target=mail.serve_forever, daemon=True).start()
