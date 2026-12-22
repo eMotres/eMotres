@@ -28,6 +28,9 @@ The packaging fallback below only applies to a priced product that has no
 parcel of its own. The 40-series motors have theirs, so the carriage you see
 here is quoted from the real weights and the real box.
 
+With `--revolut-sandbox` the Revolut stand-in is replaced by Revolut's real
+sandbox (test cards, no money). The key comes from ops/save-revolut-sandbox-key.ps1.
+
 Ctrl-C stops everything.
 """
 
@@ -262,6 +265,23 @@ def build_catalogue(path: str) -> int:
     return filled
 
 
+def revolut_sandbox_key() -> str:
+    """The key saved by ops/save-revolut-sandbox-key.ps1. Never printed."""
+    script = (
+        "$ErrorActionPreference='Stop';"
+        "$s=ConvertTo-SecureString (Get-Content (Join-Path $env:LOCALAPPDATA"
+        " 'MOTRES\\secrets\\revolut_sandbox.dpapi') -Raw);"
+        "$p=[Runtime.InteropServices.Marshal]::SecureStringToBSTR($s);"
+        "try{[Console]::Write([Runtime.InteropServices.Marshal]::PtrToStringBSTR($p))}"
+        "finally{[Runtime.InteropServices.Marshal]::ZeroFreeBSTR($p)}"
+    )
+    done = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", script],
+                          capture_output=True, text=True, timeout=30)
+    if done.returncode or not done.stdout.strip():
+        raise SystemExit("no Revolut sandbox key: run ops/save-revolut-sandbox-key.ps1 first")
+    return done.stdout.strip()
+
+
 def wait_for_health(url: str, timeout: float = 20.0) -> bool:
     deadline = time.time() + timeout
     while time.time() < deadline:
@@ -317,6 +337,10 @@ def main() -> int:
         "ALLOWED_ORIGINS": "http://localhost:3000,http://127.0.0.1:3000",
         "LOG_LEVEL": "INFO",
     }
+    if "--revolut-sandbox" in sys.argv:
+        env["REVOLUT_BASE_URL"] = "https://sandbox-merchant.revolut.com"
+        env["REVOLUT_SECRET_KEY"] = revolut_sandbox_key()
+        print("  Revolut        the REAL SANDBOX (test cards), not the stand-in")
     # Make sure a real key in the shell cannot leak into a test booking.
     env.pop("EUROSENDER_PRODUCTION", None)
 
