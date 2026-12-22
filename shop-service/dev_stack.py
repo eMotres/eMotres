@@ -113,7 +113,7 @@ DEV_STOCK = {
     sku.strip(): float(qty)
     for sku, _, qty in (
         part.partition("=")
-        for part in os.environ.get("DEV_STOCK", "CIANO14 40_12=0,CIANO14 40_20=0").split(",")
+        for part in os.environ.get("DEV_STOCK", "CIANO14 40_12=50,CIANO14 40_20=50").split(",")
         if part.strip()
     )
 }

@@ -454,17 +454,6 @@ def erp_on_hand_strict(sku: str) -> float | None:
     return _sum_on_hand(rows)
 
 
-def erp_on_hand(sku: str) -> float | None:
-    """As above, but an unreachable ERP is simply unknown. None is NOT zero
-    and must never be shown as availability."""
-    try:
-        rows = erp_call("GET", f"/inventory/on-hand?sku={urllib.parse.quote(sku)}")
-    except ErpError as exc:
-        log.warning("stock lookup failed for %s: %s", sku, exc)
-        return None
-    return _sum_on_hand(rows)
-
-
 def _sum_on_hand(rows) -> float | None:
     """The ERP's shop module answers [{"sku": ..., "qty": 0.0}]; other callers
     and the development stand-in say "quantity". Accept either, and treat rows
@@ -510,7 +499,38 @@ def last_stock_seen(sku: str) -> tuple[float, float] | None:
     return (row["qty"], row["fetched_at"]) if row else None
 
 
-def stock_of(sku: str) -> dict:
+# An order holds its motors until the courier has them; from then on the ERP's
+# own count no longer includes them.
+HOLDING_STATUSES = ("awaiting_payment", "paid", "in_production")
+
+
+def promised(sku: str, conn: sqlite3.Connection) -> int:
+    """How many pieces of this SKU open orders are already waiting for."""
+    row = conn.execute(
+        "SELECT COALESCE(SUM(l.quantity), 0) AS n FROM order_lines l"
+        " JOIN orders o ON o.id = l.order_id"
+        f" WHERE l.sku = ? AND o.status IN ({','.join('?' * len(HOLDING_STATUSES))})",
+        (sku, *HOLDING_STATUSES),
+    ).fetchone()
+    return int(row["n"])
+
+
+def out_of_stock(lines: list[dict], conn: sqlite3.Connection) -> list[str]:
+    """The SKUs of which there are not enough left to sell (owner, 2026-12-22:
+    what is not in stock cannot be bought). Stock nobody has ever told us
+    about is not stock."""
+    wanted: dict[str, int] = {}
+    counted: dict[str, float | None] = {}
+    for line in lines:
+        wanted[line["sku"]] = wanted.get(line["sku"], 0) + line["quantity"]
+        counted[line["sku"]] = line["onHand"]
+    return [
+        sku for sku, quantity in wanted.items()
+        if counted[sku] is None or counted[sku] - promised(sku, conn) < quantity
+    ]
+
+
+def stock_of(sku: str, fresh: bool = False) -> dict:
     """What the shop knows about one SKU's availability.
 
     Three different answers, and they must not be confused with one another:
@@ -522,7 +542,7 @@ def stock_of(sku: str) -> dict:
     now = time.time()
     with _stock_lock:
         hit = _stock_cache.get(sku)
-        if hit and now - hit[0] < STOCK_TTL:
+        if hit and not fresh and now - hit[0] < STOCK_TTL:
             return dict(hit[1])
     try:
         value = erp_on_hand_strict(sku)
@@ -685,6 +705,14 @@ EMAIL_RE = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
 PHONE_RE = re.compile(r"^\+[1-9]\d{6,14}$")
 
 
+class PriceChanged(Exception):
+    """The total is no longer the one the customer agreed to. Carries the new quote."""
+
+    def __init__(self, quote: dict):
+        super().__init__("the total has changed")
+        self.quote = quote
+
+
 class Invalid(ValueError):
     """Client error — reported as 400 with the message."""
 
@@ -715,7 +743,7 @@ def _validated_lines(raw_lines: object) -> list[tuple[dict, int]]:
     return out
 
 
-def build_quote(data: dict) -> dict:
+def build_quote(data: dict, fresh_stock: bool = False) -> dict:
     """Price a cart. Creates nothing: no order, no reservation, no payment."""
     country = str(data.get("destinationCountry", "")).strip()
     if not COUNTRY_RE.match(country):
@@ -765,7 +793,7 @@ def build_quote(data: dict) -> dict:
         vat = 0 if rate_bp is None else vat_of(net, rate_bp)
         net_total += net
         vat_total += vat
-        on_hand = erp_on_hand(item["sku"])
+        on_hand = stock_of(item["sku"], fresh_stock)["onHand"]
         priced.append(
             {
                 "sku": item["sku"],
@@ -775,8 +803,6 @@ def build_quote(data: dict) -> dict:
                 "netCents": net,
                 "vatCents": vat,
                 "grossCents": net + vat,
-                # Nothing is on the shelf today, so this is informational and
-                # the cart sells made-to-order with the lead time stated.
                 "onHand": on_hand,
                 "leadTime": item.get("leadTime"),
                 "packaging": item.get("packaging"),
@@ -788,6 +814,10 @@ def build_quote(data: dict) -> dict:
         blockers.append("vat-undetermined")
     if treatment.get("requiresManualReview"):
         blockers.append("manual-review")
+    with connect() as conn:
+        short = out_of_stock(priced, conn)
+    if short:
+        blockers.append("out-of-stock")
 
     # --- shipping --------------------------------------------------------
     # Carriage follows the goods: it is an ancillary cost of the same supply,
@@ -845,6 +875,7 @@ def build_quote(data: dict) -> dict:
         # would not be the total.
         "payable": not blockers,
         "blockers": blockers,
+        "outOfStock": short,
     }
 
 
@@ -918,11 +949,24 @@ def create_order(data: dict, identity: dict | None = None) -> dict:
     if not str(data.get("vatId", "")).strip() and customer.get("vatId"):
         data = {**data, "vatId": customer["vatId"]}
 
-    quote = build_quote(data)
-    if not quote["payable"]:
-        raise Invalid("this cart cannot be ordered online: " + ", ".join(quote["blockers"]))
+    with connect() as conn:
+        placed = conn.execute(
+            "SELECT 1 FROM orders WHERE request_id = ?", (request_id,)
+        ).fetchone()
+    # A repeated request is answered with the order it already made, whatever
+    # has happened to the price or the shelf since.
+    quote = None
+    if not placed:
+        quote = build_quote(data, fresh_stock=True)
+        if not quote["payable"]:
+            raise Invalid("this cart cannot be ordered online: " + ", ".join(quote["blockers"]))
+        # An order binds the buyer to the total they saw, and to no other.
+        agreed = data.get("agreedGrossCents")
+        if agreed is not None and agreed != quote["grossCents"]:
+            raise PriceChanged(quote)
 
     with connect() as conn:
+        conn.execute("BEGIN IMMEDIATE")
         existing = conn.execute(
             "SELECT reference, access_token FROM orders WHERE request_id = ?", (request_id,)
         ).fetchone()
@@ -933,6 +977,9 @@ def create_order(data: dict, identity: dict | None = None) -> dict:
                 "accessToken": existing["access_token"],
                 "replay": True,
             }
+        # Again, now that nobody else can order: the last motor is sold once.
+        if out_of_stock(quote["lines"], conn):
+            raise Invalid("this cart cannot be ordered online: out-of-stock")
 
         reference = _reference()
         token = uuid.uuid4().hex
@@ -1393,10 +1440,13 @@ def record_withdrawal(data: dict) -> dict:
                VALUES (?, ?, ?, ?, ?, ?, ?)""",
             (row["id"], name, email, note or None, statement, 1 if statutory else 0, stamp),
         )
-        conn.execute(
-            "UPDATE orders SET status = 'withdrawn', updated_at = ? WHERE id = ?",
-            (stamp, row["id"]),
-        )
+        # A consumer's declaration ends the contract. A business only asks; the
+        # order stands until somebody has answered (Terms, section 11).
+        if statutory:
+            conn.execute(
+                "UPDATE orders SET status = 'withdrawn', updated_at = ? WHERE id = ?",
+                (stamp, row["id"]),
+            )
         payload = {
             "reference": reference,
             "name": name, "email": email, "note": note,
@@ -1893,6 +1943,9 @@ class ShopHandler(BaseHTTPRequestHandler):
             return
         except Invalid as exc:
             self._send(400, {"error": str(exc)})
+            return
+        except PriceChanged as exc:
+            self._send(409, {"error": str(exc), "quote": exc.quote})
             return
         except PaymentUnavailable:
             self._send(503, {"error": "card payment is not available right now"})

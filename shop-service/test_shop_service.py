@@ -60,8 +60,14 @@ Path(os.environ["SHOP_CATALOGUE_PATH"]).write_text(
 
 import shop_service as svc  # noqa: E402
 
+REAL_ON_HAND = svc.erp_on_hand_strict  # the tests below stand in for it
+
 
 def setUpModule() -> None:
+    # A full shelf unless a test says otherwise; there is no ERP here to ask.
+    shelf = unittest.mock.patch.object(svc, "erp_on_hand_strict", return_value=100000.0)
+    shelf.start()
+    unittest.addModuleCleanup(shelf.stop)
     svc.CATALOGUE = svc.Catalogue(os.environ["SHOP_CATALOGUE_PATH"])
     svc.init_db()
 
@@ -1088,6 +1094,102 @@ class ViesParsing(unittest.TestCase):
             self.assertIsNone(svc.vies.split_vat_id(bad), bad)
 
 
+class WhatIsNotInStockCannotBeBought(unittest.TestCase):
+    """Owner, 2026-12-22. And the buyer is bound to the total they saw."""
+
+    def setUp(self):
+        with svc.connect() as conn:
+            self.held = svc.promised("CIANO14 40_12", conn)
+        svc._stock_cache.clear()
+
+    tearDown = lambda self: svc._stock_cache.clear()  # noqa: E731
+
+    def shelf(self, free):
+        """`free` pieces on top of what the other tests' orders already hold."""
+        value = None if free is None else float(self.held + free)
+        return unittest.mock.patch.object(svc, "erp_on_hand_strict", return_value=value)
+
+    def order(self, quantity=1, **extra):
+        with unittest.mock.patch.object(svc.eurosender, "quote", return_value=[SHIPPING_OPTION]):
+            return svc.create_order({
+                "requestId": f"stock-{svc.uuid.uuid4().hex}",
+                "destinationCountry": "SI",
+                "lines": [{"sku": "CIANO14 40_12", "quantity": quantity}],
+                "customer": dict(CUSTOMER), **extra,
+            })
+
+    def quote(self, quantity=1):
+        with unittest.mock.patch.object(svc.eurosender, "quote", return_value=[SHIPPING_OPTION]):
+            return svc.build_quote({
+                "destinationCountry": "SI",
+                "lines": [{"sku": "CIANO14 40_12", "quantity": quantity}]})
+
+    def test_the_last_motor_is_sold_once(self):
+        with self.shelf(1):
+            self.order()
+            self.assertEqual(self.quote()["blockers"], ["out-of-stock"])
+            with self.assertRaisesRegex(svc.Invalid, "out-of-stock"):
+                self.order()
+
+    def test_more_than_there_is_cannot_be_ordered_even_in_two_lines(self):
+        with self.shelf(3):
+            self.assertTrue(self.quote(3)["payable"])
+            self.assertEqual(self.quote(4)["outOfStock"], ["CIANO14 40_12"])
+            with self.assertRaises(svc.Invalid):
+                self.order(lines=[{"sku": "CIANO14 40_12", "quantity": 2}] * 2)
+
+    def test_an_unknown_shelf_is_not_stock(self):
+        with self.shelf(None):
+            self.assertIn("out-of-stock", self.quote()["blockers"])
+
+    def test_a_withdrawn_order_gives_its_motor_back(self):
+        with self.shelf(1):
+            made = self.order()
+            svc.record_withdrawal({
+                "reference": made["reference"], "token": made["accessToken"],
+                "name": "Buyer", "email": "buyer@example.com", "confirm": True})
+            self.assertTrue(self.quote()["payable"])
+
+    def test_two_buyers_at_once_get_one_motor(self):
+        results = []
+
+        def buy():
+            try:
+                results.append(self.order()["reference"])
+            except svc.Invalid:
+                results.append(None)
+
+        with self.shelf(1), unittest.mock.patch.object(
+            svc.eurosender, "quote", return_value=[SHIPPING_OPTION]
+        ):
+            threads = [svc.threading.Thread(target=buy) for _ in range(6)]
+            [t.start() for t in threads]
+            [t.join() for t in threads]
+        self.assertEqual(sum(r is not None for r in results), 1, results)
+
+    def test_only_the_total_the_buyer_saw_is_ordered(self):
+        with self.shelf(5):
+            total = self.quote()["grossCents"]
+            with self.assertRaises(svc.PriceChanged) as caught:
+                self.order(agreedGrossCents=total - 1)
+            self.assertEqual(caught.exception.quote["grossCents"], total)
+            self.assertIn("reference", self.order(agreedGrossCents=total))
+
+    def test_a_business_request_does_not_end_the_contract(self):
+        with self.shelf(1):
+            made = self.order(customerType="business")
+            answer = svc.record_withdrawal({
+                "reference": made["reference"], "token": made["accessToken"],
+                "name": "Buyer", "email": "buyer@example.com", "confirm": True})
+            order = svc.get_order(made["reference"], made["accessToken"])
+            self.assertFalse(answer["statutory"])
+            self.assertEqual(order["status"], "awaiting_payment")
+            self.assertFalse(self.quote()["payable"])  # the motor stays reserved
+        subject, text, _ = svc.documents.withdrawal_receipt(order, answer)
+        self.assertIn("Request to cancel", subject)
+        self.assertIn("does not end the contract", text)
+        self.assertNotIn("Nothing further is required", text)
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
 
@@ -1494,7 +1596,7 @@ class StockView(unittest.TestCase):
                     svc, "erp_call",
                     return_value=[{"sku": "CIANO14 40_12", field: 3}],
                 ):
-                    self.assertEqual(svc.erp_on_hand("CIANO14 40_12"), 3.0)
+                    self.assertEqual(REAL_ON_HAND("CIANO14 40_12"), 3.0)
 
     def test_stock_is_cached(self):
         svc._stock_cache.clear()

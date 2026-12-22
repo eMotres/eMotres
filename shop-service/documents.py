@@ -134,10 +134,13 @@ T = {
             "received it. Nothing further is required from you to withdraw."
         ),
         "wd_business": (
-            "Your order was placed as a business. The statutory right of "
-            "withdrawal applies to consumers, so we are treating this as a "
-            "request to cancel and will reply personally."
+            "This confirms that we received your request to cancel the order. "
+            "Your order was placed as a business; the right to withdraw without "
+            "a reason applies to consumers. The request alone does not end the "
+            "contract: we will reply in writing whether we can cancel it."
         ),
+        "wd_business_subject": "Request to cancel received — order",
+        "wd_business_greeting": "We have received your request to cancel.",
         "wd_submitted": "Received on",
         # The consumer's own declaration. Art. 138.a(4) makes us repeat it back
         # to them, so it has to be in a language they can read.
@@ -228,9 +231,11 @@ T = {
             "您无需再做任何事情，撤约即已生效。"
         ),
         "wd_business": (
-            "此订单以企业身份下达。法定撤约权适用于消费者，因此我们将其视为取消订单的请求，"
-            "并会专人回复您。"
+            "兹确认我们已收到您取消订单的请求。此订单以企业身份下达，而无理由撤约权仅适用于消费者。"
+            "仅提出请求并不终止合同：我们将以书面形式答复是否可以取消。"
         ),
+        "wd_business_subject": "已收到取消请求 —— 订单",
+        "wd_business_greeting": "我们已收到您的取消请求。",
         "wd_submitted": "收到时间",
         "wd_decl": (
             "本人特此通知，本人撤销关于以下货物的买卖合同：{items}。"
@@ -507,11 +512,14 @@ def withdrawal_receipt(
     statement = withdrawal.get("statement", "")
     statutory = withdrawal.get("statutory", True)
 
-    paragraphs = [t["wd_body"]] if statutory else [t["wd_body"], t["wd_business"]]
+    # A business has asked, not withdrawn: its receipt must not say otherwise.
+    paragraphs = [t["wd_body"] if statutory else t["wd_business"]]
+    greeting = t["wd_greeting"] if statutory else t["wd_business_greeting"]
+    subject = t["wd_subject"] if statutory else t["wd_business_subject"]
 
     text = "\n".join(
         [
-            t["wd_greeting"], "",
+            greeting, "",
             *[p for para in paragraphs for p in (para, "")],
             f"{t['reference']}: {ref}",
             f"{t['wd_submitted']}: {submitted}",
@@ -532,7 +540,7 @@ def withdrawal_receipt(
     ) if statutory else ""
     html_body = f"""<!DOCTYPE html><html><meta charset="utf-8">
 <body style="font:14px/1.6 -apple-system,'Segoe UI',system-ui,sans-serif;color:#111">
-<p><strong>{_esc(t['wd_greeting'])}</strong></p>
+<p><strong>{_esc(greeting)}</strong></p>
 {extra}
 <p>{_esc(t['reference'])}: <strong>{_esc(ref)}</strong><br>
 {_esc(t['wd_submitted'])}: <strong>{_esc(submitted)}</strong></p>
@@ -542,7 +550,7 @@ def withdrawal_receipt(
 {next_block}
 <p style="color:#666;font-size:12px">{_esc(t['confirm_sign'])}</p>
 </body></html>"""
-    return f"{t['wd_subject']} {ref}", text, html_body
+    return f"{subject} {ref}", text, html_body
 
 
 def service_name(code: str | None, lang: str = "en") -> str:
