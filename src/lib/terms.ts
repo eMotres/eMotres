@@ -11,7 +11,7 @@ import type { Locale } from '../i18n/locales';
 
 export const TERMS_VERSION = '3.0';
 /** The day this version goes live. */
-export const TERMS_DATE = '2026-12-23';
+export const TERMS_DATE = '2026-12-22';
 
 const DATE_LOCALE: Record<Locale, string> = { en: 'en-GB', sl: 'sl-SI', zh: 'zh-CN' };
 
