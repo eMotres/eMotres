@@ -124,7 +124,7 @@ export interface OrderView {
   payment: {
     /** The service decides: cards are on, the order is unpaid and still valid. */
     canPayByCard: boolean;
-    state: 'pending' | 'processing' | 'authorised' | 'completed' | 'cancelled' | 'failed' | null;
+    state: 'pending' | 'processing' | 'authorised' | 'completed' | 'cancelled' | 'failed' | 'mismatch' | null;
     paidAt: string | null;
   };
   /** Parcels as the ERP reports them; empty until one is booked. */

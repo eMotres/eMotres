@@ -1270,8 +1270,17 @@ class CardPayments(unittest.TestCase):
                 ref, token = self.order(f"req-pay-004-{i}")
                 svc.start_payment(ref, token)
                 self.finish(**wrong)
-                self.assertEqual(svc.get_order(ref, token)["status"], "awaiting_payment")
-                self.assertEqual(self.events(ref, "order.paid"), [])
+                order = svc.get_order(ref, token)
+                self.assertEqual(order["status"], "awaiting_payment")
+                self.assertFalse(order["payment"]["canPayByCard"])
+                with self.assertRaises(svc.Invalid):
+                    svc.start_payment(ref, token)
+                # The ERP hears what really arrived; the customer gets no receipt.
+                event, = self.events(ref, "order.paid")
+                self.assertEqual(event["amountCents"],
+                                 wrong.get("amountCents", order["grossCents"]))
+                self.assertEqual(event["currency"], wrong.get("currency", "EUR"))
+                self.assertEqual(self.events(ref, "payment.receipt"), [])
 
     def test_paying_twice_is_refused_even_before_the_poll_noticed(self):
         ref, token = self.order("req-pay-005")
@@ -1310,6 +1319,43 @@ class CardPayments(unittest.TestCase):
         event, = self.events(ref, "order.paid")
         self.assertTrue(event["afterWithdrawal"])
         self.assertEqual(self.events(ref, "payment.receipt"), [])
+
+    def test_what_the_erp_refuses_for_good_is_not_sent_again(self):
+        for code, stays_due in ((422, False), (409, False), (404, True), (500, True)):
+            with self.subTest(code):
+                self.tearDown()      # only this payment is in the outbox
+                ref, token = self.order(f"req-pay-020-{code}")
+                svc.start_payment(ref, token)
+                self.finish()
+
+                def erp(method, path, payload=None):
+                    if path == "/sales-order-payments":
+                        error = svc.ErpError(f"HTTP {code}")
+                        error.status = code
+                        raise error
+                    return {}
+
+                with unittest.mock.patch.object(svc, "erp_call", erp), \
+                        self.assertLogs("shop", "WARNING"):
+                    svc.run_outbox_once()
+                with svc.connect() as conn:
+                    row = conn.execute(
+                        "SELECT attempts, done_at, last_error FROM outbox"
+                        " WHERE kind = 'order.paid' ORDER BY id DESC LIMIT 1").fetchone()
+                self.assertIsNone(row["done_at"])
+                self.assertIn(str(code), row["last_error"])
+                self.assertEqual(row["attempts"] < svc.OUTBOX_MAX_ATTEMPTS, stays_due)
+
+    def test_only_the_production_host_counts_as_live_money(self):
+        for url, expected in (("https://merchant.revolut.com", "live"),
+                              ("https://sandbox-merchant.revolut.com", "sandbox"),
+                              ("http://127.0.0.1:8095", "sandbox")):
+            with unittest.mock.patch.object(svc.revolut, "BASE_URL", url):
+                self.assertEqual(svc.revolut.environment(), expected)
+        ref, token = self.order("req-pay-021")
+        svc.start_payment(ref, token)
+        self.finish()
+        self.assertEqual(self.events(ref, "order.paid")[0]["environment"], "sandbox")
 
     def withdraw(self, ref, token):
         svc.record_withdrawal({"reference": ref, "token": token, "name": "Buyer",

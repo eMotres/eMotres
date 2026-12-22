@@ -48,6 +48,12 @@ def configured() -> bool:
     return bool(SECRET_KEY)
 
 
+def environment() -> str:
+    """"live" only for Revolut's production host; anything else is not money."""
+    host = urllib.parse.urlparse(BASE_URL).hostname
+    return "live" if host == "merchant.revolut.com" else "sandbox"
+
+
 def _call(method: str, path: str, payload: dict | None = None) -> dict:
     if not configured():
         raise RevolutError("REVOLUT_SECRET_KEY is not set")

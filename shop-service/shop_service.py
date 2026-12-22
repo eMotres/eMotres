@@ -72,7 +72,9 @@ OUTBOX_INTERVAL = float(os.environ.get("OUTBOX_INTERVAL", "30"))
 # order was placed it is still worth asking.
 SHIPMENT_INTERVAL = float(os.environ.get("SHIPMENT_INTERVAL", "300"))
 SHIPMENT_WATCH_DAYS = int(os.environ.get("SHIPMENT_WATCH_DAYS", "180"))
-OUTBOX_MAX_ATTEMPTS = int(os.environ.get("OUTBOX_MAX_ATTEMPTS", "12"))
+# With the backoff below this is about twelve days. Twelve attempts were only
+# three and a half hours: an ERP down overnight would have lost the order.
+OUTBOX_MAX_ATTEMPTS = int(os.environ.get("OUTBOX_MAX_ATTEMPTS", "400"))
 # How often to ask Revolut about payments that are still open.
 PAYMENT_INTERVAL = float(os.environ.get("PAYMENT_INTERVAL", "30"))
 
@@ -409,6 +411,8 @@ def now_iso() -> str:
 class ErpError(RuntimeError):
     """Raised when the ERP cannot be reached or refuses the call."""
 
+    status: int | None = None  # the HTTP status, when there was an answer
+
 
 def erp_call(method: str, path: str, payload: dict | None = None) -> dict:
     if not ERP_BASE_URL:
@@ -426,7 +430,9 @@ def erp_call(method: str, path: str, payload: dict | None = None) -> dict:
             raw = resp.read()
     except urllib.error.HTTPError as exc:
         detail = exc.read()[:500].decode("utf-8", "replace")
-        raise ErpError(f"{method} {path} -> HTTP {exc.code}: {detail}") from exc
+        error = ErpError(f"{method} {path} -> HTTP {exc.code}: {detail}")
+        error.status = exc.code
+        raise error from exc
     except (urllib.error.URLError, TimeoutError, OSError) as exc:
         raise ErpError(f"{method} {path} -> {exc}") from exc
     if not raw:
@@ -1041,7 +1047,7 @@ def get_order(reference: str, token: str) -> dict | None:
         # A completed payment outranks any later attempt.
         payment = conn.execute(
             "SELECT state, paid_at FROM payments WHERE order_id = ?"
-            " ORDER BY state = 'completed' DESC, id DESC LIMIT 1",
+            " ORDER BY state IN ('completed', 'mismatch') DESC, id DESC LIMIT 1",
             (row["id"],),
         ).fetchone()
     customer = json.loads(row["customer"])
@@ -1068,7 +1074,9 @@ def get_order(reference: str, token: str) -> dict | None:
         "vatTreatment": json.loads(row["vat_treatment"]),
         "createdAt": row["created_at"],
         "payment": {
-            "canPayByCard": card_payable(row),
+            # After a payment that did not match, a person sorts it out first.
+            "canPayByCard": card_payable(row)
+                            and not (payment and payment["state"] == "mismatch"),
             "state": payment["state"] if payment else None,
             "paidAt": payment["paid_at"] if payment else None,
         },
@@ -1126,6 +1134,7 @@ def start_payment(reference: str, token: str) -> dict | None:
         if get_order(reference, token) is None:
             return None
         _refresh_open_payment(reference)
+        payable = get_order(reference, token)["payment"]["canPayByCard"]
         with connect() as conn:
             order = conn.execute(
                 "SELECT * FROM orders WHERE reference = ?", (reference,)
@@ -1135,7 +1144,7 @@ def start_payment(reference: str, token: str) -> dict | None:
                 " ORDER BY id DESC LIMIT 1",
                 (order["id"], *revolut.OPEN_STATES),
             ).fetchone()
-        if not card_payable(order):
+        if not payable:
             raise Invalid("this order cannot be paid by card now")
         if still_open:
             return {"checkoutUrl": still_open["checkout_url"]}
@@ -1207,43 +1216,47 @@ def record_payment(provider_id: str, remote: dict) -> None:
                FROM payments p JOIN orders o ON o.id = p.order_id
                WHERE p.provider_id = ?""", (provider_id,)
         ).fetchone()
-        if row is None or row["state"] in revolut.CLOSED_STATES:
+        if row is None or row["state"] not in revolut.OPEN_STATES:
             return
         state = remote["state"]
         if state == "completed" and (
             remote["id"], remote["amountCents"], remote["currency"], remote["reference"]
         ) != (provider_id, row["amount_cents"], row["currency"], row["reference"]):
-            # Money of the wrong size or for something else is a person's job.
+            # Money of the wrong size or for something else is a person's job:
+            # the order is not paid, but the ERP hears that money arrived.
             log.error("order %s: payment %s is completed but does not match the order: "
                       "%s %s for %s. NOT marked paid", row["reference"], provider_id,
                       remote["amountCents"], remote["currency"], remote["reference"])
-            conn.execute("UPDATE payments SET checked_at = ? WHERE id = ?",
-                         (time.time(), row["id"]))
-            return
+            state = "mismatch"
         stamp = now_iso()
         conn.execute(
             "UPDATE payments SET state = ?, checked_at = ?, paid_at = ? WHERE id = ?",
             (state, time.time(), stamp if state == "completed" else None, row["id"]),
         )
-        if state != "completed":
+        if state not in ("completed", "mismatch"):
             return
 
         after_withdrawal = row["status"] in ("withdrawn", "cancelled")
-        if row["status"] == "awaiting_payment":
+        if state == "completed" and row["status"] == "awaiting_payment":
             conn.execute("UPDATE orders SET status = 'paid', updated_at = ? WHERE id = ?",
                          (stamp, row["order_id"]))
         enqueue(conn, row["order_id"], "order.paid", {
             "reference": row["reference"],
             "provider": "revolut",
+            "environment": revolut.environment(),
+            # Revolut's order id: what the shop asks about and what a person
+            # searches for in Revolut Business.
             "providerPaymentId": provider_id,
-            "amountCents": row["amount_cents"],
-            "currency": row["currency"],
+            # What arrived, which is not always what was asked for.
+            "amountCents": remote["amountCents"],
+            "currency": remote["currency"],
             "paidAt": stamp,
             "afterWithdrawal": after_withdrawal,
         }, part=provider_id)
         if after_withdrawal:
             log.error("order %s was paid AFTER it was withdrawn: refund it in Revolut",
                       row["reference"])
+        if after_withdrawal or state == "mismatch":
             return
         customer = json.loads(row["customer"])
         enqueue(conn, row["order_id"], "payment.receipt", {
@@ -1438,6 +1451,10 @@ def send_withdrawal_receipt(payload: dict) -> str | None:
 # --------------------------------------------------------------------------
 
 
+class GiveUp(str):
+    """An error no retry will fix. The event stays in the outbox for a person."""
+
+
 def push_event(row: sqlite3.Row) -> str | None:
     """Send one event to the ERP. Returns an error string, or None on success."""
     payload = json.loads(row["payload"])
@@ -1460,6 +1477,10 @@ def push_event(row: sqlite3.Row) -> str | None:
             log.warning("no ERP mapping for event %s — leaving it queued", row["kind"])
             return f"unmapped event kind {row['kind']}"
     except ErpError as exc:
+        # The ERP's rule for payments: 409 = known id with other content,
+        # 422 = bad body or a sandbox payment. Sending it again changes nothing.
+        if row["kind"] == "order.paid" and exc.status in (409, 422):
+            return GiveUp(exc)
         return str(exc)
     return None
 
@@ -1680,6 +1701,10 @@ def run_outbox_once() -> int:
                 sent += 1
             else:
                 attempts = row["attempts"] + 1
+                if isinstance(error, GiveUp):
+                    attempts = OUTBOX_MAX_ATTEMPTS
+                    log.error("outbox %s refused for good, a person has to look: %s",
+                              row["event_key"], error)
                 # Exponential backoff, capped at an hour.
                 delay = min(3600, 10 * (2 ** min(attempts, 8)))
                 conn.execute(

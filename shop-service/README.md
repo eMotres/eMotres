@@ -343,7 +343,11 @@ set, and pointed at the sandbox unless `REVOLUT_BASE_URL` says otherwise.
    the order page). Only `completed` with the right amount, currency and
    reference makes the order `paid`. Coming back from the page proves nothing.
 4. `order.paid` goes to the ERP (`POST /sales-order-payments`), once per
-   payment, and one mail goes to the customer.
+   payment, marked `environment: live | sandbox`, and one mail goes to the
+   customer. A 409 or 422 from the ERP is not retried: it stays in the outbox
+   with its error for a person.
+5. Money that arrives in the wrong amount or currency does not pay the order.
+   The ERP is told what arrived and the card button goes away.
 
 An order can be paid by card for `PROFORMA_VALID_DAYS`. A withdrawn order has
 its open payment page cancelled; if the money still arrives, the order stays
