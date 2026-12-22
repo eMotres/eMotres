@@ -1,3 +1,4 @@
+import { languageAlternates } from '@/i18n/locales';
 import Link from 'next/link';
 import { Metadata } from 'next';
 
@@ -5,10 +6,7 @@ export const metadata: Metadata = {
   title: '径向与轴向电机技术对比',
   alternates: {
     canonical: '/zh/radial-go-and-axial-motors-technology/',
-    languages: {
-      en: '/radial-go-and-axial-motors-technology/',
-      'zh-CN': '/zh/radial-go-and-axial-motors-technology/',
-    },
+    languages: languageAlternates('/radial-go-and-axial-motors-technology/'),
   },
   description:
     '采用取向硅钢（GO 钢）铁芯的径向电机与轴向电机设计（YASA、Emrax）的技术对比：铁芯材料、绕组、磁系统与效率分析。',

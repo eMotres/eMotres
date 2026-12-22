@@ -1,3 +1,4 @@
+import { languageAlternates } from '@/i18n/locales';
 import Link from 'next/link';
 import { Metadata } from 'next';
 
@@ -5,10 +6,7 @@ export const metadata: Metadata = {
   title: '切向磁体内转子电机 vs 径向磁体外转子电机',
   alternates: {
     canonical: '/zh/inrunner-motor-with-tangential-magnets-polarization-vs-outrunner-with-radial-magnets-polarization/',
-    languages: {
-      en: '/inrunner-motor-with-tangential-magnets-polarization-vs-outrunner-with-radial-magnets-polarization/',
-      'zh-CN': '/zh/inrunner-motor-with-tangential-magnets-polarization-vs-outrunner-with-radial-magnets-polarization/',
-    },
+    languages: languageAlternates('/inrunner-motor-with-tangential-magnets-polarization-vs-outrunner-with-radial-magnets-polarization/'),
   },
   description:
     '切向磁化内转子电机与径向磁化外转子电机的技术分析对比：仿真结果、扭矩方程与性能数据。',

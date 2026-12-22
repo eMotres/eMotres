@@ -1,11 +1,13 @@
 'use client';
+import { localePath } from '@/i18n/locales';
+
 
 import Link from 'next/link';
 import type { Locale } from '@/i18n/dictionaries';
 import { useCart } from '@/lib/cart';
 import { SHOP_ONLINE } from '@/lib/store';
 
-const label = { en: 'Cart', zh: '购物车' } as const;
+const label = { en: 'Cart', sl: 'Košarica', zh: '购物车' } as const;
 
 /**
  * Header cart link. Absent entirely while the shop is off, so the site looks
@@ -26,7 +28,7 @@ export default function CartLink({
 
   return (
     <Link
-      href={locale === 'zh' ? '/zh/cart/' : '/cart/'}
+      href={localePath('/cart/', locale)}
       onClick={onNavigate}
       className={`relative inline-flex items-center gap-2 text-sm font-medium text-text-secondary hover:text-text-primary transition-colors ${className}`}
       aria-label={label[locale]}

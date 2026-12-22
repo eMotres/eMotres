@@ -1,3 +1,4 @@
+import { languageAlternates } from '@/i18n/locales';
 import Link from "next/link";
 import { Metadata } from 'next';
 import { productPriceZh } from '@/lib/products.zh';
@@ -7,7 +8,7 @@ export const metadata: Metadata = {
   title: '高性能无人机与航空电机',
   description:
     'eMotres CIANO 电机——专利 AeroStator Core™ 技术，市场领先的扭矩密度。IP65 密封、扁平铜线绕组、拓扑优化定子轭，专为无人机、UAV、航空与机器人打造。',
-  alternates: { canonical: '/zh/', languages: { en: '/', 'zh-CN': '/zh/' } },
+  alternates: { canonical: '/zh/', languages: languageAlternates('/') },
   openGraph: {
     type: 'website',
     siteName: 'eMotres',

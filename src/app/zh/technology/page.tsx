@@ -1,3 +1,4 @@
+import { languageAlternates } from '@/i18n/locales';
 import Link from 'next/link';
 import { Metadata } from 'next';
 
@@ -5,7 +6,7 @@ export const metadata: Metadata = {
   title: 'AeroStator Core™ — 专利电机技术',
   alternates: {
     canonical: '/zh/technology/',
-    languages: { en: '/technology/', 'zh-CN': '/zh/technology/' },
+    languages: languageAlternates('/technology/'),
   },
   description:
     'AeroStator Core™ 将切向磁化、扁平铜线、最短路径散热、简化绕组、单片箔线圈和陶瓷绝缘集成于一体，打造当前可量产的最高扭矩密度电机——并提供 IP65 密封和跨多个司法管辖区的专利组合。',

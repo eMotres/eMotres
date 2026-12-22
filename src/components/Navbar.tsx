@@ -1,4 +1,6 @@
 'use client';
+import { localePath, sourcePath } from '@/i18n/locales';
+
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
@@ -7,13 +9,13 @@ import { ui, localeFromPathname } from '@/i18n/dictionaries';
 import CartLink from '@/components/CartLink';
 import LanguageSwitcher from '@/components/LanguageSwitcher';
 
-const navLinks: { href: string; key: keyof typeof ui.en.nav; zh: boolean }[] = [
-  { href: '/shop/', key: 'shop', zh: true },
-  { href: '/technology/', key: 'technology', zh: true },
-  { href: '/motor-development-services/', key: 'services', zh: true },
-  { href: '/news/', key: 'news', zh: true },
-  { href: '/blog/', key: 'blog', zh: true },
-  { href: '/faq/', key: 'faq', zh: true },
+const navLinks: { href: string; key: keyof typeof ui.en.nav }[] = [
+  { href: '/shop/', key: 'shop' },
+  { href: '/technology/', key: 'technology' },
+  { href: '/motor-development-services/', key: 'services' },
+  { href: '/news/', key: 'news' },
+  { href: '/blog/', key: 'blog' },
+  { href: '/faq/', key: 'faq' },
 ];
 
 const Navbar = () => {
@@ -22,20 +24,19 @@ const Navbar = () => {
   const pathname = usePathname();
   const locale = localeFromPathname(pathname || '/');
   const t = ui[locale];
-  const home = locale === 'zh' ? '/zh/' : '/';
-  // On /zh, link to the Chinese pages. `zh: false` hides an entry that has no Chinese version.
+  const home = localePath('/', locale);
+  // Every navigation entry has a page in each supported locale.
   const links = navLinks
-    .filter(l => locale === 'en' || l.zh)
-    .map(l => ({ ...l, url: locale === 'zh' ? `/zh${l.href}` : l.href }));
-  const contactHref = locale === 'zh' ? '/zh/contact-us/' : '/contact-us/';
-  const quoteHref = locale === 'zh' ? '/zh/get-a-quote/' : '/get-a-quote/';
+    .map(l => ({ ...l, url: localePath(l.href, locale) }));
+  const contactHref = localePath('/contact-us/', locale);
+  const quoteHref = localePath('/get-a-quote/', locale);
 
   // Product pages carry their own call to action and, once the shop is live,
   // a cart — so the header's quote button is dropped there to leave one clear
   // next step (owner, 2026-12-21). It stays everywhere else, the /shop listing
   // included. trailingSlash is on, hence the trimming.
   const path = (pathname || '/').replace(/\/+$/, '');
-  const isProductPage = /^(?:\/zh)?\/shop\/[^/]+$/.test(path);
+  const isProductPage = /^\/shop\/[^/]+$/.test(sourcePath(path));
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8);
@@ -93,7 +94,7 @@ const Navbar = () => {
           <button
             onClick={() => setIsOpen(!isOpen)}
             type="button"
-            aria-label="Toggle menu"
+            aria-label={locale === 'sl' ? 'Odpri ali zapri meni' : 'Toggle menu'}
             aria-expanded={isOpen}
             className="md:hidden p-2 rounded-md text-text-secondary hover:text-text-primary hover:bg-surface-secondary transition-colors"
           >

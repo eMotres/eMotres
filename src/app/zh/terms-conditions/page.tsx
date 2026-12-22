@@ -1,10 +1,11 @@
+import { languageAlternates } from '@/i18n/locales';
 import { Metadata } from 'next';
 
 export const metadata: Metadata = {
   title: '条款与条件',
   alternates: {
     canonical: '/zh/terms-conditions/',
-    languages: { en: '/terms-conditions/', 'zh-CN': '/zh/terms-conditions/' },
+    languages: languageAlternates('/terms-conditions/'),
   },
   description: '向 MOTRES D.O.O.（eMotres）采购电机的条款与条件。',
 };

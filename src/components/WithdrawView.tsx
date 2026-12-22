@@ -1,4 +1,6 @@
 'use client';
+import { localePath } from '@/i18n/locales';
+
 
 /**
  * The withdrawal function required by ZVPot-1 art. 138.a for contracts
@@ -27,6 +29,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import type { Locale } from '@/i18n/dictionaries';
 import { submitWithdrawal, ShopApiError, type WithdrawalReceipt } from '@/lib/shopApi';
+import { withdrawalStatement } from '@/lib/shopText';
 import { tokenFor } from '@/lib/orders';
 
 const t = {
@@ -56,6 +59,32 @@ const t = {
     offline: 'The shop cannot be reached right now. Your right is not affected — send the same thing to sales@emotres.com and the date of your e-mail counts.',
     policy: 'Full returns and withdrawal policy',
   },
+  sl: {
+  "reference": "Številka naročila",
+  "referenceHint": "Na potrditvi naročila, na primer EM-261221-6A68AA.",
+  "name": "Vaše ime",
+  "email": "Vaša e-pošta",
+  "emailHint": "Naslov, s katerim ste oddali naročilo. Nanj pošljemo potrdilo o prejemu.",
+  "note": "Želite še kaj dodati (neobvezno)",
+  "notePlaceholder": "Ni obvezno. Razloga vam ni treba navesti.",
+  "submit": "kliknite tukaj za odstop od pogodbe",
+  "reviewTitle": "Preverite in nato potrdite",
+  "reviewLead": "To bomo evidentirali kot vaše obvestilo o odstopu od pogodbe. Dokler ne potrdite, ne pošljemo ničesar.",
+  "confirm": "potrdi odstop od pogodbe",
+  "back": "Spremeni podatke",
+  "sending": "Pošiljanje …",
+  "doneTitle": "Vaš odstop od pogodbe je evidentiran",
+  "doneLead": "Prejeli smo ga ob spodaj navedenem času. Enako potrdilo pošiljamo na vaš e-poštni naslov; shranite ga kot dokazilo o pravočasnem odstopu.",
+  "received": "Prejeto",
+  "submitted": "Kaj ste oddali",
+  "nextTitle": "Kaj sledi",
+  "nextConsumer": "Če motor še ni odposlan, ustavimo odpremo. Če je že odposlan, ga vrnite v 14 dneh od danes — stroške vračila krijete vi. Plačilo vam vrnemo v 14 dneh od danes z enakim plačilnim sredstvom, pri čemer lahko vračilo zadržimo do prejema motorja ali dokazila, da ste ga poslali nazaj. Stroške dostave povrnemo po naši standardni tarifi; če ste izbrali hitrejšo dostavo, razlike ne povrnemo.",
+  "businessTitle": "Kaj morate vedeti",
+  "businessBody": "To naročilo ste oddali kot podjetje. Pravica do odstopa v 14 dneh je pravica potrošnika, zato tukaj ne velja. Vašo zahtevo za preklic smo evidentirali in vam bomo odgovorili osebno — v praksi ustavimo vse, kar še ni odposlano.",
+  "errorTitle": "Tega nismo mogli evidentirati",
+  "offline": "Trgovina trenutno ni dosegljiva. To ne vpliva na vašo pravico — enako izjavo pošljite na sales@emotres.com; upošteva se datum vašega e-poštnega sporočila.",
+  "policy": "Celotna pravila o vračilu in odstopu od pogodbe"
+},
   zh: {
     reference: '订单编号',
     referenceHint: '见您的订单确认，形如 EM-261221-6A68AA。',
@@ -93,7 +122,7 @@ const field =
 export default function WithdrawView({ locale = 'en' }: { locale?: Locale }) {
   const s = t[locale];
   const params = useSearchParams();
-  const policyHref = locale === 'zh' ? '/zh/delivery-returns/' : '/delivery-returns/';
+  const policyHref = localePath('/delivery-returns/', locale);
 
   const [reference, setReference] = useState('');
   const [name, setName] = useState('');
@@ -132,7 +161,15 @@ export default function WithdrawView({ locale = 'en' }: { locale?: Locale }) {
       setStep('done');
     } catch (err) {
       const e = err as ShopApiError;
-      setError(e.status === 0 ? s.offline : e.message);
+      const errors: Record<string, string> = {
+        'an order reference is required': 'Vnesite številko naročila.',
+        'a name is required': 'Vnesite ime.',
+        'a valid email is required': 'Vnesite veljaven e-poštni naslov.',
+        'the withdrawal has to be confirmed': 'Odstop od pogodbe morate potrditi.',
+        'no order with that reference': 'Naročilo s to številko ne obstaja.',
+        'we could not match this to the order — use the link in your order confirmation, or write to sales@emotres.com': 'Podatkov nismo mogli povezati z naročilom — uporabite povezavo v potrditvi naročila ali pišite na sales@emotres.com',
+      };
+      setError(e.status === 0 ? s.offline : locale === 'sl' ? (errors[e.message] ?? s.offline) : e.message);
       setStep('form');
     } finally {
       setBusy(false);
@@ -155,7 +192,7 @@ export default function WithdrawView({ locale = 'en' }: { locale?: Locale }) {
           <dd className="text-text-secondary mb-3">{when}</dd>
           <dt className="font-semibold text-text-primary">{s.submitted}</dt>
           <dd className="text-text-secondary bg-surface-secondary border-l-4 border-gray-300 p-3 mt-1">
-            {receipt.statement}
+            {withdrawalStatement(receipt.statement, locale)}
           </dd>
         </dl>
 

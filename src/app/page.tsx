@@ -1,3 +1,4 @@
+import { languageAlternates } from '@/i18n/locales';
 import QuoteForm from "@/components/QuoteForm";
 import Link from "next/link";
 import { Metadata } from 'next';
@@ -5,7 +6,7 @@ import { Metadata } from 'next';
 export const metadata: Metadata = {
   title: 'High-Performance Electric Motors for Drones & Aviation | eMotres',
   description: 'eMotres CIANO motors — patented AeroStator Core technology. Highest torque density on the market. IP65 sealed, rectangular copper windings, topology-optimized stator yoke. Built for drones, UAVs, aviation and robotics.',
-  alternates: { canonical: '/', languages: { en: '/', 'zh-CN': '/zh/' } },
+  alternates: { canonical: '/', languages: languageAlternates('/') },
   openGraph: {
     type: 'website',
     siteName: 'eMotres',

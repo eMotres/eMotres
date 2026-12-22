@@ -1,4 +1,6 @@
 'use client';
+import { localePath, localeInfo } from '@/i18n/locales';
+
 
 import React from 'react';
 import Link from 'next/link';
@@ -8,21 +10,21 @@ import CookieSettingsButton from '@/components/CookieSettingsButton';
 
 // en href is the original; zh href points to the equivalent Chinese page.
 const companyLinks = [
-  { en: '/motor-development-services', zh: '/zh/motor-development-services', key: 'service' },
-  { en: '/technology', zh: '/zh/technology', key: 'technology' },
-  { en: '/contact-us', zh: '/zh/contact-us', key: 'contacts' },
+  { en: '/motor-development-services', key: 'service' },
+  { en: '/technology', key: 'technology' },
+  { en: '/contact-us', key: 'contacts' },
 ] as const;
 
 const supportLinks = [
-  { en: '/faq', zh: '/zh/faq', key: 'faq' },
-  { en: '/get-a-quote', zh: '/zh/get-a-quote', key: 'getQuote' },
-  { en: '/terms-conditions', zh: '/zh/terms-conditions', key: 'terms' },
-  { en: '/delivery-returns', zh: '/zh/delivery-returns', key: 'delivery' },
+  { en: '/faq', key: 'faq' },
+  { en: '/get-a-quote', key: 'getQuote' },
+  { en: '/terms-conditions', key: 'terms' },
+  { en: '/delivery-returns', key: 'delivery' },
   // ZVPot-1 art. 138.a: the withdrawal function has to be permanently
   // available throughout the withdrawal period, plainly labelled, and
   // somewhere visible. The footer is on every page of the site.
-  { en: '/withdraw', zh: '/zh/withdraw', key: 'withdraw' },
-  { en: '/privacy-policy', zh: '/zh/privacy-policy', key: 'privacy' },
+  { en: '/withdraw', key: 'withdraw' },
+  { en: '/privacy-policy', key: 'privacy' },
 ] as const;
 
 const Footer = () => {
@@ -30,7 +32,7 @@ const Footer = () => {
   const pathname = usePathname();
   const locale = localeFromPathname(pathname || '/');
   const t = ui[locale].footer;
-  const home = locale === 'zh' ? '/zh' : '/';
+  const home = localeInfo(locale).prefix || '/';
 
   return (
     <footer className="bg-gray-900 text-gray-300 py-16">
@@ -39,13 +41,13 @@ const Footer = () => {
           <div>
             <Link href={home} className="text-2xl font-bold text-white mb-4 inline-block">eMotres</Link>
             <p className="text-sm leading-relaxed mb-4">
-              MOTRES D.O.O<br />
+              {locale === 'sl' ? 'MOTRES d.o.o.' : 'MOTRES D.O.O'}<br />
               {t.regNo}7255691000<br />
               {t.vat}SI22399933
             </p>
             <p className="text-sm leading-relaxed mb-4">
-              Kotnikova 34<br />
-              Ljubljana 1000, Slovenia
+              {locale === 'sl' ? 'Kotnikova ulica 34' : 'Kotnikova 34'}<br />
+              {locale === 'sl' ? '1000 Ljubljana, Slovenija' : 'Ljubljana 1000, Slovenia'}
             </p>
             <p className="text-sm">
               <a href="mailto:sales@emotres.com" className="hover:text-white transition-colors">
@@ -59,7 +61,7 @@ const Footer = () => {
             <ul className="space-y-2 text-sm">
               {companyLinks.map(link => (
                 <li key={link.key}>
-                  <Link href={locale === 'zh' ? link.zh : link.en} className="hover:text-white transition-colors">
+                  <Link href={localePath(link.en, locale)} className="hover:text-white transition-colors">
                     {t[link.key]}
                   </Link>
                 </li>
@@ -72,7 +74,7 @@ const Footer = () => {
             <ul className="space-y-2 text-sm">
               {supportLinks.map(link => (
                 <li key={link.key}>
-                  <Link href={locale === 'zh' ? link.zh : link.en} className="hover:text-white transition-colors">
+                  <Link href={localePath(link.en, locale)} className="hover:text-white transition-colors">
                     {t[link.key]}
                   </Link>
                 </li>
@@ -103,7 +105,7 @@ const Footer = () => {
           <p>
             {locale === 'zh'
               ? `版权所有 © ${year} eMotres。${t.rights}`
-              : `Copyright © ${year} eMotres. ${t.rights}`}
+              : locale === 'sl' ? `Avtorske pravice © ${year} eMotres. ${t.rights}` : `Copyright © ${year} eMotres. ${t.rights}`}
           </p>
         </div>
       </div>

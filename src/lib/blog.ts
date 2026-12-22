@@ -1,3 +1,5 @@
+import type { Locale } from '@/i18n/locales';
+import { localePath } from '@/i18n/locales';
 export interface BlogPostData {
     imageUrl: string;
     category: string;
@@ -54,10 +56,12 @@ const zhPosts: BlogPostData[] = [
     },
 ];
 
-export type BlogLocale = 'en' | 'zh';
+const slText = [["Primerjava","Motor z notranjim rotorjem in tangencialnim magnetenjem v primerjavi z motorjem z zunanjim rotorjem in radialnim magnetenjem","Enačba navora pri sinhronskem motorju ali generatorju je premosorazmerna jakosti statorskega polja, jakosti rotorskega polja in sinusu kota med njima ..."],["Primerjava","Tehnologija radialnih motorjev GO in aksialnih motorjev","Premoč aksialnega elektromotorja se močno promovira. Odločili smo se primerjati radialni motor z orientirano elektropločevino GO in aksialni motor ..."],["Tehnologija","Patentirana tehnologija motorjev","Tangencialno magnetenje, orientirana elektropločevina, pravokotna bakrena žica, zatesnitev IP65 in visokoučinkovito hlajenje — pet tehnologij v vsakem motorju eMotres ..."]];
+const slPosts: BlogPostData[] = posts.map((post,i)=>({...post,category:slText[i][0],title:slText[i][1],excerpt:slText[i][2],postUrl:localePath(post.postUrl,'sl')}));
+export type BlogLocale = Locale;
 
 function postsFor(locale: BlogLocale): BlogPostData[] {
-    return locale === 'zh' ? zhPosts : posts;
+    return { en: posts, sl: slPosts, zh: zhPosts }[locale];
 }
 
 export function getPosts(category?: string, locale: BlogLocale = 'en'): BlogPostData[] {

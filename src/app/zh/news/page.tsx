@@ -1,10 +1,11 @@
+import { languageAlternates } from '@/i18n/locales';
 import { Metadata } from 'next';
 
 export const metadata: Metadata = {
   title: '新闻',
   alternates: {
     canonical: '/zh/news/',
-    languages: { en: '/news/', 'zh-CN': '/zh/news/' },
+    languages: languageAlternates('/news/'),
   },
   description:
     'eMotres 最新动态 —— AeroStator Core™ 测试结果、里程碑与公告：CIANO14 40_12 和 CIANO42 150_30 台架测试、与 T-Motor 的效率对比，以及持续功率纪录。',

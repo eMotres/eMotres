@@ -1,3 +1,4 @@
+import { languageAlternates } from '@/i18n/locales';
 import Link from 'next/link';
 import { Metadata } from 'next';
 
@@ -5,10 +6,7 @@ export const metadata: Metadata = {
   title: 'Radial and Axial Motor Technology Comparison',
   alternates: {
     canonical: '/radial-go-and-axial-motors-technology/',
-    languages: {
-      en: '/radial-go-and-axial-motors-technology/',
-      'zh-CN': '/zh/radial-go-and-axial-motors-technology/',
-    },
+    languages: languageAlternates('/radial-go-and-axial-motors-technology/'),
   },
   description: 'Technical comparison of radial motors with Grain Oriented (GO) steel cores vs axial motor designs (YASA, Emrax). Analysis of core material, winding, magnetic systems and efficiency.',
 };
@@ -61,7 +59,7 @@ export default function RadialGoAxialPage() {
 
           <h2 className="text-2xl font-bold mt-12 mb-4 text-text-primary">Winding Configuration</h2>
           <p className="text-text-secondary leading-relaxed mb-6">
-            Axial motors present greater design complexity for coil fixing. YASA uses a plastic-top fixture, while Emrax employs an aluminum tube approach — which <em>"significantly reduces the fill factor and increases eddy current losses."</em>
+            Axial motors present greater design complexity for coil fixing. YASA uses a plastic-top fixture, while Emrax employs an aluminum tube approach — which <em>&quot;significantly reduces the fill factor and increases eddy current losses.&quot;</em>
           </p>
           <p className="text-text-secondary leading-relaxed mb-6">
             In axial designs, the whole wire participates in torque creation. However, the constraints of the axial geometry limit practical fill factor improvements. In radial inrunner designs with slot winding, eMotres uses <strong>rectangular copper wire</strong> to maximize fill factor and minimize resistance losses.

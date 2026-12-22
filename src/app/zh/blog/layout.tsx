@@ -1,3 +1,4 @@
+import { languageAlternates } from '@/i18n/locales';
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
@@ -6,7 +7,7 @@ export const metadata: Metadata = {
     '关于电机设计的技术文章——AeroStator Core™ 架构、切向磁化、扁平铜线绕组、散热与扭矩密度。',
   alternates: {
     canonical: '/zh/blog/',
-    languages: { en: '/blog/', 'zh-CN': '/zh/blog/' },
+    languages: languageAlternates('/blog/'),
   },
 };
 

@@ -1,10 +1,13 @@
 'use client';
+import { localePath } from '@/i18n/locales';
+
 
 import Image from 'next/image';
 import Link from 'next/link';
 import type { Locale } from '@/i18n/dictionaries';
 import { useCart } from '@/lib/cart';
 import { getProductBySku } from '@/lib/products';
+import { productTitleSl } from '@/lib/products.sl';
 import { productTitleZh } from '@/lib/products.zh';
 import { catalogPrices, formatEur } from '@/lib/pricing';
 
@@ -23,6 +26,20 @@ const t = {
     unknownNote: 'It has been removed from the catalogue since you added it. Remove it to continue.',
     leadTime: 'Lead time',
   },
+  sl: {
+  "title": "Vaša košarica",
+  "empty": "Vaša košarica je prazna.",
+  "browse": "Oglejte si motorje",
+  "remove": "Odstrani",
+  "quantity": "Količina",
+  "each": "na kos, brez DDV",
+  "subtotal": "Blago brez DDV",
+  "indicative": "Dostava in veljavni DDV se prištejeta ob zaključku nakupa, ko poznamo naslov za dostavo.",
+  "checkout": "Nadaljujte na zaključek nakupa",
+  "unknown": "Ta izdelek ni več v ponudbi",
+  "unknownNote": "Odkar ste ga dodali, je bil odstranjen iz kataloga. Za nadaljevanje ga odstranite.",
+  "leadTime": "Dobavni rok"
+},
   zh: {
     title: '您的购物车',
     empty: '购物车是空的。',
@@ -42,7 +59,7 @@ const t = {
 export default function CartView({ locale = 'en' }: { locale?: Locale }) {
   const s = t[locale];
   const { items, ready, setQuantity, remove } = useCart();
-  const prefix = locale === 'zh' ? '/zh' : '';
+  const prefix = localePath('', locale);
 
   // Until the cart has been read from localStorage, show nothing rather than
   // "empty": an empty cart and an unread cart look the same and mean opposite
@@ -65,13 +82,12 @@ export default function CartView({ locale = 'en' }: { locale?: Locale }) {
     );
   }
 
-  let subtotalNet = 0;
   const rows = items.map(item => {
     const product = getProductBySku(item.sku);
-    const net = product?.priceNetEur !== undefined ? catalogPrices(product.priceNetEur).netCents : null;
-    if (net !== null) subtotalNet += net * item.quantity;
+    const net = product?.priceNetEur !== undefined ? catalogPrices(product.priceNetEur, locale).netCents : null;
     return { item, product, net };
   });
+  const subtotalNet = rows.reduce((sum, { net, item }) => sum + (net ?? 0) * item.quantity, 0);
 
   return (
     <div className="space-y-4">
@@ -98,7 +114,7 @@ export default function CartView({ locale = 'en' }: { locale?: Locale }) {
                 href={`${prefix}/shop/${product.slug}/`}
                 className="font-semibold text-text-primary hover:text-brand"
               >
-                {locale === 'zh' ? productTitleZh(product.slug, product.title) : product.title}
+                {locale === 'zh' ? productTitleZh(product.slug, product.title) : locale === 'sl' ? productTitleSl(product.slug, product.title) : product.title}
               </Link>
             ) : (
               <p className="font-semibold text-amber-800">{s.unknown}</p>
@@ -109,7 +125,7 @@ export default function CartView({ locale = 'en' }: { locale?: Locale }) {
               <>
                 {net !== null && (
                   <p className="text-sm text-text-secondary mt-1">
-                    {formatEur(net)} {s.each}
+                    {formatEur(net, locale)} {s.each}
                   </p>
                 )}
               </>
@@ -142,7 +158,7 @@ export default function CartView({ locale = 'en' }: { locale?: Locale }) {
 
           {net !== null && (
             <div className="text-right font-bold text-text-primary shrink-0">
-              {formatEur(net * item.quantity)}
+              {formatEur(net * item.quantity, locale)}
             </div>
           )}
         </div>
@@ -151,7 +167,7 @@ export default function CartView({ locale = 'en' }: { locale?: Locale }) {
       <div className="rounded-xl border border-surface-tertiary bg-surface-secondary p-5">
         <div className="flex justify-between items-baseline">
           <span className="text-text-secondary">{s.subtotal}</span>
-          <span className="text-xl font-extrabold text-text-primary">{formatEur(subtotalNet)}</span>
+          <span className="text-xl font-extrabold text-text-primary">{formatEur(subtotalNet, locale)}</span>
         </div>
         <p className="text-xs text-text-secondary mt-2">{s.indicative}</p>
         <Link

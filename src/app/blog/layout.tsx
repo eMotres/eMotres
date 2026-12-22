@@ -1,3 +1,4 @@
+import { languageAlternates } from '@/i18n/locales';
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
@@ -6,7 +7,7 @@ export const metadata: Metadata = {
     'Technical articles on electric motor design — the AeroStator Core™ architecture, tangential magnet polarization, rectangular copper windings, cooling and torque density.',
   alternates: {
     canonical: '/blog/',
-    languages: { en: '/blog/', 'zh-CN': '/zh/blog/' },
+    languages: languageAlternates('/blog/'),
   },
 };
 

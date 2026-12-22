@@ -1,3 +1,4 @@
+import { languageAlternates } from '@/i18n/locales';
 import Link from 'next/link';
 import { Metadata } from 'next';
 
@@ -5,7 +6,7 @@ export const metadata: Metadata = {
   title: 'AeroStator Core™ — Patented Motor Technology',
   alternates: {
     canonical: '/technology/',
-    languages: { en: '/technology/', 'zh-CN': '/zh/technology/' },
+    languages: languageAlternates('/technology/'),
   },
   description:
     'AeroStator Core™ combines tangential magnet polarization, rectangular copper wire, shortest-path cooling, a simplified winding, single-piece foil coils and ceramic insulation into the highest torque-density electric motor available — plus IP65 sealing and a multi-jurisdiction patent portfolio.',

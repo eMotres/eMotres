@@ -1,5 +1,6 @@
 import type { MetadataRoute } from 'next';
 import { products } from '@/lib/products';
+import { localeConfig, localePath, languageAlternates } from '@/i18n/locales';
 import { SITE_URL } from '@/lib/site';
 
 const BASE = SITE_URL;
@@ -60,5 +61,19 @@ export default function sitemap(): MetadataRoute.Sitemap {
     priority: 0.7,
   }));
 
-  return [...staticEntries, ...productEntries, ...productEntriesZh];
+  // Preserve the established EN/ZH entries; new registry locales mirror English.
+  const additionalEntries: MetadataRoute.Sitemap = localeConfig
+    .filter(locale => locale.code !== 'en' && locale.code !== 'zh')
+    .flatMap(locale => [...staticEntries, ...productEntries]
+      .filter(entry => !entry.url.startsWith(BASE + '/zh/') &&
+        !(locale.code === 'sl' && entry.url.endsWith('/terms-conditions/')))
+      .map(entry => ({ ...entry, url: BASE + localePath(entry.url.slice(BASE.length), locale.code) })));
+  return [...staticEntries, ...productEntries, ...productEntriesZh, ...additionalEntries].map(entry => ({
+    ...entry,
+    alternates: {
+      languages: Object.fromEntries(Object.entries(languageAlternates(entry.url.slice(BASE.length)))
+        .filter(([lang]) => lang !== 'sl' || !entry.url.endsWith('/terms-conditions/'))
+        .map(([lang, url]) => [lang, BASE + url])),
+    },
+  }));
 }

@@ -1,3 +1,4 @@
+import { languageAlternates } from '@/i18n/locales';
 import { Metadata } from 'next';
 import Link from 'next/link';
 
@@ -5,7 +6,7 @@ export const metadata: Metadata = {
   title: '配送与退货',
   alternates: {
     canonical: '/zh/delivery-returns/',
-    languages: { en: '/delivery-returns/', 'zh-CN': '/zh/delivery-returns/' },
+    languages: languageAlternates('/delivery-returns/'),
   },
   description: 'eMotres 电机的运输、配送、退货以及 14 天撤约权。',
 };

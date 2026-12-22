@@ -1,3 +1,4 @@
+import { languageAlternates } from '@/i18n/locales';
 import { Suspense } from 'react';
 import { Metadata } from 'next';
 import OrderStatusView from '@/components/OrderStatusView';
@@ -7,7 +8,7 @@ export const metadata: Metadata = {
   description: '您的订单状态。',
   alternates: {
     canonical: '/zh/order/',
-    languages: { en: '/order/', 'zh-CN': '/zh/order/' },
+    languages: languageAlternates('/order/'),
   },
   robots: { index: false, follow: false },
 };

@@ -1,3 +1,4 @@
+import { languageAlternates } from '@/i18n/locales';
 import { Metadata } from 'next';
 import CookieSettingsButton from '@/components/CookieSettingsButton';
 
@@ -5,7 +6,7 @@ export const metadata: Metadata = {
   title: 'Privacy Policy',
   alternates: {
     canonical: '/privacy-policy/',
-    languages: { en: '/privacy-policy/', 'zh-CN': '/zh/privacy-policy/' },
+    languages: languageAlternates('/privacy-policy/'),
   },
   description: 'Privacy Policy of MOTRES D.O.O. — how we collect, use and protect your personal data in accordance with GDPR.',
 };

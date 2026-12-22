@@ -1,3 +1,4 @@
+import { languageAlternates } from '@/i18n/locales';
 import { Metadata } from 'next';
 import CartView from '@/components/CartView';
 
@@ -6,7 +7,7 @@ export const metadata: Metadata = {
   description: '您已选择的电机。',
   alternates: {
     canonical: '/zh/cart/',
-    languages: { en: '/cart/', 'zh-CN': '/zh/cart/' },
+    languages: languageAlternates('/cart/'),
   },
   robots: { index: false, follow: true },
 };

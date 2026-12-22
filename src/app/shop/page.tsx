@@ -1,3 +1,4 @@
+import { languageAlternates } from '@/i18n/locales';
 import React from 'react';
 import ProductCard from '@/components/ProductCard';
 import { products } from '@/lib/products';
@@ -7,7 +8,7 @@ export const metadata: Metadata = {
   title: 'Electric Motors for Drones, UAVs & Aviation',
   alternates: {
     canonical: '/shop/',
-    languages: { en: '/shop/', 'zh-CN': '/zh/shop/' },
+    languages: languageAlternates('/shop/'),
   },
   description: 'Explore our range of high-performance electric motors. We offer both air-cooled and liquid-cooled motors from 5 kW to 170 kW, designed for drones, aviation, and other demanding applications.',
 };

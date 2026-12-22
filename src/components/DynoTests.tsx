@@ -41,6 +41,26 @@ const strings = {
       'System efficiency = shaft power / electric power — measured at the bus, so it includes the controller (motor + ESC), not the motor alone. Thrust efficiency = thrust / electric power. Peak system-efficiency point highlighted.',
     setup: ' Setup:',
   },
+  sl: {
+  "heading": "Rezultati preskusov",
+  "pickTest": "Preskus",
+  "pickChart": "Graf",
+  "hover": " Za prikaz vrednosti posamezne točke pomaknite kazalec na graf.",
+  "throttle": "Plin",
+  "thrust": "Potisk (g)",
+  "torque": "Navor (N·m)",
+  "temp": "Temp. (°C)",
+  "pElec": "P elektr. (W)",
+  "pShaft": "P gredi (W)",
+  "sysEff": "Izkor. sistema (%)",
+  "thrustEff": "Učink. potiska (gf/W)",
+  "chartSysEff": "Izkoristek sistema (%) — motor + krmilnik",
+  "chartThrustEff": "Učinkovitost potiska (gf/W)",
+  "chartTorque": "Navor na gredi (N·m)",
+  "chartPower": "Električna moč (W)",
+  "footnote": "Izkoristek sistema = moč na gredi / električna moč — merjeno na enosmernem vodilu, zato vključuje krmilnik (motor + ESC), ne le motorja. Učinkovitost potiska = potisk / električna moč. Točka najvišjega izkoristka sistema je poudarjena.",
+  "setup": " Postavitev:"
+},
   zh: {
     heading: '测试结果',
     pickTest: '测试',
@@ -215,20 +235,20 @@ export default function DynoTests({ tests, locale = 'en' }: { tests: DynoTest[];
                 return (
                   <tr key={i} className={peak ? 'bg-brand/10' : i % 2 ? 'bg-surface-secondary' : 'bg-surface-primary'}>
                     {hasThrottle && (
-                      <td className="px-3 py-2 text-left font-semibold text-text-primary">{p.throttle}%</td>
+                      <td className="px-3 py-2 text-left font-semibold text-text-primary">{p.throttle}{locale === 'sl' ? ' %' : '%'}</td>
                     )}
-                    <td className="px-3 py-2 text-right text-text-primary first:text-left first:font-semibold">{p.rpm.toLocaleString('en-US')}</td>
-                    <td className="px-3 py-2 text-right text-text-secondary">{p.voltage.toFixed(2)}</td>
-                    <td className="px-3 py-2 text-right text-text-secondary">{p.current.toFixed(2)}</td>
-                    <td className="px-3 py-2 text-right text-text-primary">{p.thrust.toLocaleString('en-US')}</td>
-                    <td className="px-3 py-2 text-right text-text-primary">{p.torque.toFixed(torqueDec)}</td>
+                    <td className="px-3 py-2 text-right text-text-primary first:text-left first:font-semibold">{p.rpm.toLocaleString(locale === 'sl' ? 'sl-SI' : 'en-US')}</td>
+                    <td className="px-3 py-2 text-right text-text-secondary">{p.voltage.toFixed(2).replace('.', locale === 'sl' ? ',' : '.')}</td>
+                    <td className="px-3 py-2 text-right text-text-secondary">{p.current.toFixed(2).replace('.', locale === 'sl' ? ',' : '.')}</td>
+                    <td className="px-3 py-2 text-right text-text-primary">{p.thrust.toLocaleString(locale === 'sl' ? 'sl-SI' : 'en-US')}</td>
+                    <td className="px-3 py-2 text-right text-text-primary">{p.torque.toFixed(torqueDec).replace('.', locale === 'sl' ? ',' : '.')}</td>
                     {hasTemp && (
-                      <td className="px-3 py-2 text-right text-text-secondary">{p.temp != null ? p.temp.toFixed(1) : '—'}</td>
+                      <td className="px-3 py-2 text-right text-text-secondary">{p.temp != null ? p.temp.toFixed(1).replace('.', locale === 'sl' ? ',' : '.') : '—'}</td>
                     )}
-                    <td className="px-3 py-2 text-right text-text-primary">{p.pElec.toFixed(1)}</td>
-                    <td className="px-3 py-2 text-right text-text-secondary">{p.pShaft.toFixed(1)}</td>
-                    <td className="px-3 py-2 text-right font-semibold text-brand">{p.elecEff != null ? p.elecEff.toFixed(1) : '—'}</td>
-                    <td className="px-3 py-2 text-right text-text-primary">{p.sysEff != null ? p.sysEff.toFixed(2) : '—'}</td>
+                    <td className="px-3 py-2 text-right text-text-primary">{p.pElec.toFixed(1).replace('.', locale === 'sl' ? ',' : '.')}</td>
+                    <td className="px-3 py-2 text-right text-text-secondary">{p.pShaft.toFixed(1).replace('.', locale === 'sl' ? ',' : '.')}</td>
+                    <td className="px-3 py-2 text-right font-semibold text-brand">{p.elecEff != null ? p.elecEff.toFixed(1).replace('.', locale === 'sl' ? ',' : '.') : '—'}</td>
+                    <td className="px-3 py-2 text-right text-text-primary">{p.sysEff != null ? p.sysEff.toFixed(2).replace('.', locale === 'sl' ? ',' : '.') : '—'}</td>
                   </tr>
                 );
               })}

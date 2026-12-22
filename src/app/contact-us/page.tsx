@@ -1,3 +1,4 @@
+import { languageAlternates } from '@/i18n/locales';
 import React from 'react';
 import ContactForm from '@/components/ContactForm';
 import { Metadata } from 'next';
@@ -6,7 +7,7 @@ export const metadata: Metadata = {
   title: 'Contact Us',
   alternates: {
     canonical: '/contact-us/',
-    languages: { en: '/contact-us/', 'zh-CN': '/zh/contact-us/' },
+    languages: languageAlternates('/contact-us/'),
   },
   description: 'Get in touch with eMotres for questions about our high-performance electric motors. Find our address in Ljubljana, Slovenia, and contact us via email.',
 };

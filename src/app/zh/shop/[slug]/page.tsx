@@ -1,3 +1,4 @@
+import { languageAlternates } from '@/i18n/locales';
 import { notFound } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -26,7 +27,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     description: product.description,
     alternates: {
       canonical: url,
-      languages: { en: `/shop/${product.slug}/`, 'zh-CN': url },
+      languages: languageAlternates(`/shop/${product.slug}/`),
     },
     openGraph: {
       type: 'website',

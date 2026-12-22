@@ -1,4 +1,6 @@
 'use client';
+import { localePath } from '@/i18n/locales';
+
 
 import { useState } from 'react';
 import Link from 'next/link';
@@ -17,6 +19,15 @@ const t = {
     vatNote: 'The VAT actually charged is decided at checkout from your delivery address.',
     quantity: 'Quantity',
   },
+  sl: {
+  "add": "Dodaj v košarico",
+  "added": "V vaši košarici",
+  "view": "Pojdite v košarico",
+  "inclVat": "z 22 % DDV",
+  "net": "brez DDV, cena za podjetja",
+  "vatNote": "Dejansko obračunani DDV se določi ob zaključku nakupa glede na vaš naslov za dostavo.",
+  "quantity": "Količina"
+},
   zh: {
     add: '加入购物车',
     added: '已在购物车中',
@@ -48,9 +59,9 @@ export default function AddToCart({
 
   if (product.priceNetEur === undefined) return null;
 
-  const prices = catalogPrices(product.priceNetEur);
+  const prices = catalogPrices(product.priceNetEur, locale);
   const inCart = items.find(i => i.sku === product.sku)?.quantity ?? 0;
-  const cartHref = locale === 'zh' ? '/zh/cart/' : '/cart/';
+  const cartHref = localePath('/cart/', locale);
 
   return (
     <div className="rounded-xl border border-surface-tertiary bg-surface-secondary p-5">

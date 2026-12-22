@@ -1,3 +1,4 @@
+import type { Locale } from '../i18n/locales';
 // ─────────────────────────────────────────────────────────────────────────────
 // Price and VAT engine — shop spec v1, §2 and §4.
 //
@@ -185,7 +186,8 @@ export function priceLine(
 }
 
 /** Format cents as a euro string, e.g. 18300 -> "€183.00". */
-export function formatEur(cents: number): string {
+export function formatEur(cents: number, locale: Locale = 'en'): string {
+  if (locale !== 'en' && locale !== 'zh') return new Intl.NumberFormat(locale, { style: 'currency', currency: 'EUR', useGrouping: false }).format(cents / 100);
   const sign = cents < 0 ? '-' : '';
   const abs = Math.abs(cents);
   return `${sign}€${Math.floor(abs / 100)}.${String(abs % 100).padStart(2, '0')}`;
@@ -197,7 +199,7 @@ export function formatEur(cents: number): string {
  * A card price is never a promise that the invoice will be net — the checkout
  * decides that from the delivery address and the VIES result.
  */
-export function catalogPrices(netEuro: number): {
+export function catalogPrices(netEuro: number, locale: Locale = 'en'): {
   gross: string;
   net: string;
   grossCents: number;
@@ -206,8 +208,8 @@ export function catalogPrices(netEuro: number): {
   const netCents = euroToCents(netEuro);
   const grossCents = netCents + vatOf(netCents, SI_STANDARD_VAT_BP);
   return {
-    gross: formatEur(grossCents),
-    net: formatEur(netCents),
+    gross: formatEur(grossCents, locale),
+    net: formatEur(netCents, locale),
     grossCents,
     netCents,
   };

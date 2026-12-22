@@ -1,3 +1,4 @@
+import { languageAlternates } from '@/i18n/locales';
 import React from 'react';
 import QuoteForm from '@/components/QuoteForm';
 import { Metadata } from 'next';
@@ -6,7 +7,7 @@ export const metadata: Metadata = {
   title: '定制电机获取报价',
   alternates: {
     canonical: '/zh/get-a-quote/',
-    languages: { en: '/get-a-quote/', 'zh-CN': '/zh/get-a-quote/' },
+    languages: languageAlternates('/get-a-quote/'),
   },
   description: '为定制电机申请报价。请说明您对持续功率、转速、电压、散热等方面的要求，我们将为您估算大致成本。',
 };

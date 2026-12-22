@@ -1,4 +1,6 @@
 'use client';
+import { localePath } from '@/i18n/locales';
+
 
 import { useState } from 'react';
 import Link from 'next/link';
@@ -24,6 +26,22 @@ const strings = {
     sending: 'Sending…',
     submit: 'Send Request',
   },
+  sl: {
+  "errName": "Vnesite ime",
+  "errEmail": "Vnesite veljaven e-poštni naslov",
+  "errMessage": "Napišite sporočilo",
+  "successTitle": "Zahtevek je prejet!",
+  "successBody": "Okvirne stroške bomo izračunali v 2 delovnih dneh.",
+  "sendAnother": "Pošljite nov zahtevek",
+  "phName": "Ime",
+  "phEmail": "E-pošta",
+  "phMessage": "Pozdravljeni! Če je mogoče, navedite trajno moč, vrtilno hitrost (RPM), napetost itd.",
+  "notice": "MOTRES d.o.o. vaše vnose uporablja za odgovor na vaše sporočilo in zaščito obrazca pred zlorabo. Pravne podlage, roki hrambe in vaše pravice:",
+  "policy": "Politika zasebnosti",
+  "errorBefore": "Prišlo je do napake. Pišite nam neposredno: ",
+  "sending": "Pošiljanje …",
+  "submit": "Pošlji zahtevek"
+},
   zh: {
     errName: '请填写姓名',
     errEmail: '请输入有效的电子邮箱',
@@ -73,7 +91,7 @@ const QuoteForm = ({ locale = 'en' }: { locale?: Locale }) => {
           name: form.name,
           email: form.email,
           message: form.message,
-          locale,
+          locale: locale === 'sl' ? 'en' : locale,
           company,
         }),
       });
@@ -160,7 +178,7 @@ const QuoteForm = ({ locale = 'en' }: { locale?: Locale }) => {
 
       <p className="text-sm text-text-secondary">
         {t.notice}{' '}
-        <Link href={locale === 'zh' ? '/zh/privacy-policy/' : '/privacy-policy/'} className="text-brand underline">
+        <Link href={localePath('/privacy-policy/', locale)} className="text-brand underline">
           {t.policy}
         </Link>
       </p>

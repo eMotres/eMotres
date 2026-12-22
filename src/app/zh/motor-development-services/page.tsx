@@ -1,3 +1,4 @@
+import { languageAlternates } from '@/i18n/locales';
 import React from 'react';
 import Image from 'next/image';
 import { Metadata } from 'next';
@@ -7,10 +8,7 @@ export const metadata: Metadata = {
   description: 'eMotres 提供从概念设计到量产的全方位电机研发服务。我们专注于定制电机和发电机（0.5 kW 至 1 MW），运用先进的电磁、机械和热仿真技术。',
   alternates: {
     canonical: '/zh/motor-development-services/',
-    languages: {
-      en: '/motor-development-services/',
-      'zh-CN': '/zh/motor-development-services/',
-    },
+    languages: languageAlternates('/motor-development-services/'),
   },
 };
 

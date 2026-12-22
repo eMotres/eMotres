@@ -2,41 +2,57 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useId, useRef, useState } from 'react';
+import { languageHref, localeConfig, localeFromPathname, localeInfo } from '@/i18n/locales';
+export { PATHS_WITHOUT_LANGUAGE_TWINS } from '@/i18n/locales';
 
-// Paths that have no counterpart in the other language. Update this list
-// whenever a page is added without a twin.
-//
-// '/_not-found/' is not a page of ours: on the 404 response Next reports it as
-// the pathname instead of the address the visitor actually typed. Without it
-// here, someone who mistypes an English address and then asks for Chinese is
-// sent to /zh/_not-found/ and meets a second 404.
-export const PATHS_WITHOUT_LANGUAGE_TWINS = ['/contact/', '/_not-found/'] as const;
-
-type LanguageSwitcherProps = {
-  className: string;
-  onClick?: () => void;
-};
-
-const withTrailingSlash = (path: string) => (path.endsWith('/') ? path : `${path}/`);
-
-const LanguageSwitcher = ({ className, onClick }: LanguageSwitcherProps) => {
-  const pathname = withTrailingSlash(usePathname() || '/');
-  const isChinese = pathname === '/zh/' || pathname.startsWith('/zh/');
-  const sourcePath = isChinese ? pathname.replace(/^\/zh/, '') || '/' : pathname;
-  const hasTwin = !PATHS_WITHOUT_LANGUAGE_TWINS.includes(sourcePath as typeof PATHS_WITHOUT_LANGUAGE_TWINS[number]);
-  const href = hasTwin
-    ? isChinese
-      ? sourcePath
-      : `/zh${sourcePath}`
-    : isChinese
-      ? '/'
-      : '/zh/';
-
+export default function LanguageSwitcher({ className, onClick }: { className: string; onClick?: () => void }) {
+  const pathname = usePathname() || '/';
+  const current = localeInfo(localeFromPathname(pathname));
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  const button = useRef<HTMLButtonElement>(null);
+  const list = useRef<HTMLUListElement>(null);
+  const focusItem = (index: number) => {
+    const items = list.current?.querySelectorAll('a');
+    items?.[(index + items.length) % items.length]?.focus();
+  };
   return (
-    <Link href={href} onClick={onClick} className={className}>
-      {isChinese ? 'English' : '中文'}
-    </Link>
+    <div className="relative" onBlur={event => {
+      if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+    }} onKeyDown={event => {
+      if (event.key === 'Escape') { setOpen(false); button.current?.focus(); }
+    }}>
+      <button ref={button} type="button" className={className} aria-expanded={open}
+        aria-controls={id} onClick={() => setOpen(!open)} onKeyDown={event => {
+          if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+            event.preventDefault(); setOpen(true);
+            requestAnimationFrame(() => focusItem(event.key === 'ArrowUp' ? -1 : 0));
+          }
+        }}>
+        <span lang={current.htmlLang}>{current.name}</span> <span aria-hidden="true">▾</span>
+      </button>
+      <ul ref={list} id={id} hidden={!open}
+        className="absolute right-0 z-50 mt-2 min-w-36 rounded-lg border border-border bg-surface-primary p-1 shadow-lg"
+        onKeyDown={event => {
+          const items = Array.from(list.current?.querySelectorAll('a') ?? []);
+          const index = items.indexOf(document.activeElement as HTMLAnchorElement);
+          if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
+            event.preventDefault();
+            focusItem(event.key === 'Home' ? 0 : event.key === 'End' ? -1 : index + (event.key === 'ArrowDown' ? 1 : -1));
+          }
+        }}>
+        {localeConfig.map(locale => (
+          <li key={locale.code}>
+            <Link href={languageHref(pathname, locale.code)} lang={locale.htmlLang} hrefLang={locale.htmlLang}
+              aria-current={current.code === locale.code ? 'page' : undefined}
+              className="block rounded px-3 py-2 text-sm text-text-primary hover:bg-surface-secondary focus-visible:outline-2 focus-visible:outline-brand"
+              onClick={() => { setOpen(false); onClick?.(); }}>
+              {locale.name}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
-};
-
-export default LanguageSwitcher;
+}

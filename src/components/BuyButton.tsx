@@ -3,7 +3,7 @@ import type { Locale } from '@/i18n/dictionaries';
 
 // The label keeps its trailing separator so the JSX child structure (and the
 // rendered markup) is unchanged for English.
-const label = { en: 'Buy now — ', zh: '立即购买 —— ' } as const;
+const label = { en: 'Buy now — ', sl: 'Kupite zdaj — ', zh: '立即购买 —— ' } as const;
 
 /**
  * "Buy now" button — links to the product's Stripe Payment Link.

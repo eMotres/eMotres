@@ -14,8 +14,8 @@ type NumKey = {
   [K in keyof DynoPoint]-?: NonNullable<DynoPoint[K]> extends number ? K : never;
 }[keyof DynoPoint];
 
-const fmtFull = (n: number) => Math.round(n).toLocaleString('en-US');
-const fmtAxisRpm = (n: number) => `${(n / 1000).toFixed(1)}k`;
+
+
 
 const strings = {
   en: {
@@ -23,6 +23,7 @@ const strings = {
     xRpm: 'RPM',
     xThrust: (unit: string) => `Thrust (${unit})`,
   },
+  sl: { throttle: (t: number) => `${t} % plina`, xRpm: 'RPM', xThrust: (unit: string) => `Potisk (${unit})` },
   zh: {
     throttle: (t: number) => `油门 ${t}%`,
     xRpm: '转速 (RPM)',
@@ -60,6 +61,8 @@ export default function DynoChart({
   locale?: Locale;
 }) {
   const t = strings[locale];
+  const fmtFull = (n: number) => Math.round(n).toLocaleString(locale === 'sl' ? 'sl-SI' : 'en-US');
+  const fmtAxisRpm = (n: number) => `${(n / 1000).toFixed(1).replace('.', locale === 'sl' ? ',' : '.')}k`;
   const [hover, setHover] = useState<number | null>(null);
 
   // Skip points that have no valid reading for this chart's axes, and points
@@ -83,7 +86,7 @@ export default function DynoChart({
   const sx = (x: number) => pad.l + ((x - xMin) / (xMax - xMin || 1)) * plotW;
   const sy = (y: number) => pad.t + plotH - ((y - yMin) / (yMax - yMin || 1)) * plotH;
 
-  const fmtY = (n: number) => n.toFixed(tickDecimals(yStep, yDecimals));
+  const fmtY = (n: number) => n.toFixed(tickDecimals(yStep, yDecimals)).replace('.', locale === 'sl' ? ',' : '.');
   const fmtAxisX = xAxis === 'rpm' ? fmtAxisRpm : fmtFull;
 
   const line = points
@@ -112,7 +115,7 @@ export default function DynoChart({
     const lines = [
       ...(p.throttle != null ? [t.throttle(p.throttle)] : []),
       `${fmtFull(p[xKey])} ${xUnit}`,
-      `${p[yKey].toFixed(tipDecimals)} ${yUnit}`,
+      `${p[yKey].toFixed(tipDecimals).replace('.', locale === 'sl' ? ',' : '.')} ${yUnit}`,
     ];
     const w = Math.max(...lines.map(visualLength)) * 5.1 + 16;
     const h = 14 + lines.length * 12;

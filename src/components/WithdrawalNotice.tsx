@@ -1,3 +1,4 @@
+import { localePath } from '@/i18n/locales';
 /**
  * The part of the withdrawal page that must be there even with no JavaScript.
  *
@@ -34,6 +35,22 @@ const t = {
     modelDelete: '(*) Delete as appropriate.',
     policy: 'Full returns and withdrawal policy',
   },
+  sl: {
+  "lead": "Če ste kupili kot potrošnik, lahko od pogodbe odstopite v 14 dneh od prejema motorja. Razloga vam ni treba navesti in ni vam treba uporabiti posebnega obrazca — zadostuje vsaka nedvoumna izjava. Najhitrejši način je spodnji obrazec, ki evidentira vaše obvestilo in vam takoj pošlje pisno potrdilo o prejemu.",
+  "formTitle": "Želite uporabiti papir ali e-pošto?",
+  "formLead": "Namesto tega lahko pošljete zakonsko predpisani vzorčni obrazec. Natisnite ga ali kopirajte v e-poštno sporočilo na sales@emotres.com — ima enako veljavo kot zgornji gumb, upošteva pa se datum pošiljanja.",
+  "modelTitle": "Vzorčni obrazec za odstop od pogodbe",
+  "modelNote": "(ta obrazec izpolnite in pošljite nazaj le, če želite odstopiti od pogodbe)",
+  "modelTo": "Na: MOTRES d.o.o., Kotnikova ulica 34, 1000 Ljubljana, Slovenija — sales@emotres.com:",
+  "modelBody": "Obveščam/obveščamo (*) vas, da odstopam/odstopamo (*) od pogodbe za prodajo naslednjega blaga (*):",
+  "modelOrdered": "Naročeno dne (*) / prejeto dne (*)",
+  "modelName": "Ime potrošnika(-ov)",
+  "modelAddress": "Naslov potrošnika(-ov)",
+  "modelSignature": "Podpis potrošnika(-ov) (samo, če se ta obrazec pošlje v papirni obliki)",
+  "modelDate": "Datum",
+  "modelDelete": "(*) Neustrezno prečrtajte.",
+  "policy": "Celotna pravila o vračilu in odstopu od pogodbe"
+},
   zh: {
     lead: '若您以消费者身份购买，自收到电机之日起 14 天内可撤销合同。无需说明理由，也不必使用任何特定表格 —— 任何明确的声明均可。最快的方式是下面的表单，它会记录您的通知并立即向您发送书面确认。',
     formTitle: '更习惯纸质或邮件？',
@@ -58,7 +75,7 @@ export function WithdrawalLead({ locale = 'en' }: { locale?: Locale }) {
 
 export function WithdrawalModelForm({ locale = 'en' }: { locale?: Locale }) {
   const s = t[locale];
-  const policyHref = locale === 'zh' ? '/zh/delivery-returns/' : '/delivery-returns/';
+  const policyHref = localePath('/delivery-returns/', locale);
   const line = <span className="inline-block border-b border-dashed border-gray-400 w-56 align-bottom" />;
 
   return (
