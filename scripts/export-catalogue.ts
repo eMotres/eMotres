@@ -18,6 +18,7 @@ import { fileURLToPath } from 'node:url';
 import { products } from '../src/lib/products.ts';
 import { COUNTRIES } from '../src/lib/countries.ts';
 import { productTitleZh } from '../src/lib/products.zh.ts';
+import { productTitleSl } from '../src/lib/products.sl.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const outPath = join(here, '..', 'shop-service', 'catalogue.json');
@@ -29,6 +30,7 @@ const items = products.map(p => ({
   title: p.title,
   /** The Chinese title, so a Chinese customer's paperwork is not half English. */
   titleZh: productTitleZh(p.slug, p.title),
+  titleSl: productTitleSl(p.slug, p.title),
   /** Net EUR, excluding VAT. null = not sold online, quote only. */
   priceNetEur: p.priceNetEur ?? null,
   /** Item code in the ERP. Falls back to the catalogue SKU until the ERP
@@ -61,7 +63,7 @@ console.log(
 // than "Berlin, DE". The names come from the same list the checkout offers,
 // so a country cannot be selectable on the form and unknown on the proforma.
 const countries = Object.fromEntries(
-  COUNTRIES.map(c => [c.code, { en: c.en, zh: c.zh }]),
+  COUNTRIES.map(c => [c.code, { en: c.en, sl: c.sl, zh: c.zh }]),
 );
 writeFileSync(
   countriesPath,

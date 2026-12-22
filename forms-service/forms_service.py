@@ -73,7 +73,7 @@ else:
 
 EMAIL_RE = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
 VALID_FORMS = {"contact", "quote"}
-VALID_LOCALES = {"en", "zh"}
+VALID_LOCALES = {"en", "sl", "zh"}
 
 # --------------------------------------------------------------------------
 # Logging — stdout only (journald captures it under systemd). Never log
@@ -185,7 +185,7 @@ def validate(data: dict) -> str | None:
 
     locale = data.get("locale")
     if locale is not None and locale not in VALID_LOCALES:
-        return "locale must be 'en' or 'zh' when present"
+        return "locale must be 'en', 'sl' or 'zh' when present"
 
     return None
 
@@ -215,7 +215,7 @@ def build_message(record: dict) -> EmailMessage:
     # and subject are already the message's own Date and Subject headers, and
     # the lead id, IP and raw fields stay in leads.jsonl where they belong.
     form_label = "Quote form" if form == "quote" else "Contact form"
-    lang = {"en": "English", "zh": "Chinese"}.get(record.get("locale") or "en", "")
+    lang = {"en": "English", "sl": "Slovenian", "zh": "Chinese"}.get(record.get("locale") or "en", "")
     footer = f"{form_label} on emotres.com" + (f" · {lang}" if lang else "")
     body = "\n".join(
         [

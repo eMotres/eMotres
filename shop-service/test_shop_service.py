@@ -1206,6 +1206,55 @@ class WhatIsNotInStockCannotBeBought(unittest.TestCase):
         self.assertIn("does not end the contract", text)
         self.assertNotIn("Nothing further is required", text)
 
+
+class EveryLanguageOfThePaperwork(unittest.TestCase):
+    ORDER = {
+        "reference": "EM-1", "createdAt": "2026-12-22T10:00:00+00:00",
+        "customer": {"name": "Ana", "address": {"line1": "Ulica 1", "postcode": "1000",
+                                                "city": "Ljubljana", "country": "SI"}},
+        "lines": [{"sku": "CIANO14 40_12", "title": "Motor", "quantity": 1,
+                   "net_cents": 10000, "gross_cents": 12200}],
+        "shipping": {"service": "selection", "netCents": 1200, "grossCents": 1464},
+        "vatTreatment": {"kind": "domestic", "rateBp": 2200},
+        "netCents": 11200, "vatCents": 2464, "grossCents": 13664,
+    }
+
+    def papers(self, lang):
+        d, order = svc.documents, self.ORDER
+        wd = {"submittedAt": "2026-12-22T10:00:00+00:00", "statement": "x"}
+        return {
+            "proforma": d.proforma_html(order, lang),
+            "confirmation": "\n".join(d.confirmation_email(order, lang, "tok")),
+            "paid": "\n".join(d.payment_email(order, lang, "tok")),
+            "shipped": "\n".join(d.shipped_email(order, {"carrier": "DPD"}, lang, "tok")),
+            "consumer": "\n".join(d.withdrawal_receipt(order, {**wd, "statutory": True}, lang)),
+            "business": "\n".join(d.withdrawal_receipt(order, {**wd, "statutory": False}, lang)),
+        }
+
+    def test_the_languages_have_the_same_texts(self):
+        texts = svc.documents.T
+        self.assertEqual(set(texts), {"en", "sl", "zh"})
+        for lang in ("sl", "zh"):
+            self.assertEqual(set(texts[lang]), set(texts["en"]), lang)
+
+    def test_every_letter_carries_the_company_particulars(self):
+        for lang in ("en", "sl", "zh"):
+            for name, paper in self.papers(lang).items():
+                with self.subTest(lang=lang, paper=name):
+                    for fact in ("MOTRES d.o.o.", "Kotnikova ulica 34", "7255691000",
+                                 "SI22399933", "13.000,00" if lang == "sl" else "13000.00"):
+                        self.assertIn(fact, paper)
+
+    def test_slovenian_paper_is_slovenian(self):
+        papers = self.papers("sl")
+        self.assertIn('<html lang="sl">', papers["proforma"])
+        self.assertIn("136,64 €", papers["proforma"])
+        self.assertIn("Standardna dostava", papers["proforma"])
+        self.assertIn("/sl/order/?ref=EM-1&token=tok", papers["confirmation"])
+        for paper in papers.values():
+            for english in ("Delivery", "Total", "Your order", "Reg. No.", "€136"):
+                self.assertNotIn(english, paper)
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
 

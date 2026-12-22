@@ -1232,7 +1232,7 @@ def start_payment(reference: str, token: str) -> dict | None:
             return {"checkoutUrl": still_open["checkout_url"]}
 
         customer = json.loads(order["customer"])
-        prefix = "/zh" if customer.get("locale") == "zh" else ""
+        prefix = documents.URL_PREFIX.get(customer.get("locale"), "")
         # The access token stays out of this link: it is the customer's key to
         # the order and Revolut has no use for it. Their browser remembers it.
         back = (f"{documents.SITE_URL}{prefix}/order/"
@@ -1575,7 +1575,7 @@ def catalogue_title(sku: str, lang: str) -> str | None:
     item = CATALOGUE.get(sku) if CATALOGUE else None
     if not item:
         return None
-    return item.get("titleZh") if lang == "zh" else item.get("title")
+    return item.get({"zh": "titleZh", "sl": "titleSl"}.get(lang, "title")) or item.get("title")
 
 
 def send_confirmation(payload: dict) -> str | None:

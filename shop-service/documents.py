@@ -51,6 +51,10 @@ SELLER = {
     "vat": os.environ.get("SELLER_VAT_ID", "SI22399933"),
     "email": os.environ.get("SELLER_EMAIL", "sales@emotres.com"),
     "web": os.environ.get("SELLER_WEB", "emotres.com"),
+    # Register extract of 10 July 2026. The court is printed only once somebody
+    # has confirmed its name.
+    "capital_cents": int(os.environ.get("SELLER_CAPITAL_CENTS", "1300000")),
+    "court": os.environ.get("SELLER_COURT", "").strip(),
 }
 
 # Bank details are NOT hard-coded. A proforma carrying the wrong IBAN sends a
@@ -76,10 +80,10 @@ COUNTRIES_PATH = os.environ.get(
 
 # Eurosender's service codes, with the names it gives them itself.
 SERVICE_NAMES = {
-    "selection": ("Standard", "标准快递"),
-    "flexi": ("Standard Flexi", "标准快递（灵活）"),
-    "regular_plus": ("Priority", "优先快递"),
-    "express": ("Priority Express", "特快专递"),
+    "selection": ("Standard", "标准快递", "Standardna dostava"),
+    "flexi": ("Standard Flexi", "标准快递（灵活）", "Standardna dostava Flexi"),
+    "regular_plus": ("Priority", "优先快递", "Prednostna dostava"),
+    "express": ("Priority Express", "特快专递", "Prednostna ekspresna dostava"),
 }
 
 
@@ -201,7 +205,8 @@ T = {
         ),
         "confirm_view": "View your order",
         "confirm_proforma": "Proforma invoice",
-        "confirm_sign": "eMotres — MOTRES d.o.o., Ljubljana, Slovenia",
+        "capital": "Share capital",
+        "country": "Slovenia",
         "confirm_card": "Pay by card or by bank transfer",
         "paid_on": "Paid by card on {date}. Nothing more is due.",
         "paid_subject": "Payment received for your eMotres order {ref}",
@@ -212,6 +217,104 @@ T = {
         "shipped_carrier": "Courier",
         "shipped_tracking": "Tracking number",
         "shipped_track": "Track the parcel",
+    },
+    "sl": {
+        "proforma": "Predračun",
+        "not_invoice": (
+            "To je predračun, torej poziv k plačilu, in ni račun. "
+            "Račun izdamo po prejemu plačila."
+        ),
+        "issued": "Datum izdaje",
+        "valid_until": "Velja do",
+        "reference": "Številka naročila",
+        "seller": "Prodajalec",
+        "buyer": "Kupec",
+        "reg_no": "Matična številka",
+        "vat_id": "ID za DDV",
+        "wd_subject": "Prejeli smo odstop od pogodbe — naročilo",
+        "wd_title": "Odstop od pogodbe — potrdilo o prejemu",
+        "wd_greeting": "Prejeli smo vaše obvestilo o odstopu od pogodbe.",
+        "wd_body": (
+            "Potrjujemo prejem vašega obvestila o odstopu od pogodbe. V nadaljevanju "
+            "navajamo njegovo vsebino ter datum in čas prejema. Za odstop vam ni treba "
+            "storiti ničesar več."
+        ),
+        "wd_business": (
+            "Potrjujemo prejem vaše prošnje za preklic naročila. Naročilo ste oddali kot "
+            "podjetje, pravica do odstopa brez navedbe razloga pa velja za potrošnike. "
+            "Prošnja sama ne pomeni prenehanja pogodbe: pisno vam bomo odgovorili, ali "
+            "lahko naročilo prekličemo."
+        ),
+        "wd_business_subject": "Prejeli smo prošnjo za preklic — naročilo",
+        "wd_business_greeting": "Prejeli smo vašo prošnjo za preklic.",
+        "wd_submitted": "Prejeto",
+        "wd_decl": (
+            "Obveščam vas, da odstopam od pogodbe za prodajo naslednjega blaga: {items}. "
+            "Naročilo {ref}, oddano dne {date}. Potrošnik: {name}."
+        ),
+        "wd_decl_note": " Opomba kupca: {note}",
+        "wd_statement": "Vsebina vašega obvestila",
+        "wd_next": "Kako naprej",
+        "wd_next_body": (
+            "Če motorja še nismo odposlali, ga ne bomo poslali in vam vrnemo plačilo. Če je "
+            "že odposlan, ga vrnite v 14 dneh od tega obvestila; stroške vračila krijete "
+            "sami. Plačilo vrnemo v 14 dneh od prejema tega obvestila z enakim plačilnim "
+            "sredstvom, kot ste ga uporabili, pri čemer lahko počakamo, da motor prejmemo "
+            "ali da nam predložite dokazilo, da ste ga poslali. Stroške dostave vrnemo v "
+            "višini naše najcenejše standardne dostave."
+        ),
+        "description": "Opis",
+        "qty": "Količina",
+        "unit_net": "Cena na enoto brez DDV",
+        "line_net": "Znesek brez DDV",
+        "delivery": "Dostava",
+        "goods_net": "Blago brez DDV",
+        "vat": "DDV",
+        "total": "Skupaj za plačilo",
+        "payment": "Plačilo",
+        "pay_by_transfer": (
+            "Plačajte z bančnim nakazilom na spodnji račun in kot sklic navedite številko "
+            "naročila."
+        ),
+        "pay_pending": (
+            "Podatke za plačilo vam pošljemo po e-pošti. Samodejno vam ne zaračunamo ničesar."
+        ),
+        "holder": "Imetnik računa",
+        "bank": "Banka",
+        "iban": "IBAN",
+        "bic": "BIC/SWIFT",
+        "payment_ref": "Sklic",
+        "lead_time": "Dobavni rok",
+        "questions": "Vprašanja o tem naročilu",
+        "exempt_eu": (
+            "Oproščeno plačila DDV — dobava blaga znotraj Unije, 1. točka 46. člena ZDDV-1 "
+            "(člen 138(1) Direktive Sveta 2006/112/ES). DDV obračuna prejemnik."
+        ),
+        "exempt_export": (
+            "Oproščeno plačila DDV — izvoz blaga, 1. točka 52. člena ZDDV-1 (člen 146 "
+            "Direktive Sveta 2006/112/ES). Uvozne dajatve in davke v namembni državi plača "
+            "kupec."
+        ),
+        "confirm_subject": "Vaše naročilo eMotres {ref}",
+        "confirm_greeting": "Hvala za vaše naročilo.",
+        "confirm_body": (
+            "Naročilo smo zabeležili. Zaračunali vam nismo še ničesar — navodila za plačilo "
+            "so spodaj in na predračunu."
+        ),
+        "confirm_view": "Oglejte si naročilo",
+        "confirm_proforma": "Predračun",
+        "confirm_card": "Plačajte s kartico ali z bančnim nakazilom",
+        "paid_on": "Plačano s kartico dne {date}. Plačati ni treba ničesar več.",
+        "paid_subject": "Prejeli smo plačilo za naročilo eMotres {ref}",
+        "paid_body": "Prejeli smo vaše plačilo. Račun vam pošljemo po e-pošti.",
+        "paid_amount": "Plačani znesek",
+        "shipped_subject": "Vaše naročilo eMotres {ref} je na poti",
+        "shipped_body": "Vaš paket smo predali kurirski službi.",
+        "shipped_carrier": "Kurirska služba",
+        "shipped_tracking": "Številka za sledenje",
+        "shipped_track": "Sledite paketu",
+        "capital": "Osnovni kapital",
+        "country": "Slovenija",
     },
     "zh": {
         "proforma": "形式发票",
@@ -280,7 +383,8 @@ T = {
         "confirm_body": "订单已记录。我们尚未收取任何款项 —— 付款说明见下方及形式发票。",
         "confirm_view": "查看您的订单",
         "confirm_proforma": "形式发票",
-        "confirm_sign": "eMotres —— MOTRES d.o.o.，卢布尔雅那，斯洛文尼亚",
+        "capital": "注册资本",
+        "country": "斯洛文尼亚",
         "confirm_card": "银行卡支付或银行转账",
         "paid_on": "已于 {date} 通过银行卡付款，无需再支付任何款项。",
         "paid_subject": "已收到您的 eMotres 订单 {ref} 的付款",
@@ -293,6 +397,27 @@ T = {
         "shipped_track": "查询包裹",
     },
 }
+
+
+HTML_LANG = {"en": "en", "sl": "sl", "zh": "zh-CN"}
+URL_PREFIX = {"en": "", "sl": "/sl", "zh": "/zh"}
+
+
+def order_link(ref: str, token: str, lang: str) -> str:
+    return f"{SITE_URL}{URL_PREFIX.get(lang, '')}/order/?ref={ref}&token={token}"
+
+
+def company_line(lang: str) -> str:
+    """The company particulars that ZGD-1 art. 45 wants on business letters."""
+    t = T[lang]
+    parts = [
+        f"{SELLER['name']}, {SELLER['street']}, {SELLER['city']}, {t['country']}",
+        SELLER["court"],
+        f"{t['reg_no']}: {SELLER['reg']}",
+        f"{t['vat_id']}: {SELLER['vat']}",
+        f"{t['capital']}: {_eur(SELLER['capital_cents'], lang)}",
+    ]
+    return " · ".join(p for p in parts if p)
 
 
 def exemption_note(kind: str, lang: str) -> str:
@@ -310,9 +435,11 @@ def exemption_note(kind: str, lang: str) -> str:
 # --------------------------------------------------------------------------
 
 
-def _eur(cents: int) -> str:
+def _eur(cents: int, lang: str = "en") -> str:
     sign = "-" if cents < 0 else ""
     cents = abs(int(cents))
+    if lang == "sl":  # 13.000,00 €
+        return f"{sign}{cents // 100:,}".replace(",", ".") + f",{cents % 100:02d} €"
     return f"{sign}€{cents // 100}.{cents % 100:02d}"
 
 
@@ -368,8 +495,8 @@ def proforma_html(order: dict, lang: str = "en", title_for=None) -> str:
             f"<tr><td>{_esc(title)}<br><span class=sku>"
             f"{_esc(line.get('sku'))}</span></td>"
             f"<td class=num>{qty}</td>"
-            f"<td class=num>{_eur(unit)}</td>"
-            f"<td class=num>{_eur(net)}</td></tr>"
+            f"<td class=num>{_eur(unit, lang)}</td>"
+            f"<td class=num>{_eur(net, lang)}</td></tr>"
         )
 
     shipping = order.get("shipping") or {}
@@ -377,8 +504,8 @@ def proforma_html(order: dict, lang: str = "en", title_for=None) -> str:
         rows.append(
             f"<tr><td>{_esc(t['delivery'])}"
             + (f" <span class=sku>{_esc(service_name(shipping.get('service'), lang))}</span>" if shipping.get("service") else "")
-            + f"</td><td class=num>1</td><td class=num>{_eur(shipping['netCents'])}</td>"
-            f"<td class=num>{_eur(shipping['netCents'])}</td></tr>"
+            + f"</td><td class=num>1</td><td class=num>{_eur(shipping['netCents'], lang)}</td>"
+            f"<td class=num>{_eur(shipping['netCents'], lang)}</td></tr>"
         )
 
     treatment = order.get("vatTreatment") or {}
@@ -404,15 +531,16 @@ def proforma_html(order: dict, lang: str = "en", title_for=None) -> str:
 
     seller_lines = "<br>".join(
         _esc(x)
-        for x in (
-            SELLER["name"], SELLER["street"], f"{SELLER['city']}, {SELLER['country']}",
+        for x in filter(None, (
+            SELLER["name"], SELLER["street"], f"{SELLER['city']}, {t['country']}",
             f"{t['reg_no']}: {SELLER['reg']}", f"{t['vat_id']}: {SELLER['vat']}",
-        )
+            f"{t['capital']}: {_eur(SELLER['capital_cents'], lang)}", SELLER["court"],
+        ))
     )
     buyer_lines = "<br>".join(_esc(x) for x in _address_lines(customer, lang)) or "&mdash;"
 
     return f"""<!DOCTYPE html>
-<html lang="{'zh-CN' if lang == 'zh' else 'en'}">
+<html lang="{HTML_LANG[lang]}">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{_esc(t['proforma'])} {_esc(order.get('reference'))}</title>
@@ -460,11 +588,11 @@ def proforma_html(order: dict, lang: str = "en", title_for=None) -> str:
 </table>
 <table class="totals">
  <tr><td>{_esc(t['goods_net'])}</td>
-     <td class=num>{_eur(order.get('netCents', 0) - shipping.get('netCents', 0))}</td></tr>
- <tr><td>{_esc(t['delivery'])}</td><td class=num>{_eur(shipping.get('netCents', 0))}</td></tr>
- <tr><td>{_esc(vat_label)}</td><td class=num>{_eur(order.get('vatCents', 0))}</td></tr>
+     <td class=num>{_eur(order.get('netCents', 0) - shipping.get('netCents', 0), lang)}</td></tr>
+ <tr><td>{_esc(t['delivery'])}</td><td class=num>{_eur(shipping.get('netCents', 0), lang)}</td></tr>
+ <tr><td>{_esc(vat_label)}</td><td class=num>{_eur(order.get('vatCents', 0), lang)}</td></tr>
  <tr class="grand"><td>{_esc(t['total'])}</td>
-     <td class=num>{_eur(order.get('grossCents', 0))}</td></tr>
+     <td class=num>{_eur(order.get('grossCents', 0), lang)}</td></tr>
 </table>
 {f'<div class="note">{_esc(note)}</div>' if note else ''}
 <h2>{_esc(t['payment'])}</h2>
@@ -529,7 +657,7 @@ def withdrawal_receipt(
             "",
             f"{t['wd_next']}: {t['wd_next_body']}" if statutory else "",
             "",
-            t["confirm_sign"],
+            company_line(lang),
         ]
     )
 
@@ -548,7 +676,7 @@ def withdrawal_receipt(
 <blockquote style="margin:0;padding:.6rem 1rem;background:#f6f6f4;border-left:3px solid #999">
 {_esc(statement)}</blockquote>
 {next_block}
-<p style="color:#666;font-size:12px">{_esc(t['confirm_sign'])}</p>
+<p style="color:#666;font-size:12px">{_esc(company_line(lang))}</p>
 </body></html>"""
     return f"{subject} {ref}", text, html_body
 
@@ -556,7 +684,7 @@ def withdrawal_receipt(
 def service_name(code: str | None, lang: str = "en") -> str:
     """The carrier's service code in words a customer reads; unknown codes as they are."""
     names = SERVICE_NAMES.get(str(code or ""))
-    return (names[1] if lang == "zh" else names[0]) if names else str(code or "")
+    return names[{"zh": 1, "sl": 2}.get(lang, 0)] if names else str(code or "")
 
 
 def shipped_email(
@@ -566,7 +694,7 @@ def shipped_email(
     lang = lang if lang in T else "en"
     t = T[lang]
     ref = order.get("reference", "")
-    order_url = f"{SITE_URL}{'/zh' if lang == 'zh' else ''}/order/?ref={ref}&token={token}"
+    order_url = order_link(ref, token, lang)
 
     facts = [(t["reference"], ref)]
     if shipment.get("carrier"):
@@ -581,7 +709,7 @@ def shipped_email(
         t["shipped_body"], "",
         *[f"{k}: {v}" for k, v in facts], "",
         *[f"{k}: {v}" for k, v in links], "",
-        t["confirm_sign"],
+        company_line(lang),
     ])
     facts_html = "<br>".join(f"{_esc(k)}: <strong>{_esc(v)}</strong>" for k, v in facts)
     links_html = "<br>".join(f'<a href="{_esc(v)}">{_esc(k)}</a>' for k, v in links)
@@ -590,7 +718,7 @@ def shipped_email(
 <p><strong>{_esc(t['shipped_body'])}</strong></p>
 <p>{facts_html}</p>
 <p>{links_html}</p>
-<p style="color:#666">{_esc(t['confirm_sign'])}</p>
+<p style="color:#666">{_esc(company_line(lang))}</p>
 </body></html>"""
     return t["shipped_subject"].format(ref=ref), text, html_body
 
@@ -600,13 +728,13 @@ def payment_email(order: dict, lang: str = "en", token: str = "") -> tuple[str, 
     lang = lang if lang in T else "en"
     t = T[lang]
     ref = order.get("reference", "")
-    order_url = f"{SITE_URL}{'/zh' if lang == 'zh' else ''}/order/?ref={ref}&token={token}"
-    amount = _eur(order.get("grossCents", 0))
+    order_url = order_link(ref, token, lang)
+    amount = _eur(order.get("grossCents", 0), lang)
     text = "\n".join([
         t["paid_body"], "",
         f"{t['reference']}: {ref}", f"{t['paid_amount']}: {amount}", "",
         f"{t['confirm_view']}: {order_url}", "",
-        t["confirm_sign"],
+        company_line(lang),
     ])
     html_body = f"""<!DOCTYPE html><html><meta charset="utf-8">
 <body style="font:14px/1.6 -apple-system,'Segoe UI',system-ui,sans-serif;color:#111">
@@ -614,7 +742,7 @@ def payment_email(order: dict, lang: str = "en", token: str = "") -> tuple[str, 
 <p>{_esc(t['reference'])}: <strong>{_esc(ref)}</strong><br>
 {_esc(t['paid_amount'])}: <strong>{_esc(amount)}</strong></p>
 <p><a href="{_esc(order_url)}">{_esc(t['confirm_view'])}</a></p>
-<p style="color:#666">{_esc(t['confirm_sign'])}</p>
+<p style="color:#666">{_esc(company_line(lang))}</p>
 </body></html>"""
     return t["paid_subject"].format(ref=ref), text, html_body
 
@@ -626,20 +754,19 @@ def confirmation_email(
     lang = lang if lang in T else "en"
     t = T[lang]
     ref = order.get("reference", "")
-    prefix = "/zh" if lang == "zh" else ""
-    order_url = f"{SITE_URL}{prefix}/order/?ref={ref}&token={token}"
+    order_url = order_link(ref, token, lang)
     # With cards on, the order page is where the customer pays; say so.
     view = t["confirm_card"] if by_card else t["confirm_view"]
     proforma_url = f"{SITE_URL}/api/shop/orders/{ref}/proforma?token={token}&lang={lang}"
 
     lines = [
         f"{(title_for(l.get('sku'), lang) if title_for else None) or l.get('title')}"
-        f" x {l.get('quantity')}  {_eur(l.get('gross_cents', l.get('grossCents', 0)))}"
+        f" x {l.get('quantity')}  {_eur(l.get('gross_cents', l.get('grossCents', 0)), lang)}"
         for l in order.get("lines", [])
     ]
     shipping = order.get("shipping") or {}
     if shipping.get("grossCents"):
-        lines.append(f"{t['delivery']}  {_eur(shipping['grossCents'])}")
+        lines.append(f"{t['delivery']}  {_eur(shipping['grossCents'], lang)}")
 
     text = "\n".join(
         [
@@ -649,12 +776,12 @@ def confirmation_email(
             "",
             f"{t['reference']}: {ref}",
             *lines,
-            f"{t['total']}: {_eur(order.get('grossCents', 0))}",
+            f"{t['total']}: {_eur(order.get('grossCents', 0), lang)}",
             "",
             f"{view}: {order_url}",
             f"{t['confirm_proforma']}: {proforma_url}",
             "",
-            t["confirm_sign"],
+            company_line(lang),
         ]
     )
 
@@ -665,10 +792,10 @@ def confirmation_email(
 <p>{_esc(t['confirm_body'])}</p>
 <p>{_esc(t['reference'])}: <strong>{_esc(ref)}</strong></p>
 <table style="border-collapse:collapse">{body_rows}</table>
-<p><strong>{_esc(t['total'])}: {_eur(order.get('grossCents', 0))}</strong></p>
+<p><strong>{_esc(t['total'])}: {_eur(order.get('grossCents', 0), lang)}</strong></p>
 <p><a href="{_esc(order_url)}">{_esc(view)}</a><br>
 <a href="{_esc(proforma_url)}">{_esc(t['confirm_proforma'])}</a></p>
-<p style="color:#666">{_esc(t['confirm_sign'])}</p>
+<p style="color:#666">{_esc(company_line(lang))}</p>
 </body></html>"""
 
     return t["confirm_subject"].format(ref=ref), text, html_body

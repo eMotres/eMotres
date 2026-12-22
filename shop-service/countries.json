@@ -1,181 +1,225 @@
 {
-  "generatedAt": "2026-12-21T19:44:29.221Z",
+  "generatedAt": "2026-12-22T17:49:15.320Z",
   "source": "src/lib/countries.ts",
   "countries": {
     "SI": {
       "en": "Slovenia",
+      "sl": "Slovenija",
       "zh": "斯洛文尼亚"
     },
     "AT": {
       "en": "Austria",
+      "sl": "Avstrija",
       "zh": "奥地利"
     },
     "BE": {
       "en": "Belgium",
+      "sl": "Belgija",
       "zh": "比利时"
     },
     "BG": {
       "en": "Bulgaria",
+      "sl": "Bolgarija",
       "zh": "保加利亚"
     },
     "HR": {
       "en": "Croatia",
+      "sl": "Hrvaška",
       "zh": "克罗地亚"
     },
     "CY": {
       "en": "Cyprus",
+      "sl": "Ciper",
       "zh": "塞浦路斯"
     },
     "CZ": {
       "en": "Czechia",
+      "sl": "Češka",
       "zh": "捷克"
     },
     "DK": {
       "en": "Denmark",
+      "sl": "Danska",
       "zh": "丹麦"
     },
     "EE": {
       "en": "Estonia",
+      "sl": "Estonija",
       "zh": "爱沙尼亚"
     },
     "FI": {
       "en": "Finland",
+      "sl": "Finska",
       "zh": "芬兰"
     },
     "FR": {
       "en": "France",
+      "sl": "Francija",
       "zh": "法国"
     },
     "DE": {
       "en": "Germany",
+      "sl": "Nemčija",
       "zh": "德国"
     },
     "GR": {
       "en": "Greece",
+      "sl": "Grčija",
       "zh": "希腊"
     },
     "HU": {
       "en": "Hungary",
+      "sl": "Madžarska",
       "zh": "匈牙利"
     },
     "IE": {
       "en": "Ireland",
+      "sl": "Irska",
       "zh": "爱尔兰"
     },
     "IT": {
       "en": "Italy",
+      "sl": "Italija",
       "zh": "意大利"
     },
     "LV": {
       "en": "Latvia",
+      "sl": "Latvija",
       "zh": "拉脱维亚"
     },
     "LT": {
       "en": "Lithuania",
+      "sl": "Litva",
       "zh": "立陶宛"
     },
     "LU": {
       "en": "Luxembourg",
+      "sl": "Luksemburg",
       "zh": "卢森堡"
     },
     "MT": {
       "en": "Malta",
+      "sl": "Malta",
       "zh": "马耳他"
     },
     "NL": {
       "en": "Netherlands",
+      "sl": "Nizozemska",
       "zh": "荷兰"
     },
     "PL": {
       "en": "Poland",
+      "sl": "Poljska",
       "zh": "波兰"
     },
     "PT": {
       "en": "Portugal",
+      "sl": "Portugalska",
       "zh": "葡萄牙"
     },
     "RO": {
       "en": "Romania",
+      "sl": "Romunija",
       "zh": "罗马尼亚"
     },
     "SK": {
       "en": "Slovakia",
+      "sl": "Slovaška",
       "zh": "斯洛伐克"
     },
     "ES": {
       "en": "Spain",
+      "sl": "Španija",
       "zh": "西班牙"
     },
     "SE": {
       "en": "Sweden",
+      "sl": "Švedska",
       "zh": "瑞典"
     },
     "CH": {
       "en": "Switzerland",
+      "sl": "Švica",
       "zh": "瑞士"
     },
     "GB": {
       "en": "United Kingdom",
+      "sl": "Združeno kraljestvo",
       "zh": "英国"
     },
     "NO": {
       "en": "Norway",
+      "sl": "Norveška",
       "zh": "挪威"
     },
     "RS": {
       "en": "Serbia",
+      "sl": "Srbija",
       "zh": "塞尔维亚"
     },
     "TR": {
       "en": "Türkiye",
+      "sl": "Turčija",
       "zh": "土耳其"
     },
     "UA": {
       "en": "Ukraine",
+      "sl": "Ukrajina",
       "zh": "乌克兰"
     },
     "US": {
       "en": "United States",
+      "sl": "Združene države Amerike",
       "zh": "美国"
     },
     "CA": {
       "en": "Canada",
+      "sl": "Kanada",
       "zh": "加拿大"
     },
     "AE": {
       "en": "United Arab Emirates",
+      "sl": "Združeni arabski emirati",
       "zh": "阿联酋"
     },
     "IN": {
       "en": "India",
+      "sl": "Indija",
       "zh": "印度"
     },
     "CN": {
       "en": "China",
+      "sl": "Kitajska",
       "zh": "中国"
     },
     "JP": {
       "en": "Japan",
+      "sl": "Japonska",
       "zh": "日本"
     },
     "KR": {
       "en": "South Korea",
+      "sl": "Južna Koreja",
       "zh": "韩国"
     },
     "SG": {
       "en": "Singapore",
+      "sl": "Singapur",
       "zh": "新加坡"
     },
     "AU": {
       "en": "Australia",
+      "sl": "Avstralija",
       "zh": "澳大利亚"
     },
     "NZ": {
       "en": "New Zealand",
+      "sl": "Nova Zelandija",
       "zh": "新西兰"
     },
     "BR": {
       "en": "Brazil",
+      "sl": "Brazilija",
       "zh": "巴西"
     }
   }
