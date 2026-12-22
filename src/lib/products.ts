@@ -383,7 +383,7 @@ export const products: Product[] = [
     // no winding-temperature channel, no throttle channel (the stand logs the
     // 50 Hz pulse width instead) and no calibration record - transient sweep
     // points, not a continuous rating. The torque column of the FOC file came
-    // out negative (load cell mounted the other way round) and was inverted.
+    // out negative; the cause is not established, only the sign was changed.
     dynoTest: {
       title: 'BLDC controller (trapezoidal), 24 V',
       selectLabel: 'BLDC · 10x4.5 · 24 V',
