@@ -74,6 +74,15 @@ COUNTRIES_PATH = os.environ.get(
 )
 
 
+# Eurosender's service codes, with the names it gives them itself.
+SERVICE_NAMES = {
+    "selection": ("Standard", "标准快递"),
+    "flexi": ("Standard Flexi", "标准快递（灵活）"),
+    "regular_plus": ("Priority", "优先快递"),
+    "express": ("Priority Express", "特快专递"),
+}
+
+
 def _load_countries() -> dict:
     try:
         with open(COUNTRIES_PATH, encoding="utf-8") as fh:
@@ -190,6 +199,11 @@ T = {
         "confirm_view": "View your order",
         "confirm_proforma": "Proforma invoice",
         "confirm_sign": "eMotres — MOTRES d.o.o., Ljubljana, Slovenia",
+        "shipped_subject": "Your eMotres order {ref} is on its way",
+        "shipped_body": "Your parcel has been handed over to the courier.",
+        "shipped_carrier": "Courier",
+        "shipped_tracking": "Tracking number",
+        "shipped_track": "Track the parcel",
     },
     "zh": {
         "proforma": "形式发票",
@@ -257,6 +271,11 @@ T = {
         "confirm_view": "查看您的订单",
         "confirm_proforma": "形式发票",
         "confirm_sign": "eMotres —— MOTRES d.o.o.，卢布尔雅那，斯洛文尼亚",
+        "shipped_subject": "您的 eMotres 订单 {ref} 已发货",
+        "shipped_body": "您的包裹已交付快递公司。",
+        "shipped_carrier": "快递公司",
+        "shipped_tracking": "运单号",
+        "shipped_track": "查询包裹",
     },
 }
 
@@ -342,7 +361,7 @@ def proforma_html(order: dict, lang: str = "en", title_for=None) -> str:
     if shipping.get("netCents"):
         rows.append(
             f"<tr><td>{_esc(t['delivery'])}"
-            + (f" <span class=sku>{_esc(shipping.get('service'))}</span>" if shipping.get("service") else "")
+            + (f" <span class=sku>{_esc(service_name(shipping.get('service'), lang))}</span>" if shipping.get("service") else "")
             + f"</td><td class=num>1</td><td class=num>{_eur(shipping['netCents'])}</td>"
             f"<td class=num>{_eur(shipping['netCents'])}</td></tr>"
         )
@@ -511,6 +530,48 @@ def withdrawal_receipt(
 <p style="color:#666;font-size:12px">{_esc(t['confirm_sign'])}</p>
 </body></html>"""
     return f"{t['wd_subject']} {ref}", text, html_body
+
+
+def service_name(code: str | None, lang: str = "en") -> str:
+    """The carrier's service code in words a customer reads; unknown codes as they are."""
+    names = SERVICE_NAMES.get(str(code or ""))
+    return (names[1] if lang == "zh" else names[0]) if names else str(code or "")
+
+
+def shipped_email(
+    order: dict, shipment: dict, lang: str = "en", token: str = ""
+) -> tuple[str, str, str]:
+    """(subject, plain text, html) for the mail sent when the courier has the parcel."""
+    lang = lang if lang in T else "en"
+    t = T[lang]
+    ref = order.get("reference", "")
+    order_url = f"{SITE_URL}{'/zh' if lang == 'zh' else ''}/order/?ref={ref}&token={token}"
+
+    facts = [(t["reference"], ref)]
+    if shipment.get("carrier"):
+        facts.append((t["shipped_carrier"], shipment["carrier"]))
+    if shipment.get("trackingNo"):
+        facts.append((t["shipped_tracking"], shipment["trackingNo"]))
+    links = [(t["confirm_view"], order_url)]
+    if shipment.get("trackingUrl"):
+        links.insert(0, (t["shipped_track"], shipment["trackingUrl"]))
+
+    text = "\n".join([
+        t["shipped_body"], "",
+        *[f"{k}: {v}" for k, v in facts], "",
+        *[f"{k}: {v}" for k, v in links], "",
+        t["confirm_sign"],
+    ])
+    facts_html = "<br>".join(f"{_esc(k)}: <strong>{_esc(v)}</strong>" for k, v in facts)
+    links_html = "<br>".join(f'<a href="{_esc(v)}">{_esc(k)}</a>' for k, v in links)
+    html_body = f"""<!DOCTYPE html><html><meta charset="utf-8">
+<body style="font:14px/1.6 -apple-system,'Segoe UI',system-ui,sans-serif;color:#111">
+<p><strong>{_esc(t['shipped_body'])}</strong></p>
+<p>{facts_html}</p>
+<p>{links_html}</p>
+<p style="color:#666">{_esc(t['confirm_sign'])}</p>
+</body></html>"""
+    return t["shipped_subject"].format(ref=ref), text, html_body
 
 
 def confirmation_email(

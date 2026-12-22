@@ -91,6 +91,7 @@ def cart(country="SI", postcode="1000", city="Ljubljana", kind="consumer",
 def customer(email="acceptance@example.com", locale="en", **extra):
     return {
         "email": email, "name": "Acceptance Buyer", "locale": locale,
+        "phone": "+386 40 123 456",
         "address": {"line1": "Kotnikova ulica 34", "postcode": "1000",
                     "city": "Ljubljana", "country": "SI"},
         **extra,

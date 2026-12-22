@@ -15,6 +15,7 @@ import {
   ShopApiError,
   fetchHealthSafely,
   newRequestId,
+  normalisePhone,
   placeOrder,
   requestQuote,
   type CustomerType,
@@ -36,7 +37,7 @@ const t = {
     vatId: 'EU VAT number',
     vatIdNote: 'Checked against VIES. A verified number in the delivery country is invoiced without VAT.',
     phone: 'Phone',
-    phoneNote: 'The courier may need it.',
+    phoneNote: 'With the country code, e.g. +386 40 123 456. The courier needs it.',
     deliveryHeading: 'Where it goes',
     line1: 'Street and number',
     line2: 'Additional address line',
@@ -70,7 +71,7 @@ const t = {
     vatValid: 'VAT number verified',
     vatInvalid: 'VIES does not recognise this VAT number, so the order is invoiced with Slovenian VAT.',
     vatUnverified: 'VIES could not be reached, so the order is invoiced with VAT. Tell us and we will correct the invoice once the check goes through.',
-    required: 'Fill in e-mail, name, street, postcode, city and country.',
+    required: 'Fill in e-mail, name, phone with the country code, street, postcode, city and country.',
     leadTime: 'Lead time',
   },
   zh: {
@@ -87,7 +88,7 @@ const t = {
     vatId: '欧盟增值税号',
     vatIdNote: '通过 VIES 核验。若该税号在收货国有效，则按不含增值税开具发票。',
     phone: '电话',
-    phoneNote: '快递可能需要联系您。',
+    phoneNote: '请包含国家代码，例如 +86 138 0013 8000。快递公司需要此号码。',
     deliveryHeading: '收货地址',
     line1: '街道及门牌号',
     line2: '地址补充行',
@@ -121,7 +122,7 @@ const t = {
     vatValid: '增值税号已核验',
     vatInvalid: 'VIES 未能识别该增值税号，因此订单将按斯洛文尼亚增值税开具发票。',
     vatUnverified: '暂时无法连接 VIES，因此订单将含增值税开具。核验通过后请告知我们，我们会更正发票。',
-    required: '请填写邮箱、姓名、街道、邮编、城市和国家/地区。',
+    required: '请填写邮箱、姓名、电话（含国家代码）、街道、邮编、城市和国家/地区。',
     leadTime: '交期',
   },
 } as const;
@@ -248,6 +249,7 @@ export default function CheckoutView({ locale = 'en' }: { locale?: Locale }) {
   const detailsComplete =
     /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(form.email) &&
     form.name.trim().length > 1 &&
+    normalisePhone(form.phone) !== null &&
     form.line1.trim().length > 2 &&
     form.postcode.trim().length > 0 &&
     form.city.trim().length > 0 &&
@@ -274,7 +276,7 @@ export default function CheckoutView({ locale = 'en' }: { locale?: Locale }) {
           name: form.name.trim(),
           company: form.company.trim() || undefined,
           vatId: form.vatId.trim() || undefined,
-          phone: form.phone.trim() || undefined,
+          phone: normalisePhone(form.phone) ?? undefined,
           address: {
             line1: form.line1.trim(),
             line2: form.line2.trim() || undefined,
@@ -346,8 +348,8 @@ export default function CheckoutView({ locale = 'en' }: { locale?: Locale }) {
                 value={form.name} onChange={e => set('name', e.target.value)} />
             </div>
             <div>
-              <label className={labelCls} htmlFor="co-phone">{s.phone}</label>
-              <input id="co-phone" autoComplete="tel" className={field}
+              <label className={labelCls} htmlFor="co-phone">{s.phone} *</label>
+              <input id="co-phone" type="tel" required autoComplete="tel" className={field}
                 value={form.phone} onChange={e => set('phone', e.target.value)} />
               <p className="text-xs text-text-secondary mt-1">{s.phoneNote}</p>
             </div>

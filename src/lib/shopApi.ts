@@ -121,6 +121,16 @@ export interface OrderView {
   /** Carriage, kept on the order so the lines and the total agree. */
   shipping: { service: string | null; netCents: number; vatCents: number; grossCents: number };
   vatTreatment: VatTreatment;
+  /** Parcels as the ERP reports them; empty until one is booked. */
+  shipments: {
+    carrier: string | null;
+    service: string | null;
+    trackingNo: string | null;
+    trackingUrl: string | null;
+    status: 'preparing' | 'handed_over' | 'delivered' | 'exception';
+    handedOverAt: string | null;
+    deliveredAt: string | null;
+  }[];
   /** Set once the customer has withdrawn; null while the contract stands. */
   withdrawal: {
     submittedAt: string;
@@ -247,6 +257,24 @@ export function fetchOrder(reference: string, token: string): Promise<OrderView>
   return call<OrderView>(
     `/orders/${encodeURIComponent(reference)}?token=${encodeURIComponent(token)}`,
   );
+}
+
+/** Eurosender's service codes in the names it uses itself; unknown ones as they are. */
+export function serviceName(code: string | null, locale: 'en' | 'zh'): string {
+  const names: Record<string, [string, string]> = {
+    selection: ['Standard', '标准快递'],
+    flexi: ['Standard Flexi', '标准快递（灵活）'],
+    regular_plus: ['Priority', '优先快递'],
+    express: ['Priority Express', '特快专递'],
+  };
+  const pair = names[code ?? ''];
+  return pair ? pair[locale === 'zh' ? 1 : 0] : (code ?? '');
+}
+
+/** The form a courier accepts, or null: +386 40 123 456 → +38640123456. */
+export function normalisePhone(raw: string): string | null {
+  const phone = raw.replace(/[\s().\-/]/g, '').replace(/^00/, '+');
+  return /^\+[1-9]\d{6,14}$/.test(phone) ? phone : null;
 }
 
 /**

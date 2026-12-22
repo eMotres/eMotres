@@ -17,8 +17,10 @@ Two hosts exist — sandbox-api.eurosender.com and api.eurosender.com. The
 default is the sandbox: a wrong environment must cost a wrong quote, never a
 real booking.
 
-This module only ever QUOTES. It never books a shipment, because booking
-costs money and the spec forbids that without a separate decision.
+This module only ever QUOTES. Booking, labels, customs papers and tracking
+belong to the ERP: an employee checks the packed parcel after payment and books
+it there (spec §5). The shop reads the result back — see poll_shipments_once in
+shop_service.py.
 """
 
 from __future__ import annotations
@@ -184,6 +186,11 @@ def quote(packages: list[dict], destination: dict) -> list[dict]:
             continue
         gross, net = price.get("gross"), price.get("net")
         if gross is None:
+            continue
+        # Parcel-shop variants are often the cheapest and would win the sort,
+        # but they need a pick-up point nobody has chosen: we sell delivery to
+        # the address the customer typed.
+        if (service.get("serviceSubtype") or "door_to_door") != "door_to_door":
             continue
         options.append(
             {

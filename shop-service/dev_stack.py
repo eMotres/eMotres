@@ -67,7 +67,7 @@ CARRIER_RATE = {
     "options": {
         "serviceTypes": [
             {
-                "name": "standard",
+                "name": "selection",
                 "courierId": 1,
                 "edt": "3",
                 "minPickupDate": "2026-12-22",
@@ -170,6 +170,23 @@ class Stub(BaseHTTPRequestHandler):
         if self.role == "erp" and self.path.startswith("/received"):
             self._json(200, {"count": len(RECEIVED), "orders": RECEIVED})
             return
+        if self.role == "erp" and self.path.startswith("/shipments"):
+            # The contract asked of the ERP on 2026-12-22. DEV_SHIPMENT picks
+            # the state every order's parcel is in; empty means none yet.
+            query = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+            known = {o.get("reference") for o in RECEIVED}
+            state = os.environ.get("DEV_SHIPMENT", "")
+            parcel = {
+                "id": 1, "carrier": "DPD", "service": "regular_plus",
+                "trackingNo": "TEST0001", "trackingUrl": "https://example.com/?track=TEST0001",
+                "status": state, "handedOverAt": "2026-12-28T10:00:00+00:00",
+                "deliveredAt": "2026-12-30T10:00:00+00:00" if state == "delivered" else None,
+            }
+            self._json(200, [
+                {"reference": r, "shipments": [parcel] if state else []}
+                for r in query.get("reference", []) if r in known
+            ])
+            return
         if self.role == "erp" and self.path.startswith("/inventory/on-hand"):
             # Same shape as the real ERP's shop module: [{"sku", "qty"}], and
             # an unknown sku is simply absent. DEV_STOCK lets a run show the
@@ -251,6 +268,7 @@ def main() -> int:
         "ERP_TOKEN": "development-stand-in",
         # Push to the ERP quickly so the hand-off is visible while watching.
         "OUTBOX_INTERVAL": "2",
+        "SHIPMENT_INTERVAL": "2",
         "ALLOWED_ORIGINS": "http://localhost:3000,http://127.0.0.1:3000",
         "LOG_LEVEL": "INFO",
     }

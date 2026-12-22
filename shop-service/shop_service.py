@@ -29,7 +29,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import documents
@@ -67,6 +67,10 @@ VIES_CACHE_TTL = float(os.environ.get("VIES_CACHE_TTL", str(24 * 3600)))
 
 # Seconds between outbox sweeps. The worker also runs right after a write.
 OUTBOX_INTERVAL = float(os.environ.get("OUTBOX_INTERVAL", "30"))
+# How often to ask the ERP where the parcels are, and for how long after an
+# order was placed it is still worth asking.
+SHIPMENT_INTERVAL = float(os.environ.get("SHIPMENT_INTERVAL", "300"))
+SHIPMENT_WATCH_DAYS = int(os.environ.get("SHIPMENT_WATCH_DAYS", "180"))
 OUTBOX_MAX_ATTEMPTS = int(os.environ.get("OUTBOX_MAX_ATTEMPTS", "12"))
 
 # --- Single sign-on with AeroStator ---------------------------------------
@@ -291,6 +295,22 @@ CREATE TABLE IF NOT EXISTS outbox (
 );
 
 CREATE INDEX IF NOT EXISTS outbox_pending ON outbox(done_at, next_try_at);
+
+-- What the ERP says about the parcels of an order. The ERP books and tracks
+-- them; this is a copy, so the customer's page works while the ERP is down.
+CREATE TABLE IF NOT EXISTS order_shipments (
+    order_id       INTEGER NOT NULL REFERENCES orders(id),
+    erp_id         TEXT NOT NULL,
+    carrier        TEXT,
+    service        TEXT,
+    tracking_no    TEXT,
+    tracking_url   TEXT,
+    status         TEXT NOT NULL,
+    handed_over_at TEXT,
+    delivered_at   TEXT,
+    updated_at     TEXT NOT NULL,
+    PRIMARY KEY (order_id, erp_id)
+);
 
 -- The last thing the ERP said about stock, per SKU. When the ERP is down the
 -- shop shows this instead of falling silent (owner, 2026-12-21: "если ERP
@@ -637,6 +657,7 @@ def bearer_of(headers) -> str:
 
 COUNTRY_RE = re.compile(r"^[A-Za-z]{2}$")
 EMAIL_RE = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
+PHONE_RE = re.compile(r"^\+[1-9]\d{6,14}$")
 
 
 class Invalid(ValueError):
@@ -763,7 +784,9 @@ def build_quote(data: dict) -> dict:
         ship_vat = 0 if rate_bp is None else vat_of(ship_net, rate_bp)
         shipping = {
             "service": chosen["service"],
+            "courierId": chosen.get("courierId"),
             "estimatedDays": chosen["estimatedDays"],
+            "minPickupDate": chosen.get("minPickupDate"),
             "netCents": ship_net,
             "vatCents": ship_vat,
             "grossCents": ship_net + ship_vat,
@@ -803,6 +826,16 @@ def build_quote(data: dict) -> dict:
 # --------------------------------------------------------------------------
 # Orders
 # --------------------------------------------------------------------------
+
+
+def normalise_phone(raw: object) -> str:
+    """International form (E.164), which is what the couriers accept."""
+    phone = re.sub(r"[\s().\-/]", "", str(raw or ""))
+    if phone.startswith("00"):
+        phone = "+" + phone[2:]
+    if not PHONE_RE.match(phone):
+        raise Invalid("a phone number with the country code is required, e.g. +386 40 123 456")
+    return phone
 
 
 def _reference() -> str:
@@ -850,6 +883,9 @@ def create_order(data: dict, identity: dict | None = None) -> dict:
     email = str(customer.get("email", "")).strip()
     if not EMAIL_RE.match(email):
         raise Invalid("a valid customer email is required")
+
+    # No courier takes a parcel without a phone number for the recipient.
+    customer["phone"] = normalise_phone(customer.get("phone"))
 
     # The VAT id lives with the rest of the customer's details in the order
     # body, but the quote reads it from the top level. Carry it across rather
@@ -943,13 +979,15 @@ def create_order(data: dict, identity: dict | None = None) -> dict:
     return {"reference": reference, "accessToken": token, "replay": False}
 
 
-def enqueue(conn: sqlite3.Connection, order_id: int, kind: str, payload: dict) -> None:
+def enqueue(conn: sqlite3.Connection, order_id: int, kind: str, payload: dict,
+            part: str = "") -> None:
     """
     Queue one event for the ERP. The key is derived from the order and the
     kind, so replaying a provider webhook or retrying a request enqueues the
-    same row rather than a second one (spec §6).
+    same row rather than a second one (spec §6). `part` separates events that
+    happen once per parcel rather than once per order.
     """
-    event_key = f"{order_id}:{kind}"
+    event_key = f"{order_id}:{kind}" + (f":{part}" if part else "")
     conn.execute(
         """INSERT OR IGNORE INTO outbox (event_key, order_id, kind, payload, next_try_at)
            VALUES (?, ?, ?, ?, ?)""",
@@ -975,6 +1013,12 @@ def get_order(reference: str, token: str) -> dict | None:
             "SELECT submitted_at, statement, statutory FROM withdrawals WHERE order_id = ?",
             (row["id"],),
         ).fetchone()
+        shipments = conn.execute(
+            "SELECT carrier, service, tracking_no, tracking_url, status,"
+            " handed_over_at, delivered_at FROM order_shipments"
+            " WHERE order_id = ? AND status != 'cancelled' ORDER BY erp_id",
+            (row["id"],),
+        ).fetchall()
     customer = json.loads(row["customer"])
     return {
         "reference": row["reference"],
@@ -999,6 +1043,18 @@ def get_order(reference: str, token: str) -> dict | None:
         "vatTreatment": json.loads(row["vat_treatment"]),
         "createdAt": row["created_at"],
         "lines": [dict(l) for l in lines],
+        "shipments": [
+            {
+                "carrier": s["carrier"],
+                "service": s["service"],
+                "trackingNo": s["tracking_no"],
+                "trackingUrl": s["tracking_url"],
+                "status": s["status"],
+                "handedOverAt": s["handed_over_at"],
+                "deliveredAt": s["delivered_at"],
+            }
+            for s in shipments
+        ],
         "withdrawal": (
             {
                 "submittedAt": withdrawal["submitted_at"],
@@ -1178,6 +1234,8 @@ def push_event(row: sqlite3.Row) -> str | None:
             erp_call("POST", "/sales-order-withdrawals", payload)
         elif row["kind"] == "withdrawal.receipt":
             return send_withdrawal_receipt(payload)
+        elif row["kind"] == "shipment.sent":
+            return send_shipped(payload)
         else:
             log.warning("no ERP mapping for event %s — leaving it queued", row["kind"])
             return f"unmapped event kind {row['kind']}"
@@ -1223,6 +1281,143 @@ def send_confirmation(payload: dict) -> str | None:
     except mailer.MailError as exc:
         return f"mail: {exc}"
     return None
+
+
+def send_shipped(payload: dict) -> str | None:
+    """Tell the customer the parcel is with the courier. None, or an error to retry."""
+    if not mailer.configured():
+        log.warning("order %s: 'shipped' mail NOT sent, mail is %s",
+                    payload.get("reference"), mailer.describe())
+        return None
+    order = get_order(payload["reference"], payload["token"])
+    if order is None:
+        log.error("order %s vanished before its 'shipped' mail", payload.get("reference"))
+        return None
+    subject, text, html_body = documents.shipped_email(
+        order, payload["shipment"], payload.get("locale", "en"), payload["token"]
+    )
+    try:
+        mailer.send(payload["email"], subject, text, html_body)
+    except mailer.MailError as exc:
+        return f"mail: {exc}"
+    return None
+
+
+# --------------------------------------------------------------------------
+# Shipments: read back from the ERP
+# --------------------------------------------------------------------------
+#
+# The ERP books the parcel, prints the label and follows it. The shop asks how
+# it is going and shows the customer the answer. It asks, rather than being
+# told, because that needs no second key and no door into this service.
+
+SHIPMENT_STATUSES = ("preparing", "handed_over", "delivered", "exception", "cancelled")
+
+
+def _https_or_none(value: object) -> str | None:
+    """The link goes into a page and a mail, so only a plain https one passes."""
+    url = str(value or "").strip()
+    return url if url.startswith("https://") and len(url) <= 500 else None
+
+
+def record_shipments(reference: str, shipments: list[dict]) -> None:
+    """Store what the ERP said about one order; mail the customer on hand-over."""
+    with connect() as conn:
+        order = conn.execute(
+            "SELECT * FROM orders WHERE reference = ?", (reference,)
+        ).fetchone()
+        if order is None:
+            return
+        customer = json.loads(order["customer"])
+        for item in shipments:
+            erp_id, status = str(item.get("id") or ""), item.get("status")
+            if not erp_id or status not in SHIPMENT_STATUSES:
+                log.warning("order %s: ignoring a shipment with id %r, status %r",
+                            reference, item.get("id"), status)
+                continue
+            row = {
+                "carrier": item.get("carrier"), "service": item.get("service"),
+                "trackingNo": item.get("trackingNo"),
+                "trackingUrl": _https_or_none(item.get("trackingUrl")),
+                "status": status,
+                "handedOverAt": item.get("handedOverAt"),
+                "deliveredAt": item.get("deliveredAt"),
+            }
+            conn.execute(
+                """INSERT INTO order_shipments (order_id, erp_id, carrier, service,
+                       tracking_no, tracking_url, status, handed_over_at, delivered_at,
+                       updated_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                   ON CONFLICT(order_id, erp_id) DO UPDATE SET
+                       carrier = excluded.carrier, service = excluded.service,
+                       tracking_no = excluded.tracking_no,
+                       tracking_url = excluded.tracking_url, status = excluded.status,
+                       handed_over_at = excluded.handed_over_at,
+                       delivered_at = excluded.delivered_at,
+                       updated_at = excluded.updated_at""",
+                (order["id"], erp_id, *row.values(), now_iso()),
+            )
+            # Only the hand-over itself: a printed label or a tracking number
+            # is not a parcel on its way (spec §5, §6). The outbox key makes
+            # it one mail per parcel, however often the ERP is asked.
+            if status == "handed_over":
+                enqueue(conn, order["id"], "shipment.sent",
+                        {"reference": reference, "token": order["access_token"],
+                         "email": customer.get("email"),
+                         "locale": str(customer.get("locale") or "en"),
+                         "shipment": row},
+                        part=erp_id)
+
+        states = [r["status"] for r in conn.execute(
+            "SELECT status FROM order_shipments WHERE order_id = ? AND status != 'cancelled'",
+            (order["id"],),
+        )]
+        new = None
+        if states and all(x == "delivered" for x in states):
+            new = "delivered"
+        elif any(x in ("handed_over", "delivered") for x in states):
+            new = "shipped"
+        # A withdrawal or a cancellation is a legal fact; a courier scan does
+        # not undo it.
+        if new and order["status"] not in (new, "withdrawn", "cancelled"):
+            conn.execute("UPDATE orders SET status = ?, updated_at = ? WHERE id = ?",
+                         (new, now_iso(), order["id"]))
+
+
+def poll_shipments_once() -> int:
+    """Ask the ERP about every order still under way. Returns how many were asked."""
+    since = (datetime.now(timezone.utc) - timedelta(days=SHIPMENT_WATCH_DAYS)).isoformat(
+        timespec="seconds")
+    with connect() as conn:
+        refs = [r["reference"] for r in conn.execute(
+            """SELECT o.reference FROM orders o
+               WHERE o.created_at >= ? AND o.status NOT IN ('delivered', 'cancelled')
+                 AND EXISTS (SELECT 1 FROM outbox e WHERE e.order_id = o.id
+                             AND e.kind = 'order.created' AND e.done_at IS NOT NULL)
+                 AND (o.status != 'withdrawn' OR EXISTS (
+                      SELECT 1 FROM order_shipments s WHERE s.order_id = o.id
+                      AND s.status NOT IN ('delivered', 'cancelled')))
+               ORDER BY o.id""",
+            (since,),
+        )]
+    for start in range(0, len(refs), 100):
+        chunk = refs[start:start + 100]
+        query = urllib.parse.urlencode([("reference", r) for r in chunk])
+        rows = erp_call("GET", f"/shipments?{query}")
+        for row in rows if isinstance(rows, list) else []:
+            if row.get("reference") in chunk:
+                record_shipments(row["reference"], row.get("shipments") or [])
+    return len(refs)
+
+
+def shipment_loop(stop: threading.Event) -> None:
+    while not stop.wait(SHIPMENT_INTERVAL):
+        try:
+            poll_shipments_once()
+        except ErpError as exc:
+            log.warning("shipment status not refreshed: %s", exc)
+        except Exception:  # never let the worker thread die
+            log.exception("shipment poll failed")
 
 
 def run_outbox_once() -> int:
@@ -1449,6 +1644,8 @@ def main() -> None:
     stop = threading.Event()
     worker = threading.Thread(target=outbox_loop, args=(stop,), daemon=True)
     worker.start()
+    if ERP_BASE_URL:
+        threading.Thread(target=shipment_loop, args=(stop,), daemon=True).start()
 
     server = ThreadingHTTPServer(("127.0.0.1", PORT), ShopHandler)
     log.info("shop service listening on 127.0.0.1:%d", PORT)

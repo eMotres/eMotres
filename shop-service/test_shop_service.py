@@ -66,7 +66,7 @@ def setUpModule() -> None:
     svc.init_db()
 
 
-CUSTOMER = {"email": "buyer@example.com", "name": "Buyer"}
+CUSTOMER = {"email": "buyer@example.com", "name": "Buyer", "phone": "+386 40 123 456"}
 
 # A fixed carrier answer: €12.00 net. Tests must never call Eurosender.
 SHIPPING_OPTION = {
@@ -382,7 +382,7 @@ class SingleSignOn(unittest.TestCase):
         body = {
             **cart(),
             "requestId": "req-sso-001",
-            "customer": {"email": "typed@example.com", "name": "Typed"},
+            "customer": {"email": "typed@example.com", "name": "Typed", "phone": "+38640123456"},
         }
         with self._answer(account):
             identity = svc.identity_from_token("tok-good")
@@ -399,7 +399,8 @@ class SingleSignOn(unittest.TestCase):
 
     def test_a_signed_in_customer_need_not_retype_an_email(self):
         account = {"sub": "user-7", "email": "known@example.com", "name": "Known"}
-        body = {**cart(), "requestId": "req-sso-002"}  # no customer block at all
+        body = {**cart(), "requestId": "req-sso-002",
+                "customer": {"phone": "+38640123456"}}  # the account has no phone
         with self._answer(account):
             identity = svc.identity_from_token("tok-good")
         with fake_shipping():
@@ -525,6 +526,17 @@ class EurosenderClient(unittest.TestCase):
         self.assertEqual([o["service"] for o in options], ["standard", "express"])
         self.assertEqual(options[0]["netCents"], 1200)
         self.assertEqual(options[0]["grossCents"], 1464)
+
+    def test_a_parcel_shop_rate_is_not_offered_for_a_street_address(self):
+        price = {"original": {"currencyCode": "EUR", "net": 5.0, "gross": 6.1}}
+        payload = {"options": {"serviceTypes": [
+            {"name": "selection", "serviceSubtype": "door_to_shop", "price": price},
+            {"name": "regular_plus", "serviceSubtype": "door_to_door",
+             "price": {"original": {"currencyCode": "EUR", "net": 12.0, "gross": 14.64}}},
+        ]}}
+        with unittest.mock.patch.object(svc.eurosender, "API_KEY", "k"), self._carrier(payload):
+            options = svc.eurosender.quote([{"parcelId": "A1"}], {"country": "DE"})
+        self.assertEqual([o["service"] for o in options], ["regular_plus"])
 
     def test_a_rate_in_another_currency_is_ignored(self):
         payload = {
@@ -1032,6 +1044,109 @@ class ViesParsing(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
+
+
+class Shipments(unittest.TestCase):
+    """The ERP books and follows parcels; the shop repeats what it says."""
+
+    PARCEL = {"id": 12, "carrier": "DPD", "service": "regular_plus",
+              "trackingNo": "0099", "trackingUrl": "https://track.example/0099",
+              "status": "preparing", "handedOverAt": None, "deliveredAt": None}
+
+    def order(self, key):
+        with fake_shipping():
+            made = svc.create_order({**cart(), "requestId": key, "customer": CUSTOMER})
+        with svc.connect() as conn:      # the ERP has accepted the order
+            conn.execute("UPDATE outbox SET done_at = 'x' WHERE done_at IS NULL")
+        return made["reference"], made["accessToken"]
+
+    def say(self, ref, **parcel):
+        svc.record_shipments(ref, [{**self.PARCEL, **parcel}])
+
+    def mails(self, ref):
+        with svc.connect() as conn:
+            return conn.execute(
+                "SELECT COUNT(*) FROM outbox e JOIN orders o ON o.id = e.order_id"
+                " WHERE o.reference = ? AND e.kind = 'shipment.sent'", (ref,)).fetchone()[0]
+
+    def test_a_label_or_a_tracking_number_is_not_a_dispatch(self):
+        ref, token = self.order("req-ship-001")
+        self.say(ref)                    # tracking number is there, parcel is not
+        order = svc.get_order(ref, token)
+        self.assertEqual(order["status"], "awaiting_payment")
+        self.assertEqual(order["shipments"][0]["status"], "preparing")
+        self.assertEqual(self.mails(ref), 0)
+
+    def test_hand_over_mails_once_however_often_the_erp_is_asked(self):
+        ref, token = self.order("req-ship-002")
+        for _ in range(3):
+            self.say(ref, status="handed_over")
+        self.assertEqual(svc.get_order(ref, token)["status"], "shipped")
+        self.assertEqual(self.mails(ref), 1)
+
+    def test_two_parcels_are_two_mails_and_delivered_needs_both(self):
+        ref, token = self.order("req-ship-003")
+        self.say(ref, status="handed_over")
+        self.say(ref, id=13, status="handed_over")
+        self.say(ref, status="delivered")
+        self.assertEqual(svc.get_order(ref, token)["status"], "shipped")
+        self.say(ref, id=13, status="delivered")
+        self.assertEqual(svc.get_order(ref, token)["status"], "delivered")
+        self.assertEqual(self.mails(ref), 2)
+
+    def test_a_scan_does_not_undo_a_withdrawal(self):
+        ref, token = self.order("req-ship-004")
+        svc.record_withdrawal({"reference": ref, "token": token, "name": "Buyer",
+                               "email": CUSTOMER["email"], "confirm": True})
+        self.say(ref, status="handed_over")
+        self.assertEqual(svc.get_order(ref, token)["status"], "withdrawn")
+
+    def test_only_a_plain_https_link_reaches_the_customer(self):
+        ref, token = self.order("req-ship-005")
+        self.say(ref, trackingUrl="javascript:alert(1)")
+        self.assertIsNone(svc.get_order(ref, token)["shipments"][0]["trackingUrl"])
+
+    def test_nonsense_from_the_erp_is_ignored(self):
+        ref, token = self.order("req-ship-006")
+        self.say(ref, status="teleported")
+        self.assertEqual(svc.get_order(ref, token)["shipments"], [])
+
+    def test_the_poll_asks_only_about_orders_under_way(self):
+        done, _ = self.order("req-ship-007")
+        self.say(done, status="delivered")
+        open_, _ = self.order("req-ship-008")
+        asked = []
+
+        def erp(method, path, payload=None):
+            asked.append(path)
+            return [{"reference": open_, "shipments": [{**self.PARCEL, "status": "handed_over"}]}]
+
+        with unittest.mock.patch.object(svc, "erp_call", erp):
+            svc.poll_shipments_once()
+        self.assertIn(open_, asked[0])
+        self.assertNotIn(done, "".join(asked))
+        self.assertEqual(self.mails(open_), 1)
+
+    def test_the_mail_carries_the_tracking_link_in_both_languages(self):
+        ref, token = self.order("req-ship-009")
+        order = svc.get_order(ref, token)
+        for lang in ("en", "zh"):
+            subject, text, body = svc.documents.shipped_email(order, self.PARCEL, lang, token)
+            self.assertIn(ref, subject)
+            for part in (text, body):
+                self.assertIn("https://track.example/0099", part)
+                self.assertIn("DPD", part)
+
+
+class PhoneForTheCourier(unittest.TestCase):
+    def test_international_forms_are_normalised(self):
+        for raw in ("+386 40 123-456", "0038640123456", "+386 (40) 123.456"):
+            self.assertEqual(svc.normalise_phone(raw), "+38640123456")
+
+    def test_missing_or_local_numbers_are_refused(self):
+        for raw in (None, "", "040 123 456", "+0 12", "call me"):
+            with self.subTest(raw=raw), self.assertRaises(svc.Invalid):
+                svc.normalise_phone(raw)
 
 
 class StockView(unittest.TestCase):

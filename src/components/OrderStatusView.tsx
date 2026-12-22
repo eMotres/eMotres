@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import type { Locale } from '@/i18n/dictionaries';
-import { fetchOrder, proformaUrl, ShopApiError, type OrderView } from '@/lib/shopApi';
+import { fetchOrder, proformaUrl, serviceName, ShopApiError, type OrderView } from '@/lib/shopApi';
 import { readPlacedOrders, tokenFor } from '@/lib/orders';
 import { formatEur } from '@/lib/pricing';
 import { getProductBySku } from '@/lib/products';
@@ -28,6 +28,17 @@ const t = {
     withdrawn: 'You withdrew from this contract on',
     thanksWithdrawn: 'This order has been withdrawn.',
     nextWithdrawn: 'The contract is at an end and nothing is owed. If you have already paid, we refund you within 14 days of your notice. If the motor is already with you, send it back within 14 days of your notice.',
+    parcels: 'Parcels',
+    tracking: 'Tracking number',
+    track: 'Track the parcel',
+    thanksShipped: 'Your order has been shipped.',
+    thanksDelivered: 'Your order has been delivered.',
+    parcel: {
+      preparing: 'Being prepared for the courier',
+      handed_over: 'With the courier',
+      delivered: 'Delivered',
+      exception: 'The courier reports a problem — we are looking into it',
+    },
     keep: 'Keep this link — it is the only way back to this order.',
     notFound: 'We cannot find that order. Check the link, or write to sales@emotres.com with your order reference.',
     offline: 'The shop service cannot be reached right now. Your order is not lost — try this link again in a minute.',
@@ -40,6 +51,7 @@ const t = {
       paid: 'Paid',
       in_production: 'In production',
       shipped: 'Shipped',
+      delivered: 'Delivered',
       cancelled: 'Cancelled',
       withdrawn: 'Withdrawn — the contract is at an end',
     } as Record<string, string>,
@@ -60,6 +72,17 @@ const t = {
     withdrawn: '您已于以下时间撤销本合同：',
     thanksWithdrawn: '本订单已撤销。',
     nextWithdrawn: '合同已终止，您无需支付任何款项。若您已付款，我们将在收到您通知后 14 天内退款。若电机已在您处，请在通知后 14 天内寄回。',
+    parcels: '包裹',
+    tracking: '运单号',
+    track: '查询包裹',
+    thanksShipped: '您的订单已发货。',
+    thanksDelivered: '您的订单已送达。',
+    parcel: {
+      preparing: '正在准备交付快递',
+      handed_over: '已交付快递公司',
+      delivered: '已送达',
+      exception: '快递公司报告异常 —— 我们正在处理',
+    },
     keep: '请保存此链接 —— 这是再次打开该订单的唯一方式。',
     notFound: '找不到该订单。请检查链接，或将订单编号发送至 sales@emotres.com。',
     offline: '暂时无法连接商店服务。您的订单没有丢失，请稍后重新打开此链接。',
@@ -72,6 +95,7 @@ const t = {
       paid: '已付款',
       in_production: '生产中',
       shipped: '已发货',
+      delivered: '已送达',
       cancelled: '已取消',
       withdrawn: '已撤约 —— 合同已终止',
     } as Record<string, string>,
@@ -158,6 +182,8 @@ export default function OrderStatusView({ locale = 'en' }: { locale?: Locale }) 
 
   if (!order) return null;
 
+  const onItsWay = order.status === 'shipped' || order.status === 'delivered';
+
   return (
     <div className="space-y-6">
       {/* A withdrawn order must not keep thanking the customer and pointing
@@ -170,11 +196,20 @@ export default function OrderStatusView({ locale = 'en' }: { locale?: Locale }) 
         }
       >
         <p className={order.withdrawal ? 'font-bold text-text-primary' : 'font-bold text-green-900'}>
-          {order.withdrawal ? s.thanksWithdrawn : s.thanks}
+          {order.withdrawal
+            ? s.thanksWithdrawn
+            : order.status === 'delivered'
+              ? s.thanksDelivered
+              : onItsWay
+                ? s.thanksShipped
+                : s.thanks}
         </p>
-        <p className={order.withdrawal ? 'text-sm text-text-secondary mt-1' : 'text-sm text-green-900 mt-1'}>
-          {order.withdrawal ? s.nextWithdrawn : s.next}
-        </p>
+        {/* Once the parcel has left, "nothing has been charged" is no longer true. */}
+        {(order.withdrawal || !onItsWay) && (
+          <p className={order.withdrawal ? 'text-sm text-text-secondary mt-1' : 'text-sm text-green-900 mt-1'}>
+            {order.withdrawal ? s.nextWithdrawn : s.next}
+          </p>
+        )}
       </div>
 
       <div className="rounded-xl border border-surface-tertiary bg-surface-primary p-6">
@@ -223,7 +258,7 @@ export default function OrderStatusView({ locale = 'en' }: { locale?: Locale }) 
             <li className="flex justify-between py-2 text-sm">
               <span className="text-text-secondary">
                 {s.delivery}
-                {order.shipping.service ? ` (${order.shipping.service})` : ''}
+                {order.shipping.service ? ` (${serviceName(order.shipping.service, locale)})` : ''}
               </span>
               <span className="text-text-primary font-semibold">
                 {formatEur(order.shipping.grossCents)}
@@ -231,6 +266,33 @@ export default function OrderStatusView({ locale = 'en' }: { locale?: Locale }) 
             </li>
           )}
         </ul>
+
+        {(order.shipments ?? []).length > 0 && (
+          <>
+            <h2 className="font-extrabold text-text-primary mt-6 mb-2">{s.parcels}</h2>
+            <ul className="divide-y divide-surface-tertiary">
+              {order.shipments.map((p, i) => (
+                <li key={p.trackingNo ?? i} className="py-2 text-sm">
+                  <p className="font-semibold text-text-primary">
+                    {p.carrier ? `${p.carrier} — ` : ''}
+                    {s.parcel[p.status]}
+                  </p>
+                  {p.trackingNo && (
+                    <p className="text-text-secondary">
+                      {s.tracking}: {p.trackingNo}
+                    </p>
+                  )}
+                  {p.trackingUrl && (
+                    <a href={p.trackingUrl} target="_blank" rel="noopener noreferrer"
+                      className="text-brand font-semibold hover:underline">
+                      {s.track} →
+                    </a>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
 
         <p className="text-xs text-text-secondary mt-4">
           {vatReason(order.vatTreatment.kind, order.destinationCountry, locale, order.vatTreatment.reason)}
