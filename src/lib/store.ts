@@ -35,10 +35,9 @@ export function isBuyable(product: Product): boolean {
 // Link scaffold above. Prices, VAT and carriage are decided by the service;
 // this flag only decides whether the site SHOWS the cart at all.
 //
-// Off unless NEXT_PUBLIC_SHOP_ONLINE is "true" at build time. The default is
-// off on purpose: switching the shop on in front of customers is the owner's
-// decision, not a side effect of a deploy. Development and staging builds set
-// the variable; the production build does not until he says so.
+// Off unless NEXT_PUBLIC_SHOP_ONLINE is "true" at build time. On in production
+// since 2026-12-22 (.env.production), on the owner's word. Showing the shop and
+// taking orders are two decisions: the second is ORDERS_OPEN on the server.
 // ─────────────────────────────────────────────────────────────────────────────
 
 export const SHOP_ONLINE = process.env.NEXT_PUBLIC_SHOP_ONLINE === 'true';
