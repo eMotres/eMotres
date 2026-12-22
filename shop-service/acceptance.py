@@ -18,6 +18,7 @@ turning the shop on, and the thing to re-run after touching anything in it.
 
 import json
 import os
+import re
 import sys
 
 # The output carries euro signs and Chinese; a Windows console defaults to
@@ -26,6 +27,7 @@ if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 
 BASE = os.environ.get("SHOP_BASE", "http://127.0.0.1:8099/api/shop")
@@ -191,6 +193,20 @@ def main():
     time.sleep(3)
     check("the ERP has not heard of it", us["reference"] not in
           [o.get("reference") for o in http("GET", f"{ERP}/received")["orders"]])
+    to_sales = [m for m in http("GET", f"{ERP}/mails")["mails"]
+                if m["to"].startswith("sales@") and us["reference"] in m["subject"]]
+    check("sales got one mail about it", len(to_sales) == 1)
+    link = re.search(r"/api/shop(/staff/orders/\S+)", to_sales[0]["text"]).group(1)
+    page = http("GET", BASE + link)
+    check("the link shows the order and two buttons",
+          "Acceptance d.o.o." in page and page.count('name="decision"') == 2)
+    urllib.request.urlopen(BASE + link.partition("?")[0], timeout=30, data=urllib.parse.urlencode(
+        {"key": link.partition("key=")[2], "decision": "confirm"}).encode()).read()
+    held = http("GET", f"{where}?token={us['accessToken']}")
+    check("confirmed by sales, it can be paid",
+          held["status"] == "awaiting_payment" and bool(held["confirmedAt"]), str(held["confirmedAt"]))
+    http("GET", f"{where}/proforma?token={us['accessToken']}&lang=en")
+    check("and now there is a proforma", True)
     builder = http("POST", f"{BASE}/quote", cart(country="DE", postcode="10115", city="Berlin",
                                                  purpose="integration"))
     check("so does a German company that builds the motor in",
@@ -213,6 +229,12 @@ def main():
     again = place(body)
     check("a double submit does NOT create a second order",
           again["reference"] == ref and again["replay"] is True)
+
+    confirmed = [m for m in http("GET", f"{ERP}/mails")["mails"]
+                 if ref in m["subject"] and "We confirm your order" in m["text"]]
+    check("one confirmation is mailed, with the terms in it",
+          len(confirmed) == 1 and "CISG" in confirmed[0]["text"]
+          and f"version {http('GET', f'{BASE}/health')['termsVersion']}" in confirmed[0]["text"])
 
     print("\n=== 7. the order as the customer sees it ===")
     order = http("GET", f"{BASE}/orders/{ref}?token={token}")

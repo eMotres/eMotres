@@ -129,6 +129,8 @@ export interface OrderView {
   reference: string;
   status: string;
   customer?: { customerType?: CustomerType };
+  /** When our confirmation was mailed; before that the order is only an offer. */
+  confirmedAt: string | null;
   destinationCountry: string;
   currency: string;
   netCents: number;

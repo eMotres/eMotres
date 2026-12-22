@@ -68,6 +68,10 @@ The owner's decision of 2026-12-22. The rules live in `build_quote` and
   the link can decide, so it goes to `SHOP_STAFF_MAIL` alone.
 - **For how long.** Five working days (Terms, section 5). After that the order
   lapses by itself, the motors are free and the buyer is told.
+- **The confirmation is the contract.** `confirmed_at` is the moment our
+  confirmation was mailed. Before it no company's order can be paid, there is no
+  proforma, the buyer can take the order back, and the five working days run.
+  With mail off, the service keeps orders closed.
 - **Terms.** The buyer accepts a version by name (`termsVersion`). The text comes
   from `src/content/terms` through `terms.json`, every version sold under stays
   in the database, and the order confirmation carries the accepted text. The

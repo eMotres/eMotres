@@ -44,13 +44,14 @@ Na našo zahtevo potrdite, da je blago prispelo, in nam predložite druga razumn
 
 1. Ob zaključku nakupa vnesete podatke, navedete, za kaj potrebujete motorje, in lahko vnose popravljate do oddaje naročila. S pritiskom na gumb za naročilo nam daste zavezujočo ponudbo.
 2. Prejem vsakega naročila potrdimo po e-pošti. **Pogodba je sklenjena, ko vam postane dostopna naša potrditev naročila s predračunom.** Samo obvestilo o prejemu še ni potrditev naročila.
-3. Nekatera naročila najprej preverimo, zlasti izvoz in naročila motorjev, ki bodo uporabljeni ali vgrajeni v drugi državi EU in ne v Sloveniji. Na to vas opozorimo pred oddajo naročila. Prosimo, da ne plačate, dokler ne prejmete naše potrditve. Do takrat lahko takšno naročilo po e-pošti umaknete. Če ga ne potrdimo v **5 delovnih dneh**, preneha veljati.
+3. Nekatera naročila najprej preverimo, zlasti izvoz in naročila motorjev, ki bodo uporabljeni ali vgrajeni v drugi državi EU in ne v Sloveniji. Na to vas opozorimo pred oddajo naročila. Prosimo, da ne plačate, dokler ne prejmete naše potrditve.
+4. Dokler vam naša potrditev ne postane dostopna, lahko vsako naročilo po e-pošti umaknete. Če vam ne postane dostopna v **5 delovnih dneh** od oddaje naročila, vaša ponudba preneha veljati.
 
 Naročilo lahko zavrnemo. Če je bila cena očitno napačna ali se izkaže, da motor ni na voljo, vam to sporočimo in naročila ne potrdimo.
 
 Za vaše naročilo veljajo pogoji, ki ste jih sprejeli ob zaključku nakupa. V potrditvi navedemo njihovo različico in priložimo izvod, ki ga lahko shranite. Vaše naročilo hranimo in vam na zahtevo pošljemo kopijo.
 
-Pogodbo lahko sklenete v angleščini ali slovenščini. Če se jezikovne različice razlikujejo, velja angleška. Kitajska različica je informativna.
+Pogodbo lahko sklenete v angleščini, slovenščini ali kitajščini. Če se jezikovne različice razlikujejo, prevlada angleška različica.
 
 Delovni dnevi so od ponedeljka do petka, razen dela prostih dni v Sloveniji.
 
@@ -58,19 +59,19 @@ Delovni dnevi so od ponedeljka do petka, razen dela prostih dni v Sloveniji.
 
 Celotni znesek plačate vnaprej z bančnim nakazilom na račun, naveden na predračunu, in kot sklic navedete številko naročila. Če je to na strani naročila ponujeno, lahko plačate tudi s kartico na varni strani našega ponudnika plačilnih storitev. Bančne stroške zunaj Slovenije krijete vi.
 
-Rok plačila je **14 dni** od naše potrditve. Če plačila do takrat ne prejmemo, lahko naročilo po e-pošti prekličemo. Stroškov preklica ne zaračunamo. Prisilni predpisi o zamudi pri plačilu ostajajo v veljavi. Plačilo, ki prispe pozneje, vrnemo, razen če se skupaj dogovorimo za nadaljevanje.
+Rok plačila je **14 dni** od dneva, ko vam naša potrditev postane dostopna. Če plačila do takrat ne prejmemo, lahko naročilo po e-pošti prekličemo. Stroškov preklica ne zaračunamo. Prisilni predpisi o zamudi pri plačilu ostajajo v veljavi. Plačilo, ki prispe pozneje, vrnemo, razen če se skupaj dogovorimo za nadaljevanje.
 
 Pobotate lahko terjatve, ki niso sporne, so pravnomočno ugotovljene ali izhajajo iz naše kršitve iste pogodbe.
 
 ## 7. Dostava
 
-Dobavljamo **CPT na naslov za dostavo, naveden v naši potrditvi (Incoterms 2020)**. Prevoz uredimo mi, vi pa plačate strošek dostave, prikazan ob zaključku nakupa. **Nevarnost preide na vas, ko paket v Ljubljani izročimo prvemu prevozniku.** Izvozno carinjenje uredimo mi, uvozno carinjenje in njegove stroške pa vi, kadar je potrebno. Pošljemo vam številko za sledenje. Paketa ne zavarujemo, razen če se tako dogovorimo.
+Dobavljamo **CPT na naslov za dostavo, naveden v naši potrditvi (Incoterms 2020)**. Prevoz uredimo mi, vi pa plačate strošek dostave, prikazan ob zaključku nakupa. **Nevarnost preide na vas, ko paket v Ljubljani izročimo prvemu prevozniku.** Izvozno carinjenje uredimo mi, uvozno in tranzitno carinjenje ter njune stroške pa vi, kadar je to potrebno. Pošljemo vam številko za sledenje. Paketa ne zavarujemo, razen če se tako dogovorimo.
 
 To ne izključuje naše odgovornosti za blago z napako, neustrezno embalažo ali kršitev naših obveznosti pri organizaciji prevoza.
 
 V potrditvi navedemo dan, do katerega blago odpošljemo. Če ni naveden, ga odpošljemo v 10 delovnih dneh od prejema plačila. Datumi prispetja, ki jih navaja kurirska služba, so ocene. Če zamujamo, nam lahko pisno določite primeren dodatni rok. Če blaga ne odpošljemo niti v tem roku, lahko odstopite od pogodbe.
 
-Za zamudo zaradi dogodkov, ki jih nismo mogli predvideti ali se jim izogniti, ne odgovarjamo. O njej vas takoj obvestimo in storimo, kar je razumno, da jo skrajšamo. Če traja več kot 60 dni, lahko vsaka stran odstopi od pogodbe.
+Za zamudo ne odgovarjamo, če jo povzročijo okoliščine, ki so nastale po sklenitvi pogodbe in jih nismo mogli preprečiti, odpraviti ali se jim izogniti. Vaše zakonske pravice, kadar izpolnitev postane nemogoča, ostanejo nespremenjene. O zamudi vas takoj obvestimo in storimo, kar je razumno, da jo skrajšamo. Če traja več kot 60 dni, lahko vsaka stran odstopi od pogodbe.
 
 Po odstopu vam plačilo vrnemo brez nepotrebnega odlašanja, najpozneje v 14 dneh.
 
@@ -88,11 +89,11 @@ Motorje ob prejemu takoj preglejte. O vidnih napakah nas pisno obvestite v **8 d
 
 Jamčimo, da ima vsak motor navedene lastnosti in brezhibno deluje **eno leto** od dobave. Ta garancija velja poleg vaših pravic iz naslova napak. Tudi rok, v katerem se mora pokazati skrita napaka iz 8. točke, je eno leto.
 
-Pišite na sales@emotres.com, navedite številko naročila ter opišite okvaro in pogoje delovanja. Fotografije ali meritev nam bodo v pomoč. Sporočili vam bomo, kako motor vrniti.
+Pišite na sales@emotres.com, navedite številko naročila ter opišite okvaro in pogoje delovanja. V pomoč nam bodo fotografije ali rezultati meritev. Sporočili vam bomo, kako motor vrniti. Če s tem zamujamo, se razumni rok za odpravo napake ne podaljša in vaših pravic ne izgubite.
 
-Upravičeno okvaro odpravimo v razumnem roku, praviloma v 30 dneh od prejema motorja, ali motor zamenjamo. Če v razumnem roku ne storimo ne enega ne drugega, lahko zahtevate znižanje kupnine ali razveljavite nakup tega motorja. Lahko se tudi dogovorimo za vračilo kupnine.
+Če gre za okvaro, ki jo krije garancija, motor popravimo v razumnem roku, praviloma v 30 dneh od prejema, ali ga zamenjamo. Če v razumnem roku ne storimo ne enega ne drugega, lahko zahtevate znižanje kupnine ali odstopite od pogodbe glede tega motorja. Lahko se tudi dogovorimo za vračilo kupnine.
 
-Potrebni prevoz v obe smeri uredimo in plačamo mi ter nosimo njegovo nevarnost. Namesto da bi zahtevali vračilo motorja, vam lahko takoj pošljemo novega.
+Potrebni prevoz v obe smeri uredimo in plačamo mi, nosimo njegovo nevarnost ter krijemo neizogibne stroške carinjenja, povezane z njim. Pisno vam lahko potrdimo, da motorja z okvaro ni treba vrniti, in vam v razumnem roku pošljemo nadomestnega.
 
 Manjše popravilo podaljša garancijo za čas, ko motorja niste mogli uporabljati. Po zamenjavi ali bistvenem popravilu začne teči nov enoletni rok za motor oziroma za zamenjani ali popravljeni del.
 
@@ -106,16 +107,16 @@ To ne vpliva na vašo pravico, da naročilo umaknete pred našo potrditvijo (5. 
 
 ## 11. Odgovornost
 
-Neomejeno odgovarjamo za namen in hudo malomarnost, za smrt in telesne poškodbe, po predpisih o odgovornosti za izdelke, za napake, ki so nam bile znane in jih nismo razkrili, ter povsod, kjer zakon omejitve ne dopušča.
+Neomejeno odgovarjamo za naklep in hudo malomarnost, za smrt in telesne poškodbe, po predpisih o odgovornosti za izdelke, za napake, ki so nam bile znane in jih nismo razkrili, ter povsod, kjer zakon omejitve ne dopušča.
 
-Pri navadni malomarnosti ne odgovarjamo za izgubljeni dobiček in izpad proizvodnje, kolikor zakon to dopušča. Za drugo škodo je naša odgovornost omejena na ceno naročila, razen če je ta znesek v očitnem nesorazmerju s škodo. Te omejitve ne zmanjšujejo vaših pravic do popravila, zamenjave, znižanja kupnine ali vračila plačila.
+Pri navadni malomarnosti ne odgovarjamo za izgubljeni dobiček in izpad delovanja, kolikor zakon to dopušča. Za drugo škodo je naša odgovornost omejena na ceno naročila, razen če je ta znesek v očitnem nesorazmerju s škodo. Te omejitve ne zmanjšujejo vaših pravic do popravila, zamenjave, znižanja kupnine ali vračila plačila.
 
 Če morate zaradi napake motorja poravnati zahtevek potrošnika, vaša zakonska regresna pravica do nas ostane nespremenjena.
 
 ## 12. Če motorje prodajate naprej ali jih vgradite v izdelek
 
 - Predajte navodila, omejitve in opozorila ter ne odstranjujte oznak z motorja.
-- Vsaka stran izpolni registracije, poročila in plačila za embalažo ter druge obveznosti, ki jih zakon nalaga njej. Če motorje v drugi državi prodate naprej ali razpakirate, tam izpolnite obveznosti, ki so vaše. Obveznosti, ki jih zakon nalaga nam, ostanejo naše.
+- Vsaka stran opravi registracije, odda poročila, plača pristojbine za embalažo in izpolni druge obveznosti, ki jih zakon nalaga njej. Če motorje v drugi državi prodate naprej ali razpakirate, tam izpolnite obveznosti, ki so vaše. Obveznosti, ki jih zakon nalaga nam, ostanejo naše.
 - Ob zaključku nakupa resnično navedite, ali motorje prodajate naprej, vgradite ali uporabljate sami, in nam na zahtevo predložite razumna dokazila.
 - Če izveste za nesrečo ali varnostno tveganje v zvezi z našim motorjem, nas takoj obvestite in nam pomagajte pri morebitnem odpoklicu.
 

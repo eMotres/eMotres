@@ -22,7 +22,7 @@ Note the damage with the courier and tell us at once at sales@emotres.com, with 
 
 ## Faulty motor
 
-Every motor has a one-year guarantee. Write to sales@emotres.com with the order reference, a description of the fault and the operating conditions. Photos or a measurement help. We repair or replace the motor and pay the transport. Please wait for our return instructions before you send it.
+Every motor has a one-year guarantee. Write to sales@emotres.com with the order reference, a description of the fault and the operating conditions. Photos or a measurement help. We repair or replace the motor and pay the transport. Please wait for our return instructions before you send it. Our delay in giving them does not extend the reasonable time for a remedy or remove your rights.
 
 ## Cancelling an order
 

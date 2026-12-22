@@ -31,6 +31,8 @@ const t = {
     nextPaid: 'We have sent you a confirmation by e-mail. The tax invoice follows separately.',
     thanksHeld: 'Thank you. We have received your order request.',
     nextHeld: 'Please do not pay yet. Our sales team checks the request and e-mails you the proforma invoice, usually within two working days.',
+    thanksReceived: 'Thank you. We have received your order.',
+    nextReceived: 'Our confirmation with the proforma invoice comes by e-mail. Please do not pay before you have it.',
     thanksDeclined: 'We could not accept this order.',
     nextDeclined: 'Nothing is due. We have written to you by e-mail.',
     cancelAsked: 'You asked us to cancel this order on',
@@ -90,6 +92,8 @@ const t = {
   "nextPaid": "Potrditev smo vam poslali po e-pošti. Račun boste prejeli ločeno.",
   "thanksHeld": "Hvala. Prejeli smo vaše povpraševanje za naročilo.",
   "nextHeld": "Prosimo, da še ne plačate. Naša prodaja povpraševanje pregleda in vam po e-pošti pošlje predračun, običajno v dveh delovnih dneh.",
+  "thanksReceived": "Hvala. Vaše naročilo smo prejeli.",
+  "nextReceived": "Našo potrditev s predračunom prejmete po e-pošti. Prosimo, da pred tem ne plačate.",
   "thanksDeclined": "Tega naročila nismo mogli sprejeti.",
   "nextDeclined": "Plačati vam ni treba ničesar. Pisali smo vam po e-pošti.",
   "cancelAsked": "Za preklic tega naročila ste nas prosili dne",
@@ -149,6 +153,8 @@ const t = {
     nextPaid: '确认邮件已发送给您，正式发票将另行发送。',
     thanksHeld: '谢谢，我们已收到您的订购申请。',
     nextHeld: '请暂勿付款。销售人员审核后会通过邮件向您发送形式发票，通常在两个工作日内。',
+    thanksReceived: '谢谢，我们已收到您的订单。',
+    nextReceived: '我们会通过邮件发送附有形式发票的订单确认。收到确认前请勿付款。',
     thanksDeclined: '我们无法接受此订单。',
     nextDeclined: '您无需支付任何款项。我们已通过邮件通知您。',
     cancelAsked: '您已于以下时间申请取消此订单：',
@@ -324,6 +330,8 @@ export default function OrderStatusView({ locale = 'en' }: { locale?: Locale }) 
   const paid = order.payment.paidAt !== null;
   const held = order.status === 'awaiting_confirmation';
   const declined = order.status === 'cancelled';
+  // Ordered, but our confirmation has not been mailed yet: nothing to pay.
+  const received = order.status === 'awaiting_payment' && order.customer?.customerType === 'business' && !order.confirmedAt;
   const company = order.customer?.customerType === 'business';
   // A company's request to cancel does not end the contract by itself.
   const ended = (order.withdrawal !== null && order.withdrawal.statutory) || declined;
@@ -346,6 +354,8 @@ export default function OrderStatusView({ locale = 'en' }: { locale?: Locale }) 
             ? s.thanksWithdrawn
             : held
             ? s.thanksHeld
+            : received
+            ? s.thanksReceived
             : order.status === 'delivered'
               ? s.thanksDelivered
               : onItsWay
@@ -363,6 +373,8 @@ export default function OrderStatusView({ locale = 'en' }: { locale?: Locale }) 
               ? s.nextWithdrawn
               : held
               ? s.nextHeld
+              : received
+              ? s.nextReceived
               : paid
                 ? s.nextPaid
                 : confirming
@@ -397,7 +409,7 @@ export default function OrderStatusView({ locale = 'en' }: { locale?: Locale }) 
           <div>
             <dt className="text-text-secondary">{s.status}</dt>
             <dd className="font-semibold text-text-primary">
-              {s.statuses[order.status] ?? order.status}
+              {(received ? s.statuses.awaiting_confirmation : s.statuses[order.status]) ?? order.status}
             </dd>
           </div>
           <div>
@@ -506,7 +518,7 @@ export default function OrderStatusView({ locale = 'en' }: { locale?: Locale }) 
           </p>
         )}
 
-        {!held && !declined && <a
+        {!held && !declined && !received && <a
           href={proformaUrl(order.reference, tokenParam || tokenFor(order.reference) || '', locale)}
           target="_blank"
           rel="noopener"

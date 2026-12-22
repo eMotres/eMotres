@@ -1216,6 +1216,9 @@ class WhatIsNotInStockCannotBeBought(unittest.TestCase):
         with self.shelf(1):
             with fake_vies("valid", "SI", "22399933"):
                 made = self.order(customerType="business", vatId="SI22399933")
+            with svc.connect() as conn:     # as if our confirmation had been mailed
+                conn.execute("UPDATE orders SET confirmed_at = created_at WHERE reference = ?",
+                             (made["reference"],))
             answer = svc.record_withdrawal({
                 "reference": made["reference"], "token": made["accessToken"],
                 "name": "Buyer", "email": "buyer@example.com", "confirm": True})
@@ -1324,7 +1327,6 @@ class CompaniesOnly(unittest.TestCase):
         self.assertEqual(svc.decide_order(ref, key, False), "awaiting_payment")
         self.assertEqual(self.events(ref)[2:], ["order.created", "order.confirmation"])
         order = svc.get_order(ref, made["accessToken"])
-        self.assertIsNotNone(order["confirmedAt"])
         with svc.connect() as conn:
             sent = json.loads(conn.execute(
                 "SELECT payload FROM outbox WHERE event_key LIKE '%order.created'"
@@ -1357,6 +1359,48 @@ class CompaniesOnly(unittest.TestCase):
             self.assertIn("CISG", html_body)
             self.assertNotIn("**", text + html_body)
             self.assertNotIn("{", text)
+
+    def test_an_order_is_an_offer_until_the_confirmation_is_mailed(self):
+        """Terms, section 5: no payment, no deadline and no contract before that."""
+        def row(ref):
+            with svc.connect() as conn:
+                return conn.execute("SELECT * FROM orders WHERE reference = ?", (ref,)).fetchone()
+
+        made, order = self.buy(self.body())
+        ref = made["reference"]
+        with unittest.mock.patch.object(svc.revolut, "configured", return_value=True):
+            self.assertIsNone(order["confirmedAt"])
+            self.assertFalse(svc.card_payable(row(ref)))
+            with unittest.mock.patch.object(svc.mailer, "configured", return_value=True), \
+                    unittest.mock.patch.object(svc.mailer, "send",
+                                               side_effect=svc.mailer.MailError("down")):
+                svc.run_outbox_once()
+            self.assertIsNone(row(ref)["confirmed_at"])     # the mail did not go
+            with svc.connect() as conn:
+                conn.execute("UPDATE outbox SET next_try_at = 0 WHERE done_at IS NULL")
+            with unittest.mock.patch.object(svc.mailer, "configured", return_value=True), \
+                    unittest.mock.patch.object(svc.mailer, "send"):
+                svc.run_outbox_once()
+            self.assertIsNotNone(row(ref)["confirmed_at"])
+            self.assertTrue(svc.card_payable(row(ref)))
+        # From here on a request to cancel is only a request.
+        svc.record_withdrawal({"reference": ref, "token": made["accessToken"],
+                               "name": "B", "email": "buyer@example.com", "confirm": True})
+        self.assertEqual(row(ref)["status"], "awaiting_payment")
+
+    def test_an_unmailed_confirmation_lapses_and_is_not_sent_later(self):
+        made, _ = self.buy(self.body())
+        ref = made["reference"]
+        with svc.connect() as conn:
+            conn.execute("UPDATE orders SET created_at = '2026-12-01T09:00:00+00:00'"
+                         " WHERE reference = ?", (ref,))
+        self.assertEqual(svc.lapse_held_once(), 1)
+        self.assertEqual(self.events(ref)[2:], ["order.withdrawn", "request.lapsed"])
+        with unittest.mock.patch.object(svc.mailer, "configured", return_value=True), \
+                unittest.mock.patch.object(svc.mailer, "send") as send:
+            self.assertIsNone(svc.send_confirmation({
+                "reference": ref, "token": made["accessToken"], "email": "a@b.c"}))
+        send.assert_not_called()
 
     def test_published_terms_do_not_change_quietly(self):
         with open(svc.TERMS_PATH, encoding="utf-8") as fh:

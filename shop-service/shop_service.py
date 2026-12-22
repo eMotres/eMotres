@@ -323,7 +323,9 @@ CREATE TABLE IF NOT EXISTS orders (
     shipping_vat_cents INTEGER NOT NULL DEFAULT 0,
     erp_order_id  TEXT,
     -- An order a person has to confirm first: the key in the mail to sales, the
-    -- ERP hand-off that waits with it, and when it was confirmed.
+    -- ERP hand-off that waits with it. confirmed_at: when our confirmation was
+    -- mailed. The contract is made by that mail (Terms, section 5), so nobody
+    -- pays and no deadline runs before it, for any company's order.
     staff_key     TEXT,
     held_payload  TEXT,
     confirmed_at  TEXT,
@@ -1272,12 +1274,17 @@ def lapses_on(created_at: str) -> date:
     return day
 
 
+# A company's order before our confirmation has been mailed: still only an offer.
+UNCONFIRMED = ("terms_version IS NOT NULL AND confirmed_at IS NULL"
+               " AND status IN ('awaiting_confirmation', 'awaiting_payment')")
+
+
 def lapse_held_once() -> int:
-    """End the orders nobody confirmed in time, and free their motors."""
+    """End the offers we did not confirm in time, and free their motors."""
     today = datetime.now(timezone.utc).date()
     with connect() as conn:
         waiting = conn.execute(
-            "SELECT * FROM orders WHERE status = 'awaiting_confirmation'").fetchall()
+            f"SELECT * FROM orders WHERE {UNCONFIRMED}").fetchall()
         late = [row for row in waiting if today > lapses_on(row["created_at"])]
         for row in late:
             _end_held(conn, row, "lapsed")
@@ -1288,9 +1295,15 @@ def _end_held(conn: sqlite3.Connection, row: sqlite3.Row, why: str, reason: str 
     """Cancel a held order once and tell the buyer. `why`: declined or lapsed."""
     changed = conn.execute(
         "UPDATE orders SET status = 'cancelled', held_payload = NULL, updated_at = ?"
-        " WHERE id = ? AND status = 'awaiting_confirmation'", (now_iso(), row["id"])).rowcount
+        f" WHERE id = ? AND {UNCONFIRMED}", (now_iso(), row["id"])).rowcount
     if changed:
         customer = json.loads(row["customer"])
+        if row["status"] == "awaiting_payment":     # the ERP has this one already
+            enqueue(conn, row["id"], "order.withdrawn", {
+                "reference": row["reference"], "name": str(customer.get("name") or ""),
+                "email": customer["email"], "note": "", "statutory": False,
+                "statement": "Lapsed: our confirmation did not reach the buyer in time.",
+                "submittedAt": now_iso(), "locale": str(customer.get("locale") or "en")})
         enqueue(conn, row["id"], f"request.{why}", {
             "reference": row["reference"], "token": row["access_token"],
             "email": customer["email"], "locale": str(customer.get("locale") or "en"),
@@ -1310,12 +1323,15 @@ def decide_order(reference: str, key: str, accept: bool, reason: str = "") -> st
     lapse_held_once()  # a lapsed offer can no longer be accepted
     with connect() as conn:
         conn.execute("BEGIN IMMEDIATE")
+        waiting = conn.execute("SELECT status FROM orders WHERE id = ?", (
+            row["id"],)).fetchone()["status"] == "awaiting_confirmation"
         if not accept:
-            _end_held(conn, row, "declined", reason)
+            if waiting:     # only the first decision counts
+                _end_held(conn, row, "declined", reason)
         elif conn.execute(
-            "UPDATE orders SET status = 'awaiting_payment', confirmed_at = ?, held_payload = NULL,"
+            "UPDATE orders SET status = 'awaiting_payment', held_payload = NULL,"
             " updated_at = ? WHERE id = ? AND status = 'awaiting_confirmation'",
-            (stamp, stamp, row["id"]),
+            (stamp, row["id"]),
         ).rowcount:
             customer = json.loads(row["customer"])
             enqueue(conn, row["id"], "order.created", json.loads(row["held_payload"]))
@@ -1450,6 +1466,8 @@ class PaymentUnavailable(Exception):
 
 def card_payable(order: sqlite3.Row) -> bool:
     if not revolut.configured() or order["status"] != "awaiting_payment":
+        return False
+    if order["terms_version"] and not order["confirmed_at"]:
         return False
     # The proforma promises its price for this long and no longer.
     age = datetime.now(timezone.utc) - datetime.fromisoformat(
@@ -1725,7 +1743,7 @@ def record_withdrawal(data: dict) -> dict:
         # order we have not confirmed yet can simply be taken back (section 5).
         taken_back = not statutory and bool(conn.execute(
             "UPDATE orders SET status = 'cancelled', held_payload = NULL, updated_at = ?"
-            " WHERE id = ? AND status = 'awaiting_confirmation'", (stamp, row["id"])).rowcount)
+            f" WHERE id = ? AND {UNCONFIRMED}", (stamp, row["id"])).rowcount)
         if statutory:
             conn.execute(
                 "UPDATE orders SET status = 'withdrawn', updated_at = ? WHERE id = ?",
@@ -1854,6 +1872,9 @@ def send_confirmation(payload: dict) -> str | None:
     if order is None:
         log.error("order %s vanished before its confirmation", payload.get("reference"))
         return None
+
+    if order["status"] in ("cancelled", "withdrawn"):
+        return None     # it ended before we confirmed it: do not accept it now
 
     subject, text, html_body = documents.confirmation_email(
         order, payload.get("locale", "en"), payload.get("token", ""), catalogue_title,
@@ -2081,6 +2102,10 @@ def run_outbox_once() -> int:
                     "UPDATE outbox SET done_at = ?, last_error = NULL WHERE id = ?",
                     (now_iso(), row["id"]),
                 )
+                if row["kind"] == "order.confirmation" and mailer.configured():
+                    conn.execute(
+                        "UPDATE orders SET confirmed_at = ? WHERE id = ? AND confirmed_at IS NULL"
+                        " AND status = 'awaiting_payment'", (now_iso(), row["order_id"]))
                 sent += 1
             else:
                 attempts = row["attempts"] + 1
@@ -2099,6 +2124,7 @@ def run_outbox_once() -> int:
                     "outbox %s attempt %d failed, retrying in %ds: %s",
                     row["event_key"], attempts, delay, error,
                 )
+            conn.commit()   # a slow next event must not hold this one back
     return sent
 
 
@@ -2242,7 +2268,7 @@ class ShopHandler(BaseHTTPRequestHandler):
             lang = (query.get("lang") or ["en"])[0]
             order = get_order(reference, token)
             # Before sales has confirmed there is nothing to pay.
-            if order is None or order["status"] == "awaiting_confirmation":
+            if order is None or (order["termsVersion"] and not order["confirmedAt"]):
                 self._send(404, {"error": "not found"})
                 return
             self._send_html(200, documents.proforma_html(order, lang, catalogue_title))
@@ -2341,6 +2367,11 @@ def main() -> None:
     init_db()
     load_terms()
 
+    global ORDERS_OPEN
+    if ORDERS_OPEN and not mailer.configured():
+        log.error("orders stay CLOSED: they are confirmed by e-mail, and mail is %s",
+                  mailer.describe())
+        ORDERS_OPEN = False
     if not ERP_BASE_URL:
         log.warning("ERP_BASE_URL is not set — events will queue until it is")
     if OSS_ACTIVE and not DESTINATION_RATES_BP:

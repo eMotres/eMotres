@@ -44,33 +44,34 @@ On request you confirm to us that the goods arrived and give us other reasonable
 
 1. You enter your details in the checkout, say what the motors are for, and can correct your entries until you order. With the order button you make us a binding offer.
 2. We acknowledge every order by e-mail. **The contract is made when our order confirmation, with the proforma invoice, becomes accessible to you.** An acknowledgement alone is not a confirmation.
-3. We check some orders first, in particular exports and orders of motors that will be used or built in in an EU country other than Slovenia. The checkout tells you so before you order. Please do not pay before you have our confirmation. Until then you can take back such an order by e-mail. If we do not confirm it within **5 working days**, it lapses.
+3. We check some orders first, in particular exports and orders of motors that will be used or built in in an EU country other than Slovenia. The checkout tells you so before you order. Please do not pay before you have our confirmation.
+4. Until our confirmation becomes accessible to you, you can take back any order by e-mail. If it does not become accessible within **5 working days** after you submit the order, your offer lapses.
 
 We may decline an order. If a price was obviously wrong or a motor turns out not to be available, we tell you instead of confirming the order.
 
 The terms you accepted in the checkout apply to your order. Our confirmation names their version and contains a copy that you can save. We store your order and send you a copy on request.
 
-You can conclude the contract in English or Slovenian. If the language versions differ, the English one applies. The Chinese version is for information.
+You can conclude the contract in English, Slovenian or Chinese. If the language versions differ, the English version prevails.
 
-Working days are Monday to Friday, except public holidays in Slovenia.
+Working days are Monday to Friday, excluding statutory non-working days in Slovenia.
 
 ## 6. Payment
 
 You pay the full amount in advance, by bank transfer to the account on the proforma invoice, quoting the order reference. Where the order page offers it, you can also pay by card on the secure page of our payment provider. Bank charges outside Slovenia are yours.
 
-Payment is due within **14 days** of our confirmation. If it has not reached us by then, we can cancel the order by e-mail. We charge no cancellation fee. Mandatory rules on late payment are not affected. We return a payment that arrives after that, unless we both agree to continue.
+Payment is due within **14 days** after our confirmation becomes accessible to you. If it has not reached us by then, we can cancel the order by e-mail. We charge no cancellation fee. Mandatory rules on late payment are not affected. We return a payment that arrives after that, unless we both agree to continue.
 
 You can set off claims that are undisputed, finally decided by a court, or arise from our breach of the same contract.
 
 ## 7. Delivery
 
-We deliver **CPT your delivery address stated in our confirmation (Incoterms 2020)**. We arrange the carriage, and you pay the delivery charge shown in the checkout. **The risk passes to you when we hand the parcel to the first carrier in Ljubljana.** We handle export clearance, you handle import clearance and its costs where they are required. We send you the tracking number. We do not insure the parcel unless we agree on it.
+We deliver **CPT your delivery address stated in our confirmation (Incoterms 2020)**. We arrange the carriage, and you pay the delivery charge shown in the checkout. **The risk passes to you when we hand the parcel to the first carrier in Ljubljana.** We handle export clearance; you handle import and transit clearance and their costs where required. We send you the tracking number. We do not insure the parcel unless we agree on it.
 
 This does not exclude our responsibility for defective goods, for inadequate packing or for a breach of our duties in arranging the carriage.
 
 The confirmation states the day by which we dispatch. If it states none, we dispatch within 10 working days of receiving your payment. Arrival dates given by the courier are estimates. If we are late, you can set us a reasonable additional period in writing. If we do not dispatch within it, you can withdraw from the contract.
 
-We are not responsible for a delay caused by events that we could not foresee or avoid. We tell you promptly and take reasonable steps to shorten the delay. If it lasts more than 60 days, either side can withdraw from the contract.
+We are not liable for delay caused by circumstances arising after the contract was made that we could not prevent, overcome or avoid. Your statutory rights where performance becomes impossible remain unaffected. We tell you promptly and take reasonable steps to shorten the delay. If it lasts more than 60 days, either side can withdraw from the contract.
 
 After a withdrawal we refund what you paid without undue delay, at the latest within 14 days.
 
@@ -88,11 +89,11 @@ If a motor is defective, we first repair or replace it. If we refuse, if this fa
 
 We guarantee that each motor has the stated characteristics and works properly for **one year** from delivery. This guarantee is additional to your rights from defects. The period in which hidden defects must appear under section 8 is also one year.
 
-Write to sales@emotres.com, give the order reference and describe the fault and the operating conditions. Photos or a measurement help. We tell you how to return the motor.
+Write to sales@emotres.com, give the order reference and describe the fault and the operating conditions. Photos or a measurement help. We tell you how to return the motor. Our delay in doing so does not extend the reasonable time for a remedy or remove your rights.
 
 We repair a justified fault within a reasonable time, as a rule 30 days from receiving the motor, or replace the motor. If neither is done within a reasonable time, you can ask for a lower price or cancel the purchase of that motor. We can also agree on a refund with you.
 
-We arrange and pay the necessary transport both ways and bear its risk. Instead of asking for the motor back, we can send you a new one at once.
+We arrange and pay the necessary transport both ways, bear its risk and cover unavoidable related customs clearance charges. We may confirm in writing that you need not return the faulty motor, and send you a replacement within a reasonable time.
 
 A minor repair extends the guarantee by the time you could not use the motor. After a replacement or a substantial repair a new period of one year starts, for the motor or for the part that was replaced or repaired.
 

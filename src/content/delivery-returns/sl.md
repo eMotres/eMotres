@@ -22,7 +22,7 @@ Poškodbo zabeležite pri kurirju in nas takoj obvestite na sales@emotres.com te
 
 ## Motor z okvaro
 
-Za vsak motor velja enoletna garancija. Pišite na sales@emotres.com ter navedite številko naročila, opis okvare in pogoje delovanja. Fotografije ali meritev nam bodo v pomoč. Motor popravimo ali zamenjamo in plačamo prevoz. Pred pošiljanjem motorja počakajte na naša navodila za vračilo.
+Za vsak motor velja enoletna garancija. Pišite na sales@emotres.com ter navedite številko naročila, opis okvare in pogoje delovanja. V pomoč nam bodo fotografije ali rezultati meritev. Motor popravimo ali zamenjamo in plačamo prevoz. Pred pošiljanjem motorja počakajte na naša navodila za vračilo. Če z njimi zamujamo, se razumni rok za odpravo napake ne podaljša in vaših pravic ne izgubite.
 
 ## Preklic naročila
 

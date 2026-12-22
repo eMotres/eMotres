@@ -40,6 +40,7 @@ import json
 import os
 import shutil
 import signal
+import socketserver
 import subprocess
 import sys
 import tempfile
@@ -47,6 +48,7 @@ import threading
 import time
 import urllib.parse
 import urllib.request
+from email import message_from_bytes, policy
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -56,6 +58,7 @@ CARRIER_PORT = int(os.environ.get("DEV_CARRIER_PORT", "8097"))
 ERP_PORT = int(os.environ.get("DEV_ERP_PORT", "8098"))
 VIES_PORT = int(os.environ.get("DEV_VIES_PORT", "8096"))
 REVOLUT_PORT = int(os.environ.get("DEV_REVOLUT_PORT", "8095"))
+MAIL_PORT = int(os.environ.get("DEV_MAIL_PORT", "8094"))
 
 # A fallback parcel for a priced product that has none. Both 40-series motors
 # now carry their own (bare weight + 20 g, the owner's rule of 2026-12-21), so
@@ -211,6 +214,9 @@ class Stub(BaseHTTPRequestHandler):
         if self.role == "erp" and self.path.startswith("/received"):
             self._json(200, {"count": len(RECEIVED), "orders": RECEIVED})
             return
+        if self.role == "erp" and self.path.startswith("/mails"):
+            self._json(200, {"mails": MAILS})
+            return
         if self.role == "erp" and self.path.startswith("/shipments"):
             # The contract asked of the ERP on 2026-12-22. DEV_SHIPMENT picks
             # the state every order's parcel is in; empty means none yet.
@@ -241,6 +247,34 @@ class Stub(BaseHTTPRequestHandler):
             self._json(200, rows)
             return
         self._json(404, {"error": "not here"})
+
+
+MAILS: list[dict] = []
+
+
+class MailSink(socketserver.StreamRequestHandler):
+    """Takes every mail the shop sends and shows it at the ERP stand-in's /mails."""
+
+    def handle(self) -> None:
+        def say(line: str) -> None:
+            self.wfile.write(line.encode() + b"\r\n")
+
+        say("220 dev mail sink")
+        while line := self.rfile.readline():
+            verb = line[:4].upper()
+            if verb == b"DATA":
+                say("354 go on")
+                raw = b""
+                while (part := self.rfile.readline()) not in (b".\r\n", b""):
+                    raw += part
+                msg = message_from_bytes(raw, policy=policy.default)
+                MAILS.append({"to": msg["To"], "subject": msg["Subject"],
+                              "text": msg.get_body(("plain",)).get_content()})
+                print(f"  >>> mail to {msg['To']}: {msg['Subject']}")
+            elif verb == b"QUIT":
+                say("221 bye")
+                return
+            say("250 ok")
 
 
 def serve(port: int, role: str) -> ThreadingHTTPServer:
@@ -311,6 +345,10 @@ def main() -> int:
     erp = serve(ERP_PORT, "erp")
     vies = serve(VIES_PORT, "vies")
     cards = serve(REVOLUT_PORT, "revolut")
+    mail = socketserver.ThreadingTCPServer(("127.0.0.1", MAIL_PORT), MailSink)
+    mail.daemon_threads = True
+    threading.Thread(target=mail.serve_forever, daemon=True).start()
+    print(f"  mail sink      http://127.0.0.1:{ERP_PORT}/mails  (every mail the shop sends)")
     print(f"  carrier stub   http://127.0.0.1:{CARRIER_PORT}  (stands in for Eurosender)")
     print(f"  ERP stub       http://127.0.0.1:{ERP_PORT}/received  (stands in for the ERP)")
     print(f"  VIES stub      http://127.0.0.1:{VIES_PORT}  (stands in for the Commission)")
@@ -332,6 +370,9 @@ def main() -> int:
         "PAYMENT_INTERVAL": "2",
         "ORDERS_OPEN": os.environ.get("ORDERS_OPEN", "1"),
         "SITE_URL": "http://localhost:3000",
+        "SHOP_MAIL_ENABLED": "1", "SMTP_HOST": "127.0.0.1", "SMTP_PORT": str(MAIL_PORT),
+        "SMTP_NOAUTH": "1", "SMTP_USER": "", "SMTP_PASS": "",
+        "MAIL_FROM": "shop@example.com", "SHOP_MAIL_BCC": "", "SHOP_STAFF_MAIL": "sales@example.com",
         # Push to the ERP quickly so the hand-off is visible while watching.
         "OUTBOX_INTERVAL": "2",
         "SHIPMENT_INTERVAL": "2",
