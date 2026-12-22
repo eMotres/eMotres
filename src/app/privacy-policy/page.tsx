@@ -31,8 +31,8 @@ export default function PrivacyPolicyPage() {
           <section>
             <h2 className="text-lg font-bold text-text-primary mb-3">2. What we process, why, and for how long</h2>
             <ul className="list-disc pl-5 space-y-2 mt-2">
-              <li><strong className="text-text-primary">Contact and quote forms.</strong> We store your name, email address, subject, message, the form and its language, the time, your IP address, your browser type and the page you came from. We use your message to answer you: if you ask for steps towards a contract with you, on the basis of Art. 6(1)(b) GDPR; for other enquiries, also those for a company, on the basis of our legitimate interest in answering them (Art. 6(1)(f)). We use the technical data to prevent abuse of the forms, which is also our legitimate interest. We keep an enquiry, including our email copy, for no longer than 3 years after our last contact about it, unless we need it longer to meet a legal obligation or to deal with a legal claim.</li>
-              <li><strong className="text-text-primary">Orders and invoices.</strong> The data needed to fulfil an order and to invoice it. Legal basis: the contract (Art. 6(1)(b)) and our legal obligations (Art. 6(1)(c)). We keep invoices for 10 years after the end of the year they belong to, as Slovenian tax law requires.</li>
+              <li><strong className="text-text-primary">Contact and quote forms.</strong> We store your name, email address, subject, message, the form and its language, the time, your IP address, your browser and device type (user agent) and the page you came from. We use your message to answer you: if you ask for steps towards a contract with you, on the basis of Art. 6(1)(b) GDPR; for other enquiries, also those for a company, on the basis of our legitimate interest in answering them (Art. 6(1)(f)). We use the technical data to prevent abuse of the forms, which is also our legitimate interest. We keep an enquiry, including our email copy, for no longer than 3 years after our last contact about it, unless we need it longer to meet a legal obligation or to deal with a legal claim.</li>
+              <li><strong className="text-text-primary">Orders and invoices.</strong> If you order from us: the data needed to fulfil the order and to invoice it, which the contract and tax law require. Legal basis: the contract (Art. 6(1)(b)) and our legal obligations (Art. 6(1)(c)). We keep invoices for 10 years after the end of the year they belong to, as Slovenian tax law requires.</li>
               <li><strong className="text-text-primary">Server logs.</strong> Your IP address, the time and the page requested. We use them to run the site and protect it against attacks. Legal basis: legitimate interest (Art. 6(1)(f)). The logs of the web server are kept for 14 days. The technical log of the form service can also contain IP addresses; it is overwritten when it reaches its size limit, normally within a year.</li>
               <li><strong className="text-text-primary">Google Analytics and Google Ads.</strong> Only if you agree. See section 3.</li>
             </ul>
@@ -48,7 +48,7 @@ export default function PrivacyPolicyPage() {
             </p>
             <ul className="list-disc pl-5 space-y-2 mt-2">
               <li><strong className="text-text-primary">Google Analytics</strong> shows us which pages are visited. It uses the cookies <code>_ga</code>, which tells browsers apart, and <code>_ga_6BEVZ36QEB</code>, which keeps the state of a visit. They last up to 2 years and can be renewed when you come back; your browser may delete them sooner. Google receives the pages you visit, your approximate location, and data about your browser and device. The data of single events is kept in our account for 14 months at most. Summary reports without single visitors are kept longer.</li>
-              <li><strong className="text-text-primary">Google Ads</strong> shows us whether somebody who came from one of our ads sent an enquiry. It uses cookies beginning with <code>_gcl_</code>, for example <code>_gcl_au</code>, which last up to 90 days, and can keep a similar entry in your browser’s local storage. Google then also keeps the measurement on its own servers under its own rules. We do not use it to show you personalised ads.</li>
+              <li><strong className="text-text-primary">Google Ads</strong> shows us whether somebody who came from one of our ads sent an enquiry. It uses cookies beginning with <code>_gcl_</code>, for example <code>_gcl_au</code> and, after a click on an ad, <code>_gcl_aw</code>, and may use cookies beginning with <code>_gac_</code>. They last up to 90 days. It can also keep an entry <code>_gcl_ls</code> in your browser’s local storage, which stays until you withdraw your consent here or clear the storage. Google then also keeps the measurement on its own servers under its own rules. We do not use it to show you personalised ads.</li>
             </ul>
             <p className="mt-3">
               Legal basis: your consent (Art. 6(1)(a) GDPR and Article 225 of the Slovenian Electronic Communications Act, ZEKom-2). You can withdraw it for either service at any time: <CookieSettingsButton />. We then stop using that service here and delete what it stored under our site’s address. This does not delete what Google has already received or cookies on Google’s own domains. Withdrawing does not affect the lawfulness of what was done on the basis of your consent before.
@@ -81,13 +81,16 @@ export default function PrivacyPolicyPage() {
           <section>
             <h2 className="text-lg font-bold text-text-primary mb-3">5. Your rights</h2>
             <p>
-              You can ask us for access to your data, for its correction, erasure or restriction, and for a copy in a machine-readable format. <strong className="text-text-primary">You can object at any time, on grounds relating to your situation, to processing based on our legitimate interest.</strong> You can withdraw any consent at any time.
+              You can ask us for access to your data, for its correction, erasure or restriction, and for a copy in a machine-readable format. You can withdraw any consent at any time.
+            </p>
+            <p className="mt-3">
+              <strong className="text-text-primary">Right to object: you can object at any time, on grounds relating to your situation, to processing based on our legitimate interest.</strong>
             </p>
             <p className="mt-3">
               Write to <a href="mailto:sales@emotres.com" className="text-brand hover:underline">sales@emotres.com</a>. We answer within one month. You can also complain to the Slovenian Information Commissioner (<a href="https://www.ip-rs.si" target="_blank" rel="noopener noreferrer" className="text-brand hover:underline">ip-rs.si</a>) or to the data protection authority where you live.
             </p>
             <p className="mt-3">
-              We make no decisions with legal or similarly significant effects on you by automated means alone. Automatic checks only filter spam and limit how often a form can be sent.
+              We make no decisions with legal or similarly significant effects on you by automated means alone, including profiling. Automatic checks only filter spam and limit how often a form can be sent.
             </p>
           </section>
 

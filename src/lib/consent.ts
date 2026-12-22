@@ -35,7 +35,7 @@ export function parseConsent(raw: string | null, now: number): Consent | null {
   if (!raw) return null;
   try {
     const data = JSON.parse(raw) as { analytics?: unknown; ads?: unknown; at?: unknown };
-    if (typeof data?.at !== 'number' || data.at > now || now - data.at > MAX_AGE_MS) return null;
+    if (typeof data?.at !== 'number' || !Number.isFinite(data.at) || data.at > now || now - data.at > MAX_AGE_MS) return null;
     return { analytics: data.analytics === true, ads: data.ads === true };
   } catch {
     return null;

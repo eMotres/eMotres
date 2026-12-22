@@ -14,7 +14,7 @@ import { forgetGoogle, googleLoaded, loadGoogle, loadedFor } from '@/lib/gtag';
 const t = {
   en: {
     title: 'May we use Google Analytics and Google Ads?',
-    body: 'MOTRES d.o.o. asks your permission to use Google Analytics, which shows us which pages are visited, and Google Ads, which shows us whether one of our ads led to an enquiry. Both use cookies and send data about your visit, browser and device to Google. Neither is loaded unless you agree, and the site works the same either way. You can withdraw your consent at any time under “Cookie settings” at the bottom of the page. Data, storage periods and recipients:',
+    body: 'MOTRES d.o.o. asks your permission to use Google Analytics, which shows us which pages are visited, and Google Ads, which shows us whether one of our ads led to an enquiry. Both use cookies and send data about your visit, browser and device to Google, also in the United States. Neither is loaded unless you agree, and the site works the same either way. You can withdraw your consent at any time under “Cookie settings” at the bottom of the page. Data, storage periods and recipients:',
     policy: 'Privacy Policy',
     accept: 'Accept both',
     reject: 'Reject both',
@@ -25,7 +25,7 @@ const t = {
   },
   zh: {
     title: '我们可以使用 Google Analytics 和 Google Ads 吗？',
-    body: 'MOTRES d.o.o. 请求您的同意，以使用 Google Analytics（了解哪些页面被访问）和 Google Ads（了解我们的广告是否带来询价）。两者都使用 Cookie，并将您的访问、浏览器和设备数据发送给 Google。未经您同意，两者均不会加载；无论您如何选择，网站功能都不受影响。您可以随时通过页面底部的“Cookie 设置”撤回同意。有关数据、保存期限和接收方，请参阅：',
+    body: 'MOTRES d.o.o. 请求您的同意，以使用 Google Analytics（了解哪些页面被访问）和 Google Ads（了解我们的广告是否带来询价）。两者都使用 Cookie，并将您的访问、浏览器和设备数据发送给 Google（包括在美国）。未经您同意，两者均不会加载；无论您如何选择，网站功能都不受影响。您可以随时通过页面底部的“Cookie 设置”撤回同意。有关数据、保存期限和接收方，请参阅：',
     policy: '隐私政策',
     accept: '全部接受',
     reject: '全部拒绝',
@@ -84,7 +84,7 @@ export default function CookieConsent() {
   }
 
   const button =
-    'min-h-11 px-5 py-2.5 rounded-xl border border-brand text-sm font-semibold text-brand bg-white hover:bg-surface-secondary transition-colors';
+    'min-h-11 px-5 py-2.5 rounded-xl border border-brand text-sm font-semibold text-brand bg-surface-primary hover:bg-surface-secondary transition-colors';
 
   return (
     <div
@@ -92,7 +92,7 @@ export default function CookieConsent() {
       tabIndex={-1}
       role="region"
       aria-label={s.title}
-      className="fixed inset-x-0 bottom-0 z-50 max-h-[85vh] overflow-y-auto bg-white border-t border-border shadow-[0_-4px_24px_rgba(0,0,0,0.12)] focus:outline-none"
+      className="fixed inset-x-0 bottom-0 z-50 max-h-[85vh] overflow-y-auto bg-surface-primary border-t border-border shadow-[0_-4px_24px_rgba(0,0,0,0.12)] focus:outline-none"
     >
       <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-5">
         <p className="font-bold text-text-primary mb-1">{s.title}</p>

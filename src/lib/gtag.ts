@@ -47,6 +47,8 @@ export function loadGoogle(consent: Consent): void {
     // We measure whether an ad led to an enquiry. We do not build audiences.
     ad_personalization: 'denied',
   });
+  // Without a yes to Ads, an ad's click id in the address is not passed on.
+  if (!consent.ads) w.gtag('set', 'ads_data_redaction', true);
   w.gtag('js', new Date());
   if (consent.analytics) {
     w[`ga-disable-${GA_ID}`] = false; // set while nobody had agreed yet
