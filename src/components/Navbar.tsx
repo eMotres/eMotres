@@ -58,7 +58,7 @@ const Navbar = () => {
           </Link>
 
           {/* Desktop nav */}
-          <nav className="hidden md:flex items-center gap-7">
+          <nav className="hidden lg:flex items-center gap-4 xl:gap-7 whitespace-nowrap">
             {links.map(link => (
               <Link
                 key={link.href}
@@ -71,7 +71,7 @@ const Navbar = () => {
           </nav>
 
           {/* Desktop CTA */}
-          <div className="hidden md:flex items-center gap-3">
+          <div className="hidden lg:flex items-center gap-3 whitespace-nowrap">
             <LanguageSwitcher className="text-sm font-medium text-text-secondary hover:text-text-primary transition-colors" />
             <Link
               href={contactHref}
@@ -79,7 +79,7 @@ const Navbar = () => {
             >
               {t.contact}
             </Link>
-            <CartLink locale={locale} />
+            <CartLink locale={locale} compact />
             {!isProductPage && (
               <Link
                 href={quoteHref}
@@ -96,7 +96,7 @@ const Navbar = () => {
             type="button"
             aria-label={locale === 'sl' ? 'Odpri ali zapri meni' : 'Toggle menu'}
             aria-expanded={isOpen}
-            className="md:hidden p-2 rounded-md text-text-secondary hover:text-text-primary hover:bg-surface-secondary transition-colors"
+            className="lg:hidden p-2 rounded-md text-text-secondary hover:text-text-primary hover:bg-surface-secondary transition-colors"
           >
             {!isOpen ? (
               <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
@@ -113,7 +113,7 @@ const Navbar = () => {
 
       {/* Mobile menu */}
       {isOpen && (
-        <div className="md:hidden border-t border-border bg-surface-primary">
+        <div className="lg:hidden border-t border-border bg-surface-primary">
           <div className="max-w-7xl mx-auto px-4 py-3 flex flex-col gap-1">
             {links.map(link => (
               <Link
