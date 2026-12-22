@@ -1,4 +1,4 @@
-// Generates shop-service/catalogue.json and shop-service/countries.json from
+// Generates catalogue.json, countries.json and terms.json of shop-service from
 // the site's own data.
 //
 // The shop service must never scrape the website or keep its own copy of the
@@ -11,12 +11,13 @@
 // priceNetEur null, so the service can answer "this one is quote-only" instead
 // of "unknown SKU".
 
-import { writeFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { products } from '../src/lib/products.ts';
 import { COUNTRIES } from '../src/lib/countries.ts';
+import { fillTerms, TERMS_DATE, TERMS_VERSION } from '../src/lib/terms.ts';
 import { productTitleZh } from '../src/lib/products.zh.ts';
 import { productTitleSl } from '../src/lib/products.sl.ts';
 
@@ -71,3 +72,15 @@ writeFileSync(
   'utf8',
 );
 console.log(`countries.json written: ${Object.keys(countries).length} countries`);
+
+// The terms the checkout shows, for the copy in the order confirmation.
+const termsDir = new URL('../src/content/terms/', import.meta.url);
+const texts = Object.fromEntries(
+  (['en', 'sl', 'zh'] as const).map(l => [l, fillTerms(readFileSync(new URL(`${l}.md`, termsDir), 'utf8'), l)]),
+);
+writeFileSync(
+  new URL('../shop-service/terms.json', import.meta.url),
+  JSON.stringify({ version: TERMS_VERSION, date: TERMS_DATE, source: 'src/content/terms', texts }, null, 2) + '\n',
+  'utf8',
+);
+console.log(`terms.json written: version ${TERMS_VERSION}`);

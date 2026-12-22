@@ -15,6 +15,7 @@ import { productTitleZh } from '@/lib/products.zh';
 import { vatReason } from '@/lib/vatWording';
 import { shopErrorText } from '@/lib/shopText';
 import { formatEur } from '@/lib/pricing';
+import { TERMS_VERSION } from '@/lib/terms';
 import {
   ShopApiError,
   fetchHealthSafely,
@@ -96,6 +97,7 @@ const t = {
     blockStock: 'There are not enough motors in stock for this order.',
     blockClosed: 'Online ordering is not open yet.',
     blockCompanies: 'We sell to companies only.',
+    blockCountry: 'We do not deliver online orders to this country.',
   },
   sl: {
     empty: 'Vaša košarica je prazna.',
@@ -165,6 +167,7 @@ const t = {
     blockStock: 'Na zalogi ni dovolj motorjev za to naročilo.',
     blockClosed: 'Spletno naročanje še ni odprto.',
     blockCompanies: 'Prodajamo samo podjetjem.',
+    blockCountry: 'Spletnih naročil v to državo ne dostavljamo.',
   },
   zh: {
     empty: '购物车是空的。',
@@ -234,6 +237,7 @@ const t = {
     blockStock: '现货数量不足以完成此订单。',
     blockClosed: '在线订购尚未开放。',
     blockCompanies: '我们仅面向企业销售。',
+    blockCountry: '在线订单不向该国家或地区发货。',
   },
 } as const;
 
@@ -412,6 +416,7 @@ export default function CheckoutView({ locale = 'en' }: { locale?: Locale }) {
         purpose: form.purpose || undefined,
         agreedGrossCents: quote.grossCents,
         businessDeclaration: form.declared,
+        termsVersion: TERMS_VERSION,
         customer: {
           email: form.email.trim(),
           name: form.name.trim(),
@@ -455,6 +460,7 @@ export default function CheckoutView({ locale = 'en' }: { locale?: Locale }) {
     'out-of-stock': s.blockStock,
     'not-open': s.blockClosed,
     'companies-only': s.blockCompanies,
+    'country-not-served': s.blockCountry,
   };
 
   const field =

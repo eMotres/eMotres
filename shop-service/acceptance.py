@@ -79,8 +79,9 @@ def eur(cents):
 def place(body, expect=201, **changes):
     """Place an order the way the checkout does: with the total it was shown."""
     total = http("POST", f"{BASE}/quote", body)["grossCents"]
+    terms = http("GET", f"{BASE}/health")["termsVersion"]
     return http("POST", f"{BASE}/orders", {
-        "agreedGrossCents": total, "businessDeclaration": True, **body, **changes}, expect=expect)
+        "agreedGrossCents": total, "businessDeclaration": True, "termsVersion": terms, **body, **changes}, expect=expect)
 
 
 VAT_IDS = {"SI": "SI22399933", "DE": "DE123456789", "AT": "ATU12345678"}

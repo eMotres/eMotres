@@ -66,6 +66,13 @@ The owner's decision of 2026-12-22. The rules live in `build_quote` and
   buttons do. Confirmed, the order goes to the ERP and the buyer gets the
   proforma. Declined, it is cancelled and the motors are free again. Whoever has
   the link can decide, so it goes to `SHOP_STAFF_MAIL` alone.
+- **For how long.** Five working days (Terms, section 5). After that the order
+  lapses by itself, the motors are free and the buyer is told.
+- **Terms.** The buyer accepts a version by name (`termsVersion`). The text comes
+  from `src/content/terms` through `terms.json`, every version sold under stays
+  in the database, and the order confirmation carries the accepted text. The
+  service refuses to start when a text changed without a new version number.
+- **Where to.** Only the countries in `countries.json`, the checkout's own list.
 - **When.** `ORDERS_OPEN` is a second lock next to the stock: the first motors
   booked into the ERP must not open the shop by themselves.
 
@@ -95,8 +102,8 @@ field in the request body does nothing. It used to be trusted, which meant a
 buyer could choose their own tax rate by editing one field.
 
 Three outcomes, never two — `valid`, `invalid`, `unverified` — and only
-`valid` exempts. An unreachable VIES charges VAT, because a wrong exemption is
-a tax liability we carry and a wrong charge is a credit note we can issue.
+`valid` exempts. For a company, an unreachable VIES stops the order until it
+answers again: the number is also the proof that the buyer is a company.
 
 A valid number from a member state other than the delivery country does **not**
 exempt automatically either: that is a triangulation case, and it goes to a

@@ -64,7 +64,8 @@ def place(body, identity=None):
     """Order the way the checkout does: with the total the buyer was shown and,
     for a company, what the form asks of one."""
     if body.get("customerType") == "business":
-        body = {"purpose": "resale", "businessDeclaration": True, **body,
+        body = {"purpose": "resale", "businessDeclaration": True,
+                "termsVersion": svc.TERMS_VERSION, **body,
                 "customer": {"company": "Example GmbH", **body["customer"]}}
         if body["destinationCountry"] == "SI" and not body.get("vatId"):
             with fake_vies("valid", "SI", "22399933"):
@@ -89,6 +90,7 @@ def setUpModule() -> None:
     svc.ORDERS_OPEN = svc.SELL_TO_CONSUMERS = True
     svc.CATALOGUE = svc.Catalogue(os.environ["SHOP_CATALOGUE_PATH"])
     svc.init_db()
+    svc.load_terms()
 
 
 CUSTOMER = {"email": "buyer@example.com", "name": "Buyer", "phone": "+386 40 123 456"}
@@ -1243,6 +1245,7 @@ class CompaniesOnly(unittest.TestCase):
         return {
             "requestId": f"co-{svc.uuid.uuid4().hex}", "destinationCountry": country,
             "customerType": "business", "purpose": purpose, "businessDeclaration": True,
+            "termsVersion": svc.TERMS_VERSION,
             "vatId": "" if country == "US" else f"{country}123456789",
             "lines": [{"sku": "CIANO14 40_12", "quantity": 1}],
             "customer": {**CUSTOMER, "company": "Example GmbH", "application": "survey drone",
@@ -1340,6 +1343,61 @@ class CompaniesOnly(unittest.TestCase):
             self.assertEqual(svc.promised("CIANO14 40_12", conn), before - 1)
         self.assertEqual(self.events(made["reference"])[2:], ["request.declined"])
 
+    def test_the_confirmation_carries_the_terms_that_were_accepted(self):
+        for locale, words in (("en", "Terms & Conditions for companies"),
+                              ("sl", "Splošni pogoji za podjetja"), ("zh", "企业客户条款与条件")):
+            made, order = self.buy(self.body("SI", locale=locale))
+            self.assertEqual(order["termsVersion"], svc.TERMS_VERSION)
+            with unittest.mock.patch.object(svc.mailer, "configured", return_value=True), \
+                    unittest.mock.patch.object(svc.mailer, "send") as send:
+                svc.send_confirmation({"reference": made["reference"], "locale": locale,
+                                       "token": made["accessToken"], "email": "a@b.c"})
+            _, _, text, html_body = send.call_args.args
+            self.assertIn(words, text)
+            self.assertIn("CISG", html_body)
+            self.assertNotIn("**", text + html_body)
+            self.assertNotIn("{", text)
+
+    def test_published_terms_do_not_change_quietly(self):
+        with open(svc.TERMS_PATH, encoding="utf-8") as fh:
+            data = json.load(fh)
+        data["texts"]["en"] += " One more promise."
+        changed = Path(_TMP) / "terms-changed.json"
+        changed.write_text(json.dumps(data), encoding="utf-8")
+        with unittest.mock.patch.object(svc, "TERMS_PATH", str(changed)):
+            with self.assertRaisesRegex(RuntimeError, "without a new version"):
+                svc.load_terms()
+
+    def test_five_working_days(self):
+        # Tuesday 22 December: 23, 24, (25 is Christmas), 28, 29, 30.
+        self.assertEqual(str(svc.lapses_on("2026-12-22T20:00:00+00:00")), "2026-12-30")
+        # Easter Monday 2027 is 29 March, 2026 was 6 April.
+        self.assertIn(svc.date(2027, 3, 29), svc.holidays(2027))
+        self.assertIn(svc.date(2026, 4, 6), svc.holidays(2026))
+        self.assertEqual(str(svc.lapses_on("2027-03-26T09:00:00+00:00")), "2027-04-05")
+
+    def test_an_order_nobody_confirmed_lapses(self):
+        made, _ = self.buy(self.body("US"))
+        ref = made["reference"]
+        self.assertEqual(svc.lapse_held_once(), 0)
+        with svc.connect() as conn:
+            conn.execute("UPDATE orders SET created_at = '2026-12-01T09:00:00+00:00'"
+                         " WHERE reference = ?", (ref,))
+        # Too late to say yes, even before the sweep has run.
+        self.assertEqual(svc.decide_order(ref, self.key(ref), True), "cancelled")
+        self.assertEqual(self.events(ref)[2:], ["request.lapsed"])
+
+    def test_an_order_not_yet_confirmed_can_be_taken_back(self):
+        made, _ = self.buy(self.body("US"))
+        ref = made["reference"]
+        svc.record_withdrawal({"reference": ref, "token": made["accessToken"],
+                               "name": "B", "email": "buyer@example.com", "confirm": True})
+        self.assertEqual(svc.decide_order(ref, self.key(ref), True), "cancelled")
+        self.assertNotIn("order.created", self.events(ref))
+
+    def test_only_the_countries_on_the_checkout_list(self):
+        self.assertIn("country-not-served", self.ask(self.body("CN"))["blockers"])
+
     def test_the_erp_is_not_told_to_stop_an_order_it_never_got(self):
         made, _ = self.buy(self.body("US"))
         svc.record_withdrawal({"reference": made["reference"], "token": made["accessToken"],
@@ -1354,6 +1412,7 @@ class CompaniesOnly(unittest.TestCase):
             ({**good, "customer": {**good["customer"], "application": ""}}, "what product"),
             ({**good, "purpose": "fun"}, "what the motors are for"),
             ({**good, "businessDeclaration": "yes"}, "for the company"),
+            ({**good, "termsVersion": "2.0"}, "terms have changed"),
         ]
         for body, message in cases:
             with self.assertRaisesRegex(svc.Invalid, message):
@@ -1412,7 +1471,10 @@ class EveryLanguageOfThePaperwork(unittest.TestCase):
             "consumer": "\n".join(d.withdrawal_receipt(order, {**wd, "statutory": True}, lang)),
             "business": "\n".join(d.withdrawal_receipt(order, {**wd, "statutory": False}, lang)),
             "request": "\n".join(d.request_email(order, lang, "tok")),
-            "declined": "\n".join(d.request_email(order, lang, "tok", declined=True, reason="x")),
+            "lapsed": "\n".join(d.request_email(order, lang, "tok", kind="lapsed")),
+            "taken back": "\n".join(d.withdrawal_receipt(
+                order, {**wd, "statutory": False, "takenBack": True}, lang)),
+            "declined": "\n".join(d.request_email(order, lang, "tok", kind="declined", reason="x")),
         }
 
     def test_the_languages_have_the_same_texts(self):

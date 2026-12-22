@@ -30,7 +30,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import documents
@@ -58,6 +58,10 @@ MAX_QTY_PER_LINE = 50
 
 DB_PATH = os.environ.get("SHOP_DB_PATH", "/srv/motres/shop/shop.sqlite3")
 CATALOGUE_PATH = os.environ.get("SHOP_CATALOGUE_PATH", "/opt/motres/shop/catalogue.json")
+
+TERMS_PATH = os.environ.get("SHOP_TERMS_PATH", os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), "terms.json"))
+TERMS_VERSION = ""  # set by load_terms()
 
 ERP_BASE_URL = os.environ.get("ERP_BASE_URL", "").rstrip("/")
 ERP_TOKEN = os.environ.get("ERP_TOKEN", "").strip()
@@ -323,6 +327,7 @@ CREATE TABLE IF NOT EXISTS orders (
     staff_key     TEXT,
     held_payload  TEXT,
     confirmed_at  TEXT,
+    terms_version TEXT,                   -- what the buyer accepted
     created_at    TEXT NOT NULL,
     updated_at    TEXT NOT NULL
 );
@@ -413,6 +418,15 @@ CREATE TABLE IF NOT EXISTS withdrawals (
     submitted_at TEXT NOT NULL            -- date AND time: the law asks for both
 );
 
+-- Every version of the terms the shop has sold under. A published version does
+-- not change, so an order can always be answered with the text it was made under.
+CREATE TABLE IF NOT EXISTS terms (
+    version TEXT NOT NULL,
+    lang    TEXT NOT NULL,
+    text    TEXT NOT NULL,
+    PRIMARY KEY (version, lang)
+);
+
 -- What VIES answered about a VAT id, so a customer editing their cart does not
 -- hammer the Commission's service on every keystroke. Only decided answers are
 -- stored: an "unverified" is not cached, because the next attempt may succeed.
@@ -450,10 +464,36 @@ def init_db() -> None:
             ("staff_key", "TEXT"),
             ("held_payload", "TEXT"),
             ("confirmed_at", "TEXT"),
+            ("terms_version", "TEXT"),
         ):
             if column not in have:
                 conn.execute(f"ALTER TABLE orders ADD COLUMN {column} {ddl}")
                 log.info("added orders.%s", column)
+
+
+def load_terms() -> None:
+    """Remember the current terms (terms.json, written by export-catalogue.ts)."""
+    global TERMS_VERSION
+    with open(TERMS_PATH, encoding="utf-8") as fh:
+        data = json.load(fh)
+    with connect() as conn:
+        for lang, text in data["texts"].items():
+            conn.execute("INSERT OR IGNORE INTO terms VALUES (?, ?, ?)",
+                         (data["version"], lang, text))
+            kept = conn.execute("SELECT text FROM terms WHERE version = ? AND lang = ?",
+                                (data["version"], lang)).fetchone()["text"]
+            if kept != text:
+                raise RuntimeError(
+                    f"terms {data['version']} ({lang}) changed without a new version number")
+    TERMS_VERSION = data["version"]
+
+
+def terms_text(version: str | None, lang: str) -> str:
+    with connect() as conn:
+        row = conn.execute(
+            "SELECT text FROM terms WHERE version = ? ORDER BY lang = ? DESC, lang = 'en' DESC",
+            (version, lang)).fetchone()
+    return row["text"] if row else ""
 
 
 def now_iso() -> str:
@@ -894,6 +934,9 @@ def build_quote(data: dict, fresh_stock: bool = False) -> dict:
     confirmation: list[str] = []
     if not ORDERS_OPEN:
         blockers.append("not-open")
+    if country.upper() not in documents.COUNTRIES:
+        # Not on the checkout's list (China, for one, is supplied from the factory).
+        blockers.append("country-not-served")
     if rate_bp is None:
         blockers.append("vat-undetermined")
     if customer_type == "business":
@@ -1096,6 +1139,8 @@ def create_order(data: dict, identity: dict | None = None) -> dict:
             raise Invalid("this cart cannot be ordered online: " + ", ".join(quote["blockers"]))
         if customer["customerType"] == "business":
             customer.update(company_details(data, customer, quote))
+            if data.get("termsVersion") != TERMS_VERSION:
+                raise Invalid("the terms have changed, reload the page and read them again")
         # An order binds the buyer to the total they saw, and to no other.
         if data.get("agreedGrossCents") != quote["grossCents"]:
             raise PriceChanged(quote)
@@ -1132,11 +1177,11 @@ def create_order(data: dict, identity: dict | None = None) -> dict:
         }
         cur = conn.execute(
             """INSERT INTO orders (reference, access_token, request_id, status,
-                                   staff_key, held_payload, currency,
+                                   staff_key, held_payload, terms_version, currency,
                                    customer, vat_treatment, net_cents, vat_cents, gross_cents,
                                    shipping_service, shipping_net_cents, shipping_vat_cents,
                                    created_at, updated_at)
-               VALUES (?, ?, ?, ?, ?, ?, 'EUR', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+               VALUES (?, ?, ?, ?, ?, ?, ?, 'EUR', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (
                 reference,
                 token,
@@ -1144,6 +1189,7 @@ def create_order(data: dict, identity: dict | None = None) -> dict:
                 "awaiting_confirmation" if held else "awaiting_payment",
                 uuid.uuid4().hex if held else None,
                 json.dumps(for_erp, ensure_ascii=False) if held else None,
+                TERMS_VERSION if customer["customerType"] == "business" else None,
                 json.dumps(customer, ensure_ascii=False),
                 json.dumps(quote["vatTreatment"], ensure_ascii=False),
                 quote["netCents"],
@@ -1199,6 +1245,60 @@ def staff_order(reference: str, key: str) -> sqlite3.Row | None:
     return row
 
 
+CONFIRM_WITHIN_DAYS = 5  # working days, Terms section 5
+
+
+def holidays(year: int) -> set:
+    """Work-free public holidays in Slovenia."""
+    # Easter Sunday, the anonymous Gregorian algorithm.
+    a, b, c = year % 19, year // 100, year % 100
+    h = (19 * a + b - b // 4 - (b - (b + 8) // 25 + 1) // 3 + 15) % 30
+    k = (32 + 2 * (b % 4) + 2 * (c // 4) - h - c % 4) % 7
+    m = (a + 11 * h + 22 * k) // 451
+    month, day = divmod(h + k - 7 * m + 114, 31)
+    fixed = ((1, 1), (1, 2), (2, 8), (4, 27), (5, 1), (5, 2), (6, 25), (8, 15), (10, 31),
+             (11, 1), (12, 25), (12, 26))
+    return {date(year, *d) for d in fixed} | {date(year, month, day + 1) + timedelta(days=1)}
+
+
+def lapses_on(created_at: str) -> date:
+    """The last day on which an order that waits for sales can be confirmed."""
+    day = datetime.fromisoformat(created_at).date()
+    left = CONFIRM_WITHIN_DAYS
+    while left:
+        day += timedelta(days=1)
+        if day.weekday() < 5 and day not in holidays(day.year):
+            left -= 1
+    return day
+
+
+def lapse_held_once() -> int:
+    """End the orders nobody confirmed in time, and free their motors."""
+    today = datetime.now(timezone.utc).date()
+    with connect() as conn:
+        waiting = conn.execute(
+            "SELECT * FROM orders WHERE status = 'awaiting_confirmation'").fetchall()
+        late = [row for row in waiting if today > lapses_on(row["created_at"])]
+        for row in late:
+            _end_held(conn, row, "lapsed")
+    return len(late)
+
+
+def _end_held(conn: sqlite3.Connection, row: sqlite3.Row, why: str, reason: str = "") -> bool:
+    """Cancel a held order once and tell the buyer. `why`: declined or lapsed."""
+    changed = conn.execute(
+        "UPDATE orders SET status = 'cancelled', held_payload = NULL, updated_at = ?"
+        " WHERE id = ? AND status = 'awaiting_confirmation'", (now_iso(), row["id"])).rowcount
+    if changed:
+        customer = json.loads(row["customer"])
+        enqueue(conn, row["id"], f"request.{why}", {
+            "reference": row["reference"], "token": row["access_token"],
+            "email": customer["email"], "locale": str(customer.get("locale") or "en"),
+            "reason": reason[:1000]})
+        log.info("order %s %s", row["reference"], why)
+    return bool(changed)
+
+
 def decide_order(reference: str, key: str, accept: bool, reason: str = "") -> str | None:
     """Confirm or decline a held order. Returns its status; None = not found.
 
@@ -1207,24 +1307,22 @@ def decide_order(reference: str, key: str, accept: bool, reason: str = "") -> st
     if row is None:
         return None
     stamp = now_iso()
+    lapse_held_once()  # a lapsed offer can no longer be accepted
     with connect() as conn:
         conn.execute("BEGIN IMMEDIATE")
-        changed = conn.execute(
-            "UPDATE orders SET status = ?, confirmed_at = ?, held_payload = NULL, updated_at = ?"
-            " WHERE id = ? AND status = 'awaiting_confirmation'",
-            ("awaiting_payment" if accept else "cancelled",
-             stamp if accept else None, stamp, row["id"]),
-        ).rowcount
-        if changed:
+        if not accept:
+            _end_held(conn, row, "declined", reason)
+        elif conn.execute(
+            "UPDATE orders SET status = 'awaiting_payment', confirmed_at = ?, held_payload = NULL,"
+            " updated_at = ? WHERE id = ? AND status = 'awaiting_confirmation'",
+            (stamp, stamp, row["id"]),
+        ).rowcount:
             customer = json.loads(row["customer"])
-            mail = {"reference": reference, "token": row["access_token"],
-                    "email": customer["email"], "locale": str(customer.get("locale") or "en")}
-            if accept:
-                enqueue(conn, row["id"], "order.created", json.loads(row["held_payload"]))
-                enqueue(conn, row["id"], "order.confirmation", mail)
-            else:
-                enqueue(conn, row["id"], "request.declined", {**mail, "reason": reason[:1000]})
-            log.info("order %s %s by sales", reference, "confirmed" if accept else "declined")
+            enqueue(conn, row["id"], "order.created", json.loads(row["held_payload"]))
+            enqueue(conn, row["id"], "order.confirmation", {
+                "reference": reference, "token": row["access_token"],
+                "email": customer["email"], "locale": str(customer.get("locale") or "en")})
+            log.info("order %s confirmed by sales", reference)
         return conn.execute(
             "SELECT status FROM orders WHERE id = ?", (row["id"],)).fetchone()["status"]
 
@@ -1300,6 +1398,7 @@ def get_order(reference: str, token: str) -> dict | None:
         "createdAt": row["created_at"],
         # The proforma is dated, and its price guaranteed, from here.
         "confirmedAt": row["confirmed_at"],
+        "termsVersion": row["terms_version"],
         "payment": {
             # After a payment that did not match, a person sorts it out first.
             "canPayByCard": card_payable(row)
@@ -1622,7 +1721,11 @@ def record_withdrawal(data: dict) -> dict:
             (row["id"], name, email, note or None, statement, 1 if statutory else 0, stamp),
         )
         # A consumer's declaration ends the contract. A business only asks; the
-        # order stands until somebody has answered (Terms, section 11).
+        # order stands until somebody has answered (Terms, section 10). But an
+        # order we have not confirmed yet can simply be taken back (section 5).
+        taken_back = not statutory and bool(conn.execute(
+            "UPDATE orders SET status = 'cancelled', held_payload = NULL, updated_at = ?"
+            " WHERE id = ? AND status = 'awaiting_confirmation'", (stamp, row["id"])).rowcount)
         if statutory:
             conn.execute(
                 "UPDATE orders SET status = 'withdrawn', updated_at = ? WHERE id = ?",
@@ -1632,7 +1735,7 @@ def record_withdrawal(data: dict) -> dict:
             "reference": reference,
             "name": name, "email": email, "note": note,
             "statement": statement, "statutory": statutory, "submittedAt": stamp,
-            "locale": locale,
+            "locale": locale, "takenBack": taken_back,
         }
         # The ERP has to stop the order; the customer has to get the receipt
         # art. 138.a(4) promises them. Neither may be lost if the other fails.
@@ -1697,7 +1800,7 @@ def push_event(row: sqlite3.Row) -> str | None:
             erp_call("POST", "/sales-orders", payload)
         elif row["kind"] == "order.confirmation":
             return send_confirmation(payload)
-        elif row["kind"] in ("request.received", "request.declined"):
+        elif row["kind"] in ("request.received", "request.declined", "request.lapsed"):
             return send_request_mail(row["kind"], payload)
         elif row["kind"] == "request.staff":
             return send_staff_mail(payload)
@@ -1755,6 +1858,7 @@ def send_confirmation(payload: dict) -> str | None:
     subject, text, html_body = documents.confirmation_email(
         order, payload.get("locale", "en"), payload.get("token", ""), catalogue_title,
         by_card=order["payment"]["canPayByCard"],
+        terms=terms_text(order["termsVersion"], payload.get("locale", "en")),
     )
     try:
         mailer.send(payload["email"], subject, text, html_body)
@@ -1776,7 +1880,7 @@ def send_request_mail(kind: str, payload: dict) -> str | None:
     try:
         mailer.send(payload["email"], *documents.request_email(
             order, payload.get("locale", "en"), payload["token"],
-            declined=kind == "request.declined", reason=payload.get("reason", ""),
+            kind=kind.partition(".")[2], reason=payload.get("reason", ""),
             title_for=catalogue_title))
     except mailer.MailError as exc:
         return f"mail: {exc}"
@@ -2001,6 +2105,7 @@ def run_outbox_once() -> int:
 def outbox_loop(stop: threading.Event) -> None:
     while not stop.wait(OUTBOX_INTERVAL):
         try:
+            lapse_held_once()
             run_outbox_once()
         except Exception:  # never let the worker thread die
             log.exception("outbox sweep failed")
@@ -2103,6 +2208,7 @@ class ShopHandler(BaseHTTPRequestHandler):
                 "cardPayments": revolut.configured(),
                 "ordersOpen": ORDERS_OPEN,
                 "sellsToConsumers": SELL_TO_CONSUMERS,
+                "termsVersion": TERMS_VERSION,
             })
             return
 
@@ -2233,6 +2339,7 @@ def main() -> None:
     global CATALOGUE
     CATALOGUE = Catalogue(CATALOGUE_PATH)
     init_db()
+    load_terms()
 
     if not ERP_BASE_URL:
         log.warning("ERP_BASE_URL is not set — events will queue until it is")

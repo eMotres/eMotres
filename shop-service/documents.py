@@ -33,6 +33,7 @@ import html
 import json
 import logging
 import os
+import re
 from datetime import datetime, timedelta, timezone
 
 log = logging.getLogger("shop.documents")
@@ -198,12 +199,12 @@ T = {
             "in the destination country are payable by the buyer."
         ),
         "confirm_subject": "Your eMotres order {ref}",
-        "confirm_greeting": "Thank you for your order.",
+        "confirm_greeting": "Thank you. We confirm your order.",
         "confirm_body": (
-            "We have recorded it. Nothing has been charged — payment instructions "
-            "are below and in the proforma invoice."
+            "Nothing has been charged. Please pay by the day stated in the proforma "
+            "invoice; the bank details are there."
         ),
-        "confirmed_greeting": "We have confirmed your order.",
+        "terms_note": "Our Terms & Conditions, version {version}, apply to your order. A copy follows; please keep this e-mail.",
         "reg_company": "Company registration No.",
         "req_subject": "We have received your order request {ref}",
         "req_greeting": "Thank you. We have received your order request.",
@@ -216,6 +217,12 @@ T = {
         "dec_greeting": "We are sorry, we cannot accept this order.",
         "dec_body": "No contract has been concluded and nothing is due. Reply to this e-mail if you have a question.",
         "dec_reason": "Reason",
+        "lap_subject": "Your order request {ref} has lapsed",
+        "lap_greeting": "We are sorry, we did not confirm your order in time.",
+        "lap_body": "The order has lapsed and nothing is due. If you still want the motors, reply to this e-mail or order again.",
+        "back_subject": "You have taken back your order request",
+        "back_greeting": "You have taken back your order request.",
+        "back_body": "We had not confirmed it yet, so no contract has been concluded and nothing is due.",
         "confirm_view": "View your order",
         "confirm_proforma": "Proforma invoice",
         "capital": "Share capital",
@@ -309,12 +316,12 @@ T = {
             "kupec."
         ),
         "confirm_subject": "Vaše naročilo eMotres {ref}",
-        "confirm_greeting": "Hvala za vaše naročilo.",
+        "confirm_greeting": "Hvala. Vaše naročilo potrjujemo.",
         "confirm_body": (
-            "Naročilo smo zabeležili. Zaračunali vam nismo še ničesar — navodila za plačilo "
-            "so spodaj in na predračunu."
+            "Zaračunali vam nismo še ničesar. Prosimo, plačajte do dne, navedenega na "
+            "predračunu; tam so tudi podatki za nakazilo."
         ),
-        "confirmed_greeting": "Vaše naročilo smo potrdili.",
+        "terms_note": "Za vaše naročilo veljajo naši splošni pogoji, različica {version}. Izvod je spodaj; to sporočilo shranite.",
         "reg_company": "Matična številka podjetja",
         "req_subject": "Prejeli smo vaše povpraševanje za naročilo {ref}",
         "req_greeting": "Hvala. Prejeli smo vaše povpraševanje za naročilo.",
@@ -327,6 +334,12 @@ T = {
         "dec_greeting": "Žal tega naročila ne moremo sprejeti.",
         "dec_body": "Pogodba ni sklenjena in plačati vam ni treba ničesar. Če imate vprašanje, odgovorite na to sporočilo.",
         "dec_reason": "Razlog",
+        "lap_subject": "Vaše povpraševanje za naročilo {ref} je prenehalo veljati",
+        "lap_greeting": "Žal vašega naročila nismo potrdili pravočasno.",
+        "lap_body": "Naročilo je prenehalo veljati in plačati vam ni treba ničesar. Če motorje še želite, odgovorite na to sporočilo ali naročite znova.",
+        "back_subject": "Umaknili ste povpraševanje za naročilo",
+        "back_greeting": "Umaknili ste povpraševanje za naročilo.",
+        "back_body": "Naročila še nismo potrdili, zato pogodba ni sklenjena in plačati vam ni treba ničesar.",
         "confirm_view": "Oglejte si naročilo",
         "confirm_proforma": "Predračun",
         "confirm_card": "Plačajte s kartico ali z bančnim nakazilom",
@@ -405,9 +418,9 @@ T = {
             "（斯洛文尼亚 ZDDV-1 第 52 条第 1 款）。目的国的进口关税及当地税费由买方承担。"
         ),
         "confirm_subject": "您的 eMotres 订单 {ref}",
-        "confirm_greeting": "感谢您的订购。",
-        "confirm_body": "订单已记录。我们尚未收取任何款项 —— 付款说明见下方及形式发票。",
-        "confirmed_greeting": "我们已确认您的订单。",
+        "confirm_greeting": "谢谢，我们确认您的订单。",
+        "confirm_body": "我们尚未收取任何款项。请在形式发票注明的日期前付款，银行信息见形式发票。",
+        "terms_note": "您的订单适用我们的条款与条件（版本 {version}）。副本附后，请保存此邮件。",
         "reg_company": "公司注册号",
         "req_subject": "已收到您的订购申请 {ref}",
         "req_greeting": "谢谢，我们已收到您的订购申请。",
@@ -419,6 +432,12 @@ T = {
         "dec_greeting": "很抱歉，我们无法接受此订单。",
         "dec_body": "合同未成立，您无需支付任何款项。如有疑问，请直接回复此邮件。",
         "dec_reason": "原因",
+        "lap_subject": "您的订购申请 {ref} 已失效",
+        "lap_greeting": "很抱歉，我们未能及时确认您的订单。",
+        "lap_body": "该订单已失效，您无需支付任何款项。如仍需要电机，请回复此邮件或重新下单。",
+        "back_subject": "您已撤回订购申请",
+        "back_greeting": "您已撤回订购申请。",
+        "back_body": "我们尚未确认该订单，因此合同未成立，您无需支付任何款项。",
         "confirm_view": "查看您的订单",
         "confirm_proforma": "形式发票",
         "capital": "注册资本",
@@ -684,6 +703,8 @@ def withdrawal_receipt(
     paragraphs = [t["wd_body"] if statutory else t["wd_business"]]
     greeting = t["wd_greeting"] if statutory else t["wd_business_greeting"]
     subject = t["wd_subject"] if statutory else t["wd_business_subject"]
+    if withdrawal.get("takenBack"):
+        paragraphs, greeting, subject = [t["back_body"]], t["back_greeting"], t["back_subject"]
 
     text = "\n".join(
         [
@@ -787,15 +808,39 @@ def payment_email(order: dict, lang: str = "en", token: str = "") -> tuple[str, 
     return t["paid_subject"].format(ref=ref), text, html_body
 
 
+def _plain(markdown: str) -> str:
+    """The terms as plain text: no asterisks, links written out."""
+    text = re.sub(r"\[([^\]]+)\]\((/[^)]+)\)", rf"\1 ({SITE_URL}\2)", markdown)
+    return re.sub(r"^#+ ", "", text.replace("*", ""), flags=re.M).strip()
+
+
+def _terms_html(markdown: str) -> str:
+    out = []
+    for block in markdown.strip().split("\n\n"):
+        body = _esc(block)
+        body = re.sub(r"\*\*([^*]+)\*\*", r"<strong>\1</strong>", body)
+        body = re.sub(r"\*([^*]+)\*", r"<em>\1</em>", body)
+        body = re.sub(r"\[([^\]]+)\]\((/[^)]+)\)", rf'<a href="{SITE_URL}\2">\1</a>', body)
+        if body.startswith("#"):
+            out.append(f"<h3>{body.lstrip('# ')}</h3>")
+        else:
+            out.append("<p>" + body.replace("\n", "<br>") + "</p>")
+    return "".join(out)
+
+
 def confirmation_email(
-    order: dict, lang: str = "en", token: str = "", title_for=None, by_card: bool = False
+    order: dict, lang: str = "en", token: str = "", title_for=None, by_card: bool = False,
+    terms: str = "",
 ) -> tuple[str, str, str]:
-    """(subject, plain text, html) for the mail sent when an order is recorded."""
+    """(subject, plain text, html) for our acceptance of an order.
+
+    With this mail the contract is made (Terms, section 5), and it carries the
+    text of the terms the buyer accepted: a copy they can keep."""
     lang = lang if lang in T else "en"
     t = T[lang]
     ref = order.get("reference", "")
     order_url = order_link(ref, token, lang)
-    greeting = t["confirmed_greeting"] if order.get("confirmedAt") else t["confirm_greeting"]
+    note = t["terms_note"].format(version=order.get("termsVersion")) if terms else ""
     # With cards on, the order page is where the customer pays; say so.
     view = t["confirm_card"] if by_card else t["confirm_view"]
     proforma_url = f"{SITE_URL}/api/shop/orders/{ref}/proforma?token={token}&lang={lang}"
@@ -811,7 +856,7 @@ def confirmation_email(
 
     text = "\n".join(
         [
-            greeting,
+            t["confirm_greeting"],
             "",
             t["confirm_body"],
             "",
@@ -823,13 +868,14 @@ def confirmation_email(
             f"{t['confirm_proforma']}: {proforma_url}",
             "",
             company_line(lang),
+            *(["", note, "", "-" * 60, "", _plain(terms)] if terms else []),
         ]
     )
 
     body_rows = "".join(f"<tr><td>{_esc(l)}</td></tr>" for l in lines)
     html_body = f"""<!DOCTYPE html><html><meta charset="utf-8">
 <body style="font:14px/1.6 -apple-system,'Segoe UI',system-ui,sans-serif;color:#111">
-<p><strong>{_esc(greeting)}</strong></p>
+<p><strong>{_esc(t['confirm_greeting'])}</strong></p>
 <p>{_esc(t['confirm_body'])}</p>
 <p>{_esc(t['reference'])}: <strong>{_esc(ref)}</strong></p>
 <table style="border-collapse:collapse">{body_rows}</table>
@@ -837,6 +883,7 @@ def confirmation_email(
 <p><a href="{_esc(order_url)}">{_esc(view)}</a><br>
 <a href="{_esc(proforma_url)}">{_esc(t['confirm_proforma'])}</a></p>
 <p style="color:#666">{_esc(company_line(lang))}</p>
+{f'<p>{_esc(note)}</p><hr>{_terms_html(terms)}' if terms else ''}
 </body></html>"""
 
     return t["confirm_subject"].format(ref=ref), text, html_body
@@ -855,17 +902,18 @@ def _order_rows(order: dict, lang: str, title_for=None) -> list[str]:
 
 
 def request_email(
-    order: dict, lang: str = "en", token: str = "", declined: bool = False,
+    order: dict, lang: str = "en", token: str = "", kind: str = "received",
     reason: str = "", title_for=None,
 ) -> tuple[str, str, str]:
-    """(subject, text, html) for an order that waits for sales, or was declined."""
+    """(subject, text, html) for an order that waits for sales ("received"), that
+    sales did not accept ("declined") or did not answer in time ("lapsed")."""
     lang = lang if lang in T else "en"
     t = T[lang]
     ref = order.get("reference", "")
-    kind = "dec" if declined else "req"
+    kind = {"received": "req", "declined": "dec", "lapsed": "lap"}[kind]
     rows = _order_rows(order, lang, title_for)
     total = f"{t['total']}: {_eur(order.get('grossCents', 0), lang)}"
-    why = f"{t['dec_reason']}: {reason}" if declined and reason else ""
+    why = f"{t['dec_reason']}: {reason}" if reason else ""
     link = order_link(ref, token, lang)
     text = "\n".join([
         t[f"{kind}_greeting"], "", t[f"{kind}_body"], *([why] if why else []), "",
@@ -956,7 +1004,8 @@ def staff_page(order: dict, key: str) -> str:
 <textarea name="reason" rows="3" cols="60" maxlength="1000"></textarea></label></p>
 <p><button name="decision" value="decline" class="no">Decline</button></p></form>"""
     elif order.get("status") == "cancelled":
-        action = "<p><strong>Declined.</strong> The buyer is told by e-mail.</p>"
+        action = ("<p><strong>This order has ended.</strong> It was declined, taken back by the"
+                  " buyer, or not confirmed within five working days.</p>")
     else:
         action = "<p><strong>Confirmed.</strong> The proforma invoice goes out by e-mail.</p>"
     return f"""<!DOCTYPE html><html lang="en"><meta charset="utf-8">

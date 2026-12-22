@@ -486,14 +486,23 @@ export default function OrderStatusView({ locale = 'en' }: { locale?: Locale }) 
           </p>
         ) : declined ? null : (
           <p className="mt-4">
+            {company ? (
+              <a
+                href={`mailto:sales@emotres.com?subject=${encodeURIComponent(`${s.cancelRequest}: ${order.reference}`)}`}
+                className="text-sm text-brand hover:underline"
+              >
+                {s.cancelRequest} →
+              </a>
+            ) : (
             <Link
               href={`${localePath('', locale)}/withdraw/?ref=${encodeURIComponent(
                 order.reference,
               )}&token=${encodeURIComponent(tokenParam || tokenFor(order.reference) || '')}`}
               className="text-sm text-brand hover:underline"
             >
-              {company ? s.cancelRequest : s.withdraw} →
+              {s.withdraw} →
             </Link>
+            )}
           </p>
         )}
 

@@ -28,7 +28,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${BASE}/zh/privacy-policy/`, changeFrequency: 'yearly', priority: 0.2 },
     { url: `${BASE}/zh/terms-conditions/`, changeFrequency: 'yearly', priority: 0.2 },
     { url: `${BASE}/zh/delivery-returns/`, changeFrequency: 'yearly', priority: 0.2 },
-    { url: `${BASE}/zh/withdraw/`, changeFrequency: 'yearly', priority: 0.2 },
     { url: `${BASE}/shop/`, changeFrequency: 'weekly', priority: 0.9 },
     { url: `${BASE}/technology/`, changeFrequency: 'monthly', priority: 0.9 },
     { url: `${BASE}/news/`, changeFrequency: 'weekly', priority: 0.8 },
@@ -46,7 +45,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${BASE}/privacy-policy/`, changeFrequency: 'yearly', priority: 0.2 },
     { url: `${BASE}/terms-conditions/`, changeFrequency: 'yearly', priority: 0.2 },
     { url: `${BASE}/delivery-returns/`, changeFrequency: 'yearly', priority: 0.2 },
-    { url: `${BASE}/withdraw/`, changeFrequency: 'yearly', priority: 0.2 },
   ];
 
   const productEntries: MetadataRoute.Sitemap = products.map((p) => ({
@@ -65,14 +63,12 @@ export default function sitemap(): MetadataRoute.Sitemap {
   const additionalEntries: MetadataRoute.Sitemap = localeConfig
     .filter(locale => locale.code !== 'en' && locale.code !== 'zh')
     .flatMap(locale => [...staticEntries, ...productEntries]
-      .filter(entry => !entry.url.startsWith(BASE + '/zh/') &&
-        !(locale.code === 'sl' && entry.url.endsWith('/terms-conditions/')))
+      .filter(entry => !entry.url.startsWith(BASE + '/zh/'))
       .map(entry => ({ ...entry, url: BASE + localePath(entry.url.slice(BASE.length), locale.code) })));
   return [...staticEntries, ...productEntries, ...productEntriesZh, ...additionalEntries].map(entry => ({
     ...entry,
     alternates: {
       languages: Object.fromEntries(Object.entries(languageAlternates(entry.url.slice(BASE.length)))
-        .filter(([lang]) => lang !== 'sl' || !entry.url.endsWith('/terms-conditions/'))
         .map(([lang, url]) => [lang, BASE + url])),
     },
   }));

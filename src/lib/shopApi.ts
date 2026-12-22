@@ -95,6 +95,8 @@ export interface OrderRequest extends QuoteRequest {
   agreedGrossCents: number;
   /** "I order for the company" — ticked by the buyer, never defaulted. */
   businessDeclaration: boolean;
+  /** The version of the terms the checkout linked to. */
+  termsVersion: string;
   customer: {
     email: string;
     name?: string;
