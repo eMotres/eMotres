@@ -1,4 +1,3 @@
-import ContactMap from '@/components/ContactMap';
 import React from 'react';
 import ContactForm from '@/components/ContactForm';
 import { Metadata } from 'next';
@@ -38,7 +37,14 @@ const ContactPage = () => {
                 </div>
               </div>
               <div className="mt-8">
-                <ContactMap />
+                <a
+                  href="https://www.google.com/maps/search/?api=1&query=Kotnikova%2034%2C%20Ljubljana%201000%2C%20Slovenia"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-block px-5 py-2.5 rounded-xl border border-brand text-sm font-semibold text-brand hover:bg-surface-secondary transition-colors"
+                >
+                  Open in Google Maps
+                </a>
               </div>
             </div>
           </div>

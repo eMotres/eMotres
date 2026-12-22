@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import Link from 'next/link';
 import { trackLead } from '@/lib/gtag';
 import { FORMS_ENDPOINT } from '@/lib/forms';
 import type { Locale } from '@/i18n/dictionaries';
@@ -12,7 +13,6 @@ const strings = {
     errName: 'Name is required',
     errEmail: 'Valid email required',
     errMessage: 'Message is required',
-    errAgree: 'Please accept the privacy policy',
     successTitle: 'Message sent!',
     successBody: "We'll get back to you within 1–2 business days.",
     sendAnother: 'Send another message',
@@ -20,8 +20,8 @@ const strings = {
     phEmail: 'E-mail *',
     phSubject: 'Subject',
     phMessage: 'Write your message *',
-    consent:
-      'By clicking "Send Message" you consent to Motres d.o.o. processing your data in accordance with GDPR and our Privacy Policy.',
+    notice: 'MOTRES d.o.o. uses what you enter to answer you and to protect this form from abuse. Legal bases, storage periods and your rights:',
+    policy: 'Privacy Policy',
     errorBefore: 'Something went wrong. Please try again or email us directly at ',
     errorAfter: '.',
     sending: 'Sending…',
@@ -31,7 +31,6 @@ const strings = {
     errName: '请填写姓名',
     errEmail: '请输入有效的电子邮箱',
     errMessage: '请填写留言内容',
-    errAgree: '请同意隐私政策',
     successTitle: '消息已发送！',
     successBody: '我们将在 1–2 个工作日内回复您。',
     sendAnother: '再发送一条消息',
@@ -39,8 +38,8 @@ const strings = {
     phEmail: '电子邮箱 *',
     phSubject: '主题',
     phMessage: '请填写您的留言 *',
-    consent:
-      '点击“发送消息”即表示您同意 Motres d.o.o. 依据 GDPR 及我们的隐私政策处理您的数据。',
+    notice: 'MOTRES d.o.o. 使用您填写的信息回复您，并防止表单被滥用。来自中文页面的询问也会发送给我们在中国的合作伙伴，以便用中文答复。法律依据、保存期限及您的权利，请参阅：',
+    policy: '隐私政策',
     errorBefore: '发生错误，请重试，或直接发送邮件至 ',
     errorAfter: '。',
     sending: '发送中…',
@@ -52,7 +51,6 @@ const ContactForm = ({ locale = 'en' }: { locale?: Locale }) => {
   const t = strings[locale];
   const [form, setForm] = useState({ name: '', email: '', subject: '', message: '' });
   const [company, setCompany] = useState(''); // honeypot — must stay empty
-  const [agree, setAgree] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [status, setStatus] = useState<'idle' | 'sending' | 'success' | 'error'>('idle');
 
@@ -61,7 +59,6 @@ const ContactForm = ({ locale = 'en' }: { locale?: Locale }) => {
     if (!form.name.trim()) e.name = t.errName;
     if (!form.email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) e.email = t.errEmail;
     if (!form.message.trim()) e.message = t.errMessage;
-    if (!agree) e.agree = t.errAgree;
     setErrors(e);
     return Object.keys(e).length === 0;
   };
@@ -91,7 +88,6 @@ const ContactForm = ({ locale = 'en' }: { locale?: Locale }) => {
         setStatus('success');
         setForm({ name: '', email: '', subject: '', message: '' });
         setCompany('');
-        setAgree(false);
         trackLead('contact');
       } else {
         setStatus('error');
@@ -177,19 +173,12 @@ const ContactForm = ({ locale = 'en' }: { locale?: Locale }) => {
         {errors.message && <p className="mt-1 text-xs text-red-500">{errors.message}</p>}
       </div>
 
-      <div className="flex items-start gap-3">
-        <input
-          type="checkbox"
-          id="agree-contact"
-          checked={agree}
-          onChange={e => setAgree(e.target.checked)}
-          className="mt-0.5 h-4 w-4 text-brand border-border rounded cursor-pointer"
-        />
-        <label htmlFor="agree-contact" className="text-sm text-text-secondary cursor-pointer">
-          {t.consent}
-        </label>
-      </div>
-      {errors.agree && <p className="text-xs text-red-500">{errors.agree}</p>}
+      <p className="text-sm text-text-secondary">
+        {t.notice}{' '}
+        <Link href={locale === 'zh' ? '/zh/privacy-policy/' : '/privacy-policy/'} className="text-brand underline">
+          {t.policy}
+        </Link>
+      </p>
 
       {status === 'error' && (
         <p className="text-sm text-red-500 bg-red-50 border border-red-200 rounded-lg px-4 py-3">

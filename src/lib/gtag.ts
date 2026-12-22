@@ -65,7 +65,7 @@ export function loadGoogle(consent: Consent): void {
   document.head.appendChild(script);
 }
 
-/** Stop what the visitor has not agreed to, and delete its cookies here. */
+/** Stop what the visitor has not agreed to, and delete what it stored here. */
 export function forgetGoogle(consent: Consent): void {
   const w = window as unknown as GoogleWindow;
   if (!consent.analytics) w[`ga-disable-${GA_ID}`] = true;
@@ -79,6 +79,13 @@ export function forgetGoogle(consent: Consent): void {
     ...(consent.analytics ? [] : ['_ga', '_gid', '_gat']),
     ...(consent.ads ? [] : ['_gcl', '_gac']),
   ];
+  try {
+    for (const key of Object.keys(window.localStorage)) {
+      if (unwanted.some(prefix => key.startsWith(prefix))) window.localStorage.removeItem(key);
+    }
+  } catch {
+    // no storage, nothing stored
+  }
   const host = window.location.hostname;
   const parent = host.split('.').slice(-2).join('.');
   for (const part of document.cookie.split(';')) {

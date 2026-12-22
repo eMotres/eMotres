@@ -18,14 +18,16 @@ export interface Consent {
   ads: boolean; // Google Ads conversion measurement
 }
 
-// For a browser that refuses localStorage: the choice then lasts for the visit.
-let memory: string | null = null;
+// Set only when the browser would not store the choice. It then decides for
+// this page, so that an older "yes" still in storage cannot outlive a "no".
+let unsaved: string | null = null;
 
 function readRaw(): string | null {
+  if (unsaved !== null) return unsaved;
   try {
-    return window.localStorage.getItem(KEY) ?? memory;
+    return window.localStorage.getItem(KEY);
   } catch {
-    return memory;
+    return null;
   }
 }
 
@@ -47,11 +49,20 @@ export function readConsent(): Consent | null {
 }
 
 export function saveConsent(choice: Consent): void {
-  memory = JSON.stringify({ analytics: choice.analytics, ads: choice.ads, at: Date.now() });
+  const value = JSON.stringify({ analytics: choice.analytics, ads: choice.ads, at: Date.now() });
+  unsaved = null;
   try {
-    window.localStorage.setItem(KEY, memory);
+    window.localStorage.setItem(KEY, value);
+    if (window.localStorage.getItem(KEY) !== value) unsaved = value;
   } catch {
-    // kept in memory only
+    unsaved = value;
+  }
+  if (unsaved !== null) {
+    try {
+      window.localStorage.removeItem(KEY); // the next page asks again
+    } catch {
+      // storage is closed altogether; nothing older can be read from it either
+    }
   }
   window.dispatchEvent(new Event(EVENT));
 }
