@@ -1,3 +1,4 @@
+import ContactMap from '@/components/ContactMap';
 import React from 'react';
 import ContactForm from '@/components/ContactForm';
 import { Metadata } from 'next';
@@ -40,16 +41,7 @@ const ContactPage = () => {
                 </div>
               </div>
               <div className="mt-8">
-                <iframe
-                  src="https://maps.google.com/maps?q=Kotnikova%2034%2C%20Ljubljana%201000%2C%20Slovenia&t=m&z=12&output=embed&iwloc=near"
-                  width="100%"
-                  height="450"
-                  frameBorder="0"
-                  style={{ border: 0 }}
-                  allowFullScreen={true}
-                  aria-hidden="false"
-                  tabIndex={0}
-                ></iframe>
+                <ContactMap />
               </div>
             </div>
           </div>

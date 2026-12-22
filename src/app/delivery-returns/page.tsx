@@ -25,10 +25,9 @@ export default function DeliveryReturnsPage() {
 
             <h3 className="font-semibold text-text-primary mb-2">Lead time</h3>
             <p>
-              All eMotres motors are <strong className="text-text-primary">assembled to order</strong> in Ljubljana, Slovenia.
-              Nothing sits on a shelf. The lead time for each motor is stated on its product page and in your cart
-              before you order — around <strong className="text-text-primary">1.5 to 2 months</strong> for the catalogue
-              motors. We confirm the expected dispatch date in your order confirmation.
+              Catalogue motors are normally dispatched within{' '}
+              <strong className="text-text-primary">1.5 to 2 months</strong> of your order. We confirm the expected
+              dispatch date in your order confirmation.
             </p>
 
             <h3 className="font-semibold text-text-primary mb-2 mt-5">Shipping carriers</h3>
