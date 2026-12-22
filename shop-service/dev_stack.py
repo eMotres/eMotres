@@ -340,6 +340,10 @@ def main() -> int:
     if "--revolut-sandbox" in sys.argv:
         env["REVOLUT_BASE_URL"] = "https://sandbox-merchant.revolut.com"
         env["REVOLUT_SECRET_KEY"] = revolut_sandbox_key()
+        # Revolut refuses "localhost" and IP addresses as the return address
+        # (HTTP 400, seen 2026-12-22). This name also resolves to this machine.
+        env["SITE_URL"] = "http://shop.localhost:3000"
+        env["ALLOWED_ORIGINS"] += ",http://shop.localhost:3000"
         print("  Revolut        the REAL SANDBOX (test cards), not the stand-in")
     # Make sure a real key in the shell cannot leak into a test booking.
     env.pop("EUROSENDER_PRODUCTION", None)

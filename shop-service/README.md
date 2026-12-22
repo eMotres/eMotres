@@ -354,6 +354,13 @@ its open payment page cancelled; if the money still arrives, the order stays
 withdrawn, the ERP is told `afterWithdrawal: true`, and the log asks for a
 refund. There is no webhook: polling needs no second secret and no open door.
 
+**Checked against the real sandbox, 2026-12-22** (`dev_stack.py --revolut-sandbox`):
+a paid order, a declined card (the Revolut order stays `pending`, the customer
+can try another card) and a withdrawal while the page is open (`cancelled`, the
+page says so). Revolut refuses `localhost` and IP addresses in `redirect_url`,
+so that run uses `http://shop.localhost:3000`; `https://emotres.com` is accepted.
+Revolut's own page shows a pre-ticked sign-up offer under the card form.
+
 ## Not built yet
 
 Stripe as the second payment provider. Refunds are deliberately manual: a

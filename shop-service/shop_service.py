@@ -1113,7 +1113,9 @@ def get_order(reference: str, token: str) -> dict | None:
 
 # One payment page per order at a time: two clicks must not open two pages
 # that could both be paid.
-_PAYMENT_LOCK = threading.Lock()
+# One lock per order (a few orders may share one): a slow answer from Revolut
+# must not hold up other customers. Seen 2026-12-22: 35 s for one connection.
+_PAYMENT_LOCKS = tuple(threading.Lock() for _ in range(64))
 
 
 class PaymentUnavailable(Exception):
@@ -1130,7 +1132,7 @@ def card_payable(order: sqlite3.Row) -> bool:
 
 def start_payment(reference: str, token: str) -> dict | None:
     """Where to send the customer to pay. None when the order is not theirs."""
-    with _PAYMENT_LOCK:
+    with _PAYMENT_LOCKS[hash(reference) % len(_PAYMENT_LOCKS)]:
         if get_order(reference, token) is None:
             return None
         _refresh_open_payment(reference)
