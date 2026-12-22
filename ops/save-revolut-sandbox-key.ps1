@@ -9,6 +9,8 @@ try { $key = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($ptr).Trim() }
 finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ptr) }
 if (-not $key) { Write-Host 'NOT SAVED: nothing was entered.'; exit 1 }
 if ($key -match '\s') { Write-Host 'NOT SAVED: there is a space or a line break inside. Copy the key again.'; exit 1 }
+# A UUID is an id or some other service's key: do not send it to Revolut.
+if ($key -match '^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$') { Write-Host 'NOT SAVED: this is an id or a key of another service. The Revolut secret key starts with sk_'; exit 1 }
 if ($key.StartsWith('pk_')) { Write-Host 'NOT SAVED: this is the PUBLIC key. The SECRET key is needed.'; exit 1 }
 
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
