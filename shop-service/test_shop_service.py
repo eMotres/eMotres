@@ -9,6 +9,7 @@ two implementations have to agree; if one drifts, a test fails here instead of
 a customer being charged the wrong amount.
 """
 
+import http.client
 import json
 import os
 import tempfile
@@ -930,6 +931,16 @@ class WithdrawalFromTheContract(unittest.TestCase):
             "name": "Test Buyer", "email": "BUYER@example.com", "confirm": True,
         })
         self.assertEqual(out["reference"], created["reference"])
+        # It is recorded with its date and answered; our staff end the order.
+        order = svc.get_order(created["reference"], created["accessToken"])
+        self.assertEqual(order["withdrawal"]["submittedAt"], out["submittedAt"])
+        self.assertEqual(order["status"], "awaiting_payment")
+        with svc.connect() as conn:
+            queued = {r["kind"]: json.loads(r["payload"]) for r in conn.execute(
+                "SELECT o.kind, o.payload FROM outbox o JOIN orders r ON r.id = o.order_id"
+                " WHERE r.reference = ? AND o.kind LIKE '%withdraw%'", (created["reference"],))}
+        self.assertEqual(set(queued), {"order.withdrawn", "withdrawal.receipt"})
+        self.assertFalse(queued["order.withdrawn"]["byOrderLink"])
 
     def test_a_passer_by_with_the_reference_cannot_cancel_the_order(self):
         created = self._order("0003")
@@ -1831,6 +1842,48 @@ class EveryLanguageOfThePaperwork(unittest.TestCase):
         for paper in papers.values():
             for english in ("Delivery", "Total", "Your order", "Reg. No.", "€136"):
                 self.assertNotIn(english, paper)
+
+
+class WhereAPostMayComeFrom(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.httpd = svc.ThreadingHTTPServer(("127.0.0.1", 0), svc.ShopHandler)
+        threading.Thread(target=cls.httpd.serve_forever, daemon=True).start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.httpd.shutdown()
+        cls.httpd.server_close()
+
+    def post(self, path, **headers):
+        conn = http.client.HTTPConnection("127.0.0.1", self.httpd.server_port, timeout=10)
+        conn.request("POST", "/api/shop" + path, b"{}", {
+            "Content-Type": "application/json", **headers})
+        answer = conn.getresponse()
+        text = answer.read().decode()
+        conn.close()
+        return answer.status, text
+
+    def test_only_our_own_pages_and_only_json(self):
+        ours = sorted(svc.ALLOWED_ORIGINS)[0]
+        plain = {"Content-Type": "text/plain"}
+        for path in ("/quote", "/orders", "/withdrawals", "/orders/EM-1/pay"):
+            for foreign in ("https://example.com", "null"):
+                self.assertEqual(self.post(path, Origin=foreign)[0], 403, path)
+            status, text = self.post(path, Origin=ours, **plain)
+            self.assertEqual(status, 400)
+            self.assertIn("application/json", text)
+            # Ours, or not a browser: the route itself answers.
+            for allowed in ({"Origin": ours}, {}):
+                status, text = self.post(path, **allowed)
+                self.assertNotEqual(status, 403)
+                self.assertNotIn("application/json", text)
+
+    def test_the_staff_form_works_from_its_own_page(self):
+        status, _ = self.post("/staff/orders/EM-1", Origin="null", **{
+            "Content-Type": "application/x-www-form-urlencoded"})
+        self.assertEqual(status, 404)   # the key decides, and there was none
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

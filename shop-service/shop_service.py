@@ -1731,8 +1731,8 @@ def record_withdrawal(data: dict) -> dict:
         customer = json.loads(row["customer"]) if row else {}
         buyer = str(customer.get("email", "")).strip()
         # One answer for "no such order" and "not your order".
-        if row is None or not (same_secret(token, row["access_token"])
-                               or (buyer and buyer.casefold() == email.casefold())):
+        by_link = row is not None and same_secret(token, row["access_token"])
+        if row is None or not (by_link or (buyer and buyer.casefold() == email.casefold())):
             raise Invalid(
                 "we could not match this to the order — use the link in your "
                 "order confirmation, or write to sales@emotres.com"
@@ -1773,7 +1773,11 @@ def record_withdrawal(data: dict) -> dict:
         taken_back = not statutory and bool(conn.execute(
             "UPDATE orders SET status = 'cancelled', held_payload = NULL, updated_at = ?"
             f" WHERE id = ? AND {UNCONFIRMED}", (stamp, row["id"])).rowcount)
-        if statutory:
+        # Without the order link we have a reference and an address, which other
+        # people may know. The declaration counts from now and the buyer has the
+        # receipt; the order itself is ended by our staff, in the ERP. An order
+        # the ERP has not seen has nobody there to end it, so it ends here.
+        if statutory and (by_link or row["status"] == "awaiting_confirmation"):
             conn.execute(
                 "UPDATE orders SET status = 'withdrawn', updated_at = ? WHERE id = ?",
                 (stamp, row["id"]),
@@ -1782,7 +1786,7 @@ def record_withdrawal(data: dict) -> dict:
             "reference": reference,
             "name": name, "email": email, "note": note,
             "statement": statement, "statutory": statutory, "submittedAt": stamp,
-            "locale": locale, "takenBack": taken_back,
+            "locale": locale, "takenBack": taken_back, "byOrderLink": by_link,
         }
         # The ERP has to stop the order; the customer has to get the receipt
         # art. 138.a(4) promises them. Neither may be lost if the other fails.
@@ -2300,7 +2304,7 @@ def run_outbox_once() -> int:
     with connect() as conn:
         due = conn.execute(
             "SELECT id FROM outbox WHERE done_at IS NULL AND next_try_at <= ?"
-            " AND attempts < ? ORDER BY id LIMIT 50",
+            " AND attempts < ? ORDER BY next_try_at, id LIMIT 50",
             (time.time(), OUTBOX_MAX_ATTEMPTS),
         ).fetchall()
         for (event_id,) in due:
@@ -2403,6 +2407,9 @@ class ShopHandler(BaseHTTPRequestHandler):
         self.wfile.write(raw)
 
     def _read_json(self) -> dict:
+        # A page of somebody else can send a form here, but not this type.
+        if self.headers.get_content_type() != "application/json":
+            raise Invalid("the body has to be application/json")
         try:
             length = int(self.headers.get("Content-Length", "0"))
         except ValueError:
@@ -2558,6 +2565,12 @@ class ShopHandler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:  # noqa: N802
         path = self.path.partition("?")[0].rstrip("/") or "/"
+        # Browsers name the page a POST comes from. The staff form has a key of
+        # its own, and its page sends no address on purpose.
+        origin = self.headers.get("Origin")
+        if origin and origin not in ALLOWED_ORIGINS and not path.startswith("/api/shop/staff/"):
+            self._send(403, {"error": "not allowed from this page"})
+            return
         try:
             if path == "/api/shop/quote":
                 self._send(200, build_quote(self._read_json()))
