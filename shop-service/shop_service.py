@@ -107,6 +107,11 @@ PACKAGING_COUNTRIES = {
 
 PURPOSES = ("integration", "resale", "own-use")
 
+# Proforma and invoices from the ERP (README, "Paying by bank transfer"). Off:
+# the shop prints its own proforma and never hears about a transfer. On: the
+# ERP's proforma is the only one, and our confirmation waits for it.
+ERP_DOCUMENTS = _flag("ERP_DOCUMENTS")
+
 # Who confirms or declines an order that needs a person.
 STAFF_MAIL = os.environ.get("SHOP_STAFF_MAIL", "sales@emotres.com").strip()
 
@@ -378,6 +383,22 @@ CREATE TABLE IF NOT EXISTS order_shipments (
     PRIMARY KEY (order_id, erp_id)
 );
 
+-- Proforma, invoices and credit notes the ERP has issued for an order. A copy of
+-- the facts, never of the PDF: that is fetched from the ERP when it is needed.
+CREATE TABLE IF NOT EXISTS order_documents (
+    order_id    INTEGER NOT NULL REFERENCES orders(id),
+    erp_id      TEXT NOT NULL,
+    kind        TEXT NOT NULL,            -- proforma | commercial | credit_note
+    number      TEXT NOT NULL,
+    issued_at   TEXT,
+    valid_until TEXT,
+    gross_cents INTEGER NOT NULL,
+    cancelled   INTEGER NOT NULL DEFAULT 0,
+    paid_at     TEXT,                     -- proforma only: the transfer arrived
+    mailed_at   TEXT,
+    PRIMARY KEY (order_id, erp_id)
+);
+
 -- One row per payment page opened at the provider. Closed ones stay: they are
 -- the record of what was tried, and of what was paid.
 CREATE TABLE IF NOT EXISTS payments (
@@ -513,7 +534,7 @@ class ErpError(RuntimeError):
     status: int | None = None  # the HTTP status, when there was an answer
 
 
-def erp_call(method: str, path: str, payload: dict | None = None) -> dict:
+def erp_call(method: str, path: str, payload: dict | None = None, raw_pdf: bool = False):
     if not ERP_BASE_URL:
         raise ErpError("ERP_BASE_URL is not configured")
     url = f"{ERP_BASE_URL}/{path.lstrip('/')}"
@@ -534,6 +555,10 @@ def erp_call(method: str, path: str, payload: dict | None = None) -> dict:
         raise error from exc
     except (urllib.error.URLError, TimeoutError, OSError) as exc:
         raise ErpError(f"{method} {path} -> {exc}") from exc
+    if raw_pdf:
+        if not raw.startswith(b"%PDF"):
+            raise ErpError(f"{method} {path} -> response is not a PDF")
+        return raw
     if not raw:
         return {}
     try:
@@ -1231,7 +1256,10 @@ def create_order(data: dict, identity: dict | None = None) -> dict:
             enqueue(conn, order_id, "request.staff", {"reference": reference})
         else:
             enqueue(conn, order_id, "order.created", for_erp)
-            enqueue(conn, order_id, "order.confirmation", mail)
+            # The confirmation carries the proforma (Terms, section 5). When the
+            # ERP issues it, the buyer hears "received" now and the rest then.
+            enqueue(conn, order_id,
+                    "request.received" if ERP_DOCUMENTS else "order.confirmation", mail)
 
     return {"reference": reference, "accessToken": token, "replay": False}
 
@@ -1335,9 +1363,10 @@ def decide_order(reference: str, key: str, accept: bool, reason: str = "") -> st
         ).rowcount:
             customer = json.loads(row["customer"])
             enqueue(conn, row["id"], "order.created", json.loads(row["held_payload"]))
-            enqueue(conn, row["id"], "order.confirmation", {
-                "reference": reference, "token": row["access_token"],
-                "email": customer["email"], "locale": str(customer.get("locale") or "en")})
+            if not ERP_DOCUMENTS:   # else it waits for the ERP's proforma
+                enqueue(conn, row["id"], "order.confirmation", {
+                    "reference": reference, "token": row["access_token"],
+                    "email": customer["email"], "locale": str(customer.get("locale") or "en")})
             log.info("order %s confirmed by sales", reference)
         return conn.execute(
             "SELECT status FROM orders WHERE id = ?", (row["id"],)).fetchone()["status"]
@@ -1389,7 +1418,12 @@ def get_order(reference: str, token: str) -> dict | None:
             " ORDER BY state IN ('completed', 'mismatch') DESC, id DESC LIMIT 1",
             (row["id"],),
         ).fetchone()
+        papers = conn.execute(
+            "SELECT erp_id, kind, number, issued_at, valid_until, paid_at FROM order_documents"
+            " WHERE order_id = ? AND NOT cancelled AND mailed_at IS NOT NULL"
+            " ORDER BY issued_at, erp_id", (row["id"],)).fetchall()
     customer = json.loads(row["customer"])
+    by_transfer = next((p["paid_at"] for p in papers if p["paid_at"]), None)
     return {
         "reference": row["reference"],
         # The buyer's own details, behind their own token: the proforma has to
@@ -1420,8 +1454,12 @@ def get_order(reference: str, token: str) -> dict | None:
             "canPayByCard": card_payable(row)
                             and not (payment and payment["state"] == "mismatch"),
             "state": payment["state"] if payment else None,
-            "paidAt": payment["paid_at"] if payment else None,
+            "paidAt": (payment["paid_at"] if payment else None) or by_transfer,
         },
+        # What we have mailed, so the page offers nothing the buyer has not got.
+        "documents": [{"id": p["erp_id"], "kind": p["kind"], "number": p["number"],
+                       "issuedAt": p["issued_at"], "validUntil": p["valid_until"]}
+                      for p in papers],
         "lines": [dict(l) for l in lines],
         "shipments": [
             {
@@ -1605,6 +1643,9 @@ def record_payment(provider_id: str, remote: dict) -> None:
                       row["reference"])
         if after_withdrawal or state == "mismatch":
             return
+        if row["status"] != "awaiting_payment":
+            log.error("order %s was already paid when a card payment arrived: check for a"
+                      " double payment", row["reference"])
         customer = json.loads(row["customer"])
         enqueue(conn, row["order_id"], "payment.receipt", {
             "reference": row["reference"], "token": row["access_token"],
@@ -1624,8 +1665,9 @@ def poll_payments_once() -> int:
     for row in rows:
         try:
             remote = revolut.get_order(row["provider_id"])
-            # Nobody should be able to pay for a contract that has ended.
-            if row["status"] in ("withdrawn", "cancelled") and remote["state"] == "pending":
+            # Nobody should be able to pay for a contract that has ended, or
+            # again for an order whose transfer has arrived.
+            if row["status"] != "awaiting_payment" and remote["state"] == "pending":
                 revolut.cancel_order(row["provider_id"])
                 remote = revolut.get_order(row["provider_id"])
             record_payment(row["provider_id"], remote)
@@ -1822,6 +1864,8 @@ def push_event(row: sqlite3.Row) -> str | None:
             return send_request_mail(row["kind"], payload)
         elif row["kind"] == "request.staff":
             return send_staff_mail(payload)
+        elif row["kind"] == "document.mail":
+            return send_document(payload)
         elif row["kind"] == "order.withdrawn":
             erp_call("POST", "/sales-order-withdrawals", payload)
         elif row["kind"] == "withdrawal.receipt":
@@ -1876,15 +1920,73 @@ def send_confirmation(payload: dict) -> str | None:
     if order["status"] in ("cancelled", "withdrawn"):
         return None     # it ended before we confirmed it: do not accept it now
 
+    paper, pdf = None, None
+    if ERP_DOCUMENTS:
+        paper = current_proforma(payload["reference"])
+        if paper is None:
+            return "the ERP has no valid proforma for this order"
+        pdf = document_pdf(paper)
+
     subject, text, html_body = documents.confirmation_email(
         order, payload.get("locale", "en"), payload.get("token", ""), catalogue_title,
         by_card=order["payment"]["canPayByCard"],
         terms=terms_text(order["termsVersion"], payload.get("locale", "en")),
     )
     try:
-        mailer.send(payload["email"], subject, text, html_body)
+        mailer.send(payload["email"], subject, text, html_body, pdf=pdf)
     except mailer.MailError as exc:
         return f"mail: {exc}"
+    if paper is not None:
+        _document_mailed(paper)
+    return None
+
+
+def current_proforma(reference: str) -> sqlite3.Row | None:
+    """The proforma of this order that is valid now, or None."""
+    with connect() as conn:
+        return conn.execute(
+            "SELECT d.* FROM order_documents d JOIN orders o ON o.id = d.order_id"
+            " WHERE o.reference = ? AND d.kind = 'proforma' AND NOT d.cancelled"
+            " ORDER BY d.issued_at DESC LIMIT 1", (reference,)).fetchone()
+
+
+def document_pdf(paper: sqlite3.Row) -> tuple[str, bytes]:
+    """(file name, bytes) of an ERP document. Raises ErpError."""
+    data = erp_call("GET", f"/documents/{urllib.parse.quote(paper['erp_id'], safe='')}/pdf",
+                    raw_pdf=True)
+    return re.sub(r"[^A-Za-z0-9._-]+", "-", paper["number"]) + ".pdf", data
+
+
+def _document_mailed(paper: sqlite3.Row) -> None:
+    with connect() as conn:
+        conn.execute("UPDATE order_documents SET mailed_at = ? WHERE order_id = ? AND erp_id = ?",
+                     (now_iso(), paper["order_id"], paper["erp_id"]))
+
+
+def send_document(payload: dict) -> str | None:
+    """Mail one ERP document to the buyer. None, or an error to retry."""
+    if not mailer.configured():
+        log.error("order %s: %s NOT sent, mail is %s", payload.get("reference"),
+                  payload.get("documentId"), mailer.describe())
+        return "mail is off"    # an invoice has to arrive one day: keep it queued
+    order = get_order(payload["reference"], payload["token"])
+    with connect() as conn:
+        paper = conn.execute(
+            "SELECT d.* FROM order_documents d JOIN orders o ON o.id = d.order_id"
+            " WHERE o.reference = ? AND d.erp_id = ?",
+            (payload["reference"], payload["documentId"])).fetchone()
+    if order is None or paper is None or paper["cancelled"] or paper["mailed_at"]:
+        return None
+    if paper["kind"] == "proforma" and order["status"] != "awaiting_payment":
+        return None     # paid by card meanwhile, or ended: nobody should pay it
+    pdf = document_pdf(paper)
+    try:
+        mailer.send(payload["email"], *documents.document_email(
+            order, paper["kind"], paper["number"], payload.get("locale", "en"),
+            payload["token"]), pdf=pdf)
+    except mailer.MailError as exc:
+        return f"mail: {exc}"
+    _document_mailed(paper)
     return None
 
 
@@ -2050,6 +2152,101 @@ def record_shipments(reference: str, shipments: list[dict]) -> None:
                          (new, now_iso(), order["id"]))
 
 
+def record_documents(reference: str, answer: dict) -> None:
+    """Store what the ERP has issued for one order, and act on it once.
+
+    The first proforma sends our confirmation, a paid one pays the order, an
+    invoice or a credit note is mailed. Kinds we do not know are left alone."""
+    with connect() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        order = conn.execute("SELECT * FROM orders WHERE reference = ?", (reference,)).fetchone()
+        if order is None:
+            return
+        customer = json.loads(order["customer"])
+        mail = {"reference": reference, "token": order["access_token"],
+                "email": customer.get("email"), "locale": str(customer.get("locale") or "en")}
+
+        proforma = answer.get("proforma") or None
+        if proforma and (proforma.get("grossCents"), proforma.get("currency")) != (
+                order["gross_cents"], order["currency"]):
+            # The buyer agreed to one total. A paper that asks for another one
+            # does not go out, and does not pay the order.
+            log.error("order %s: proforma %s is for %s %s, the order is for %s. NOT used",
+                      reference, proforma.get("number"), proforma.get("grossCents"),
+                      proforma.get("currency"), order["gross_cents"])
+            proforma = None
+        papers = [{**proforma, "kind": "proforma", "cancelled": False}] if proforma else []
+        papers += [i for i in answer.get("invoices") or []
+                   if i.get("kind") in ("commercial", "credit_note")]
+        for p in papers:
+            conn.execute(
+                """INSERT INTO order_documents (order_id, erp_id, kind, number, issued_at,
+                       valid_until, gross_cents, cancelled, paid_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                   ON CONFLICT(order_id, erp_id) DO UPDATE SET
+                       number = excluded.number, issued_at = excluded.issued_at,
+                       valid_until = excluded.valid_until, gross_cents = excluded.gross_cents,
+                       cancelled = excluded.cancelled, paid_at = excluded.paid_at""",
+                (order["id"], str(p["id"]), p["kind"], str(p["number"]), p.get("issuedAt"),
+                 p.get("validUntil"), p["grossCents"], int(bool(p.get("cancelled"))),
+                 p.get("paidAt") if p["kind"] == "proforma" else None))
+            if p["kind"] != "proforma" and not p.get("cancelled"):
+                enqueue(conn, order["id"], "document.mail",
+                        {**mail, "documentId": str(p["id"])}, part=str(p["id"]))
+        # The ERP names only the valid proforma: any other we know is dead.
+        conn.execute(
+            "UPDATE order_documents SET cancelled = 1 WHERE order_id = ? AND kind = 'proforma'"
+            " AND erp_id != ?", (order["id"], str(proforma["id"]) if proforma else ""))
+
+        paid_at = (proforma or {}).get("paidAt")
+        by_card = conn.execute("SELECT 1 FROM payments WHERE order_id = ? AND state = 'completed'",
+                               (order["id"],)).fetchone()
+        if order["status"] == "awaiting_payment" and proforma:
+            if not order["confirmed_at"]:
+                enqueue(conn, order["id"], "order.confirmation", mail)
+            elif paid_at:
+                conn.execute("UPDATE orders SET status = 'paid', updated_at = ? WHERE id = ?",
+                             (now_iso(), order["id"]))
+                enqueue(conn, order["id"], "payment.receipt", mail, part=f"erp-{proforma['id']}")
+                log.info("order %s is paid by bank transfer", reference)
+            elif not conn.execute(
+                "SELECT mailed_at FROM order_documents WHERE order_id = ? AND erp_id = ?",
+                (order["id"], str(proforma["id"]))).fetchone()["mailed_at"]:
+                # It replaces the one that came with the confirmation.
+                enqueue(conn, order["id"], "document.mail",
+                        {**mail, "documentId": str(proforma["id"])}, part=str(proforma["id"]))
+        elif order["status"] == "paid" and not by_card and not paid_at:
+            conn.execute("UPDATE orders SET status = 'awaiting_payment', updated_at = ?"
+                         " WHERE id = ?", (now_iso(), order["id"]))
+            log.error("order %s: the ERP took the payment back, it is unpaid again", reference)
+
+
+def poll_documents_once() -> int:
+    """Ask the ERP what it has issued. Ended orders too: a credit note comes late."""
+    since = (datetime.now(timezone.utc) - timedelta(days=SHIPMENT_WATCH_DAYS)).isoformat(
+        timespec="seconds")
+    with connect() as conn:
+        refs = [r["reference"] for r in conn.execute(
+            """SELECT o.reference FROM orders o WHERE o.created_at >= ?
+               AND EXISTS (SELECT 1 FROM outbox e WHERE e.order_id = o.id
+                           AND e.kind = 'order.created' AND e.done_at IS NOT NULL)
+               ORDER BY o.id""", (since,))]
+    for start in range(0, len(refs), 100):
+        chunk = refs[start:start + 100]
+        query = urllib.parse.urlencode([("reference", r) for r in chunk])
+        rows = erp_call("GET", f"/order-documents?{query}")
+        for row in rows if isinstance(rows, list) else []:
+            if row.get("reference") not in chunk:
+                continue
+            try:
+                record_documents(row["reference"], row)
+            except (KeyError, TypeError, ValueError, sqlite3.IntegrityError) as exc:
+                # One unreadable answer must not hide the others.
+                log.error("order %s: unreadable documents from the ERP: %r",
+                          row["reference"], exc)
+    return len(refs)
+
+
 def poll_shipments_once() -> int:
     """Ask the ERP about every order still under way. Returns how many were asked."""
     since = (datetime.now(timezone.utc) - timedelta(days=SHIPMENT_WATCH_DAYS)).isoformat(
@@ -2084,6 +2281,14 @@ def shipment_loop(stop: threading.Event) -> None:
             log.warning("shipment status not refreshed: %s", exc)
         except Exception:  # never let the worker thread die
             log.exception("shipment poll failed")
+        if not ERP_DOCUMENTS:
+            continue
+        try:
+            poll_documents_once()
+        except ErpError as exc:
+            log.warning("documents not refreshed: %s", exc)
+        except Exception:  # never let the worker thread die
+            log.exception("document poll failed")
 
 
 def run_outbox_once() -> int:
@@ -2203,13 +2408,40 @@ class ShopHandler(BaseHTTPRequestHandler):
         fields = urllib.parse.parse_qs(self.rfile.read(length).decode("utf-8", "replace"))
         return {k: v[0] for k, v in fields.items()}
 
+    def _send_document(self, order: dict | None, erp_id: str | None) -> None:
+        """One paper of this order, fetched from the ERP: only one we have mailed."""
+        if order is None or erp_id not in [d["id"] for d in order["documents"]]:
+            self._send(404, {"error": "not found"})
+            return
+        with connect() as conn:
+            paper = conn.execute(
+                "SELECT d.* FROM order_documents d JOIN orders o ON o.id = d.order_id"
+                " WHERE o.reference = ? AND d.erp_id = ?",
+                (order["reference"], erp_id)).fetchone()
+        try:
+            name, data = document_pdf(paper)
+        except ErpError as exc:
+            log.warning("order %s: document not fetched: %s", order["reference"], exc)
+            self._send(503, {"error": "the document cannot be opened right now"})
+            return
+        self.send_response(200)
+        self.send_header("Content-Type", "application/pdf")
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Content-Disposition", f'inline; filename="{name}"')
+        self.send_header("Cache-Control", "private, no-store")
+        self.send_header("X-Robots-Tag", "noindex, nofollow")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.end_headers()
+        self.wfile.write(data)
+
     def _staff_page(self, reference: str, key: str) -> None:
         row = staff_order(reference, key)
         if row is None:
             self._send(404, {"error": "not found"})
             return
         self._send_html(200, documents.staff_page(
-            get_order(reference, row["access_token"]), key))
+            get_order(reference, row["access_token"]), key, in_erp=ERP_DOCUMENTS))
 
     # -- routes -----------------------------------------------------------
     def do_OPTIONS(self) -> None:  # noqa: N802
@@ -2233,6 +2465,7 @@ class ShopHandler(BaseHTTPRequestHandler):
                 "bankDetails": documents.bank_configured(),
                 "cardPayments": revolut.configured(),
                 "ordersOpen": ORDERS_OPEN,
+                "erpDocuments": ERP_DOCUMENTS,
                 "sellsToConsumers": SELL_TO_CONSUMERS,
                 "termsVersion": TERMS_VERSION,
             })
@@ -2271,7 +2504,18 @@ class ShopHandler(BaseHTTPRequestHandler):
             if order is None or (order["termsVersion"] and not order["confirmedAt"]):
                 self._send(404, {"error": "not found"})
                 return
+            if ERP_DOCUMENTS:
+                paper = next((d for d in order["documents"] if d["kind"] == "proforma"), None)
+                self._send_document(order, paper and paper["id"])
+                return
             self._send_html(200, documents.proforma_html(order, lang, catalogue_title))
+            return
+
+        found = re.fullmatch(r"/api/shop/orders/([^/]+)/documents/([^/]+)", path)
+        if found:
+            reference, erp_id = map(urllib.parse.unquote, found.groups())
+            token = (urllib.parse.parse_qs(query).get("token") or [""])[0]
+            self._send_document(get_order(reference, token), erp_id)
             return
 
         if path.startswith("/api/shop/staff/orders/"):
@@ -2374,6 +2618,8 @@ def main() -> None:
         ORDERS_OPEN = False
     if not ERP_BASE_URL:
         log.warning("ERP_BASE_URL is not set — events will queue until it is")
+        if ERP_DOCUMENTS:
+            log.error("ERP_DOCUMENTS is on without an ERP: no order will be confirmed")
     if OSS_ACTIVE and not DESTINATION_RATES_BP:
         log.error("OSS_ACTIVE is on but no destination rates are configured")
 

@@ -7,7 +7,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import type { Locale } from '@/i18n/dictionaries';
 import {
-  fetchOrder, proformaUrl, serviceName, ShopApiError, startCardPayment, type OrderView,
+  documentUrl, fetchOrder, proformaUrl, serviceName, ShopApiError, startCardPayment, type OrderView,
 } from '@/lib/shopApi';
 import { readPlacedOrders, rememberOrder, tokenFor } from '@/lib/orders';
 import { formatEur } from '@/lib/pricing';
@@ -45,6 +45,7 @@ const t = {
     lines: 'What you ordered',
     delivery: 'Delivery',
     proforma: 'Proforma invoice (printable)',
+    papers: { commercial: 'Invoice', credit_note: 'Credit note' },
     withdraw: 'Click here to withdraw from the contract',
     withdrawn: 'You withdrew from this contract on',
     thanksWithdrawn: 'This order has been withdrawn.',
@@ -106,6 +107,7 @@ const t = {
   "lines": "Kaj ste naročili",
   "delivery": "Dostava",
   "proforma": "Predračun (za tiskanje)",
+    papers: { commercial: 'Račun', credit_note: 'Dobropis' },
   "withdraw": "kliknite tukaj za odstop od pogodbe",
   "withdrawn": "Od te pogodbe ste odstopili dne",
   "thanksWithdrawn": "Od tega naročila ste odstopili.",
@@ -167,6 +169,7 @@ const t = {
     lines: '订单内容',
     delivery: '运费',
     proforma: '形式发票（可打印）',
+    papers: { commercial: '发票', credit_note: '贷项通知单' },
     withdraw: '点击此处撤销合同',
     withdrawn: '您已于以下时间撤销本合同：',
     thanksWithdrawn: '本订单已撤销。',
@@ -526,6 +529,17 @@ export default function OrderStatusView({ locale = 'en' }: { locale?: Locale }) 
         >
           {s.proforma} →
         </a>}
+        {(order.documents ?? []).map(d => d.kind !== 'proforma' && (
+          <a
+            key={d.id}
+            href={documentUrl(order.reference, tokenParam || tokenFor(order.reference) || '', d.id)}
+            target="_blank"
+            rel="noopener"
+            className="block mt-2 font-semibold text-brand hover:underline"
+          >
+            {s.papers[d.kind]} {d.number} →
+          </a>
+        ))}
       </div>
 
       <Link href={`${prefix}/shop/`} className="inline-block text-brand font-semibold hover:underline">

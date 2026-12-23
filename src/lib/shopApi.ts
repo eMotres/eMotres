@@ -146,6 +146,8 @@ export interface OrderView {
     state: 'pending' | 'processing' | 'authorised' | 'completed' | 'cancelled' | 'failed' | 'mismatch' | null;
     paidAt: string | null;
   };
+  /** Papers the ERP issued and we have mailed. Absent while the shop prints its own proforma. */
+  documents?: { id: string; kind: 'proforma' | 'commercial' | 'credit_note'; number: string }[];
   /** Parcels as the ERP reports them; empty until one is booked. */
   shipments: {
     carrier: string | null;
@@ -273,6 +275,11 @@ export function submitWithdrawal(body: WithdrawalRequest): Promise<WithdrawalRec
     method: 'POST',
     body: JSON.stringify(body),
   });
+}
+
+/** One paper from the ERP, as a PDF. */
+export function documentUrl(reference: string, token: string, id: string): string {
+  return `${SHOP_API}/orders/${encodeURIComponent(reference)}/documents/${encodeURIComponent(id)}?token=${encodeURIComponent(token)}`;
 }
 
 /** The printable proforma for an order — the customer's own, behind their token. */

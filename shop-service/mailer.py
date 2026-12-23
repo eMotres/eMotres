@@ -59,8 +59,10 @@ def describe() -> str:
 
 
 def send(to: str, subject: str, text: str, html_body: str | None = None,
-         bcc: bool = True) -> None:
-    """Send one message. Raises MailError so the outbox can retry."""
+         bcc: bool = True, pdf: tuple[str, bytes] | None = None) -> None:
+    """Send one message, with one PDF (name, bytes) if given.
+
+    Raises MailError so the outbox can retry."""
     if not configured():
         raise MailError(f"mail is {describe()}")
 
@@ -73,6 +75,8 @@ def send(to: str, subject: str, text: str, html_body: str | None = None,
     msg.set_content(text)
     if html_body:
         msg.add_alternative(html_body, subtype="html")
+    if pdf:
+        msg.add_attachment(pdf[1], maintype="application", subtype="pdf", filename=pdf[0])
 
     try:
         with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=SMTP_TIMEOUT) as smtp:

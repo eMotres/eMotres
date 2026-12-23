@@ -217,6 +217,38 @@ class Stub(BaseHTTPRequestHandler):
         if self.role == "erp" and self.path.startswith("/mails"):
             self._json(200, {"mails": MAILS})
             return
+        if self.role == "erp" and self.path.startswith("/order-documents"):
+            # The contract agreed with the ERP session on 2026-12-23. A person's
+            # clicks there are played by GET /press/<proforma|pay|invoice>/<ref>.
+            query = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+            self._json(200, [{"reference": r, **PAPERS.get(r, {"proforma": None, "invoices": []})}
+                             for r in query.get("reference", [])
+                             if r in {o.get("reference") for o in RECEIVED}])
+            return
+        if self.role == "erp" and self.path.startswith("/press/"):
+            _, _, what, ref = self.path.split("/")
+            order = next(o for o in RECEIVED if o.get("reference") == ref)
+            papers = PAPERS.setdefault(ref, {"proforma": None, "invoices": []})
+            fact = {"issuedAt": "2027-01-11T09:00:00+00:00", "grossCents": order["grossCents"],
+                    "currency": "EUR"}
+            if what == "proforma":
+                papers["proforma"] = {"id": f"pi-{ref}", "number": "PI-TEST-1",
+                                      "validUntil": "2027-01-25", "paidAt": None, **fact}
+            elif what == "pay":
+                papers["proforma"]["paidAt"] = "2027-01-12T00:00:00+00:00"
+            else:
+                papers["invoices"].append({"id": f"inv-{ref}", "number": "INV-TEST-1",
+                                           "kind": "commercial", "cancelled": False, **fact})
+            self._json(200, papers)
+            return
+        if self.role == "erp" and self.path.startswith("/documents/"):
+            body = b"%PDF-1.4 stand-in " + self.path.encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/pdf")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
         if self.role == "erp" and self.path.startswith("/shipments"):
             # The contract asked of the ERP on 2026-12-22. DEV_SHIPMENT picks
             # the state every order's parcel is in; empty means none yet.
@@ -250,6 +282,7 @@ class Stub(BaseHTTPRequestHandler):
 
 
 MAILS: list[dict] = []
+PAPERS: dict[str, dict] = {}     # what a person has "issued" in the ERP, by reference
 
 
 class MailSink(socketserver.StreamRequestHandler):
@@ -269,7 +302,8 @@ class MailSink(socketserver.StreamRequestHandler):
                     raw += part
                 msg = message_from_bytes(raw, policy=policy.default)
                 MAILS.append({"to": msg["To"], "subject": msg["Subject"],
-                              "text": msg.get_body(("plain",)).get_content()})
+                              "text": msg.get_body(("plain",)).get_content(),
+                              "files": [a.get_filename() for a in msg.iter_attachments()]})
                 print(f"  >>> mail to {msg['To']}: {msg['Subject']}")
             elif verb == b"QUIT":
                 say("221 bye")
@@ -370,6 +404,7 @@ def main() -> int:
         "REVOLUT_SECRET_KEY": "development-stand-in",
         "PAYMENT_INTERVAL": "2",
         "ORDERS_OPEN": os.environ.get("ORDERS_OPEN", "1"),
+        "ERP_DOCUMENTS": os.environ.get("ERP_DOCUMENTS", ""),
         "SITE_URL": "http://localhost:3000",
         "SHOP_MAIL_ENABLED": "1", "SMTP_HOST": "127.0.0.1", "SMTP_PORT": str(MAIL_PORT),
         "SMTP_NOAUTH": "1", "SMTP_USER": "", "SMTP_PASS": "",

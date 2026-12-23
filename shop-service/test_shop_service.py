@@ -1492,6 +1492,198 @@ class CompaniesOnly(unittest.TestCase):
         self.assertIn("do not pay yet", calls[CUSTOMER["email"]].args[2])
 
 
+class PapersFromTheErp(unittest.TestCase):
+    """One proforma, the ERP's. It carries our confirmation, and a transfer booked
+    against it pays the order (owner, 2026-12-23: not only cards)."""
+
+    body, ask, buy, events = (
+        CompaniesOnly.body, CompaniesOnly.ask, CompaniesOnly.buy, CompaniesOnly.events)
+
+    def setUp(self):
+        CompaniesOnly.setUp(self)
+        self.sent, self.fetch_fails = [], False
+
+        def erp(method, path, payload=None, raw_pdf=False):
+            if raw_pdf and self.fetch_fails:
+                raise svc.ErpError("down")
+            return b"%PDF " + path.encode() if raw_pdf else {}
+
+        def send(to, subject, text, html=None, bcc=True, pdf=None):
+            self.sent.append((subject, text, pdf))
+
+        for patcher in (unittest.mock.patch.object(svc, "ERP_DOCUMENTS", True),
+                        unittest.mock.patch.object(svc, "erp_call", erp),
+                        unittest.mock.patch.object(svc.mailer, "configured", lambda: True),
+                        unittest.mock.patch.object(svc.mailer, "send", send)):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        self.sweep()
+        self.sent.clear()
+
+    def tearDown(self):
+        with svc.connect() as conn:
+            conn.execute("UPDATE outbox SET done_at = 'x' WHERE done_at IS NULL")
+
+    def sweep(self):
+        with svc.connect() as conn:
+            conn.execute("UPDATE outbox SET next_try_at = 0 WHERE done_at IS NULL")
+        svc.run_outbox_once()
+
+    def pi(self, order, pid="p1", **changes):
+        return {"id": pid, "number": f"PI-{pid}", "issuedAt": "2027-01-11T09:00:00+00:00",
+                "validUntil": "2027-01-25", "grossCents": order["grossCents"],
+                "currency": "EUR", "paidAt": None, **changes}
+
+    def say(self, made, proforma=None, invoices=()):
+        svc.record_documents(made["reference"], {
+            "reference": made["reference"], "proforma": proforma, "invoices": list(invoices)})
+        self.sweep()
+        return svc.get_order(made["reference"], made["accessToken"])
+
+    def ordered(self):
+        made, order = self.buy(self.body())
+        self.sweep()
+        return made, order
+
+    def confirmed(self):
+        made, order = self.ordered()
+        order = self.say(made, self.pi(order))
+        self.sent.clear()
+        return made, order
+
+    def test_the_buyer_first_hears_that_we_have_the_order(self):
+        made, order = self.ordered()
+        self.assertEqual(self.events(made["reference"]), ["order.created", "request.received"])
+        self.assertIn("Please do not pay yet", self.sent[0][1])
+        self.assertIsNone(order["confirmedAt"])
+
+    def test_the_first_proforma_brings_confirmation_terms_and_pdf_once(self):
+        made, order = self.ordered()
+        self.sent.clear()
+        for _ in range(3):
+            order = self.say(made, self.pi(order))
+        self.assertEqual(len(self.sent), 1)
+        subject, text, pdf = self.sent[0]
+        self.assertIn("We confirm your order", text)
+        self.assertIn("CISG", text)
+        self.assertEqual(pdf, ("PI-p1.pdf", b"%PDF /documents/p1/pdf"))
+        self.assertTrue(order["confirmedAt"])
+        self.assertEqual([d["number"] for d in order["documents"]], ["PI-p1"])
+
+    def test_no_pdf_no_confirmation(self):
+        made, order = self.ordered()
+        self.sent.clear()
+        self.fetch_fails = True
+        order = self.say(made, self.pi(order))
+        self.assertEqual((self.sent, order["confirmedAt"], order["documents"]), ([], None, []))
+        self.fetch_fails = False
+        self.sweep()
+        self.assertEqual(len(self.sent), 1)
+
+    def test_a_proforma_for_another_total_is_not_used(self):
+        made, order = self.ordered()
+        self.sent.clear()
+        for wrong in ({"grossCents": order["grossCents"] + 1}, {"currency": "USD"}):
+            order = self.say(made, self.pi(order, paidAt="2027-01-12T00:00:00+00:00", **{
+                "grossCents": order["grossCents"], **wrong}))
+        self.assertEqual((order["status"], order["confirmedAt"], self.sent),
+                         ("awaiting_payment", None, []))
+
+    def test_a_transfer_pays_the_order_once(self):
+        made, order = self.confirmed()
+        for _ in range(3):
+            order = self.say(made, self.pi(order, paidAt="2027-01-12T00:00:00+00:00"))
+        self.assertEqual((order["status"], order["payment"]["paidAt"], len(self.sent)),
+                         ("paid", "2027-01-12T00:00:00+00:00", 1))
+        self.assertIn("We have received your payment", self.sent[0][1])
+        # The ERP told us: it is not told back, that would book the money twice.
+        self.assertNotIn("order.paid", self.events(made["reference"]))
+
+    def test_paid_before_the_confirmation_went_out_still_gets_the_confirmation(self):
+        made, order = self.ordered()
+        self.sent.clear()
+        paid = self.pi(order, paidAt="2027-01-12T00:00:00+00:00")
+        self.assertEqual(self.say(made, paid)["status"], "awaiting_payment")
+        self.assertEqual(self.say(made, paid)["status"], "paid")
+        self.assertIn("We confirm your order", self.sent[0][1])
+
+    def test_a_payment_taken_back_in_the_erp_reopens_the_order(self):
+        made, order = self.confirmed()
+        self.say(made, self.pi(order, paidAt="2027-01-12T00:00:00+00:00"))
+        order = self.say(made, self.pi(order))
+        self.assertEqual((order["status"], order["payment"]["paidAt"]), ("awaiting_payment", None))
+
+    def test_a_replacement_is_mailed_and_the_old_one_disappears(self):
+        made, order = self.confirmed()
+        order = self.say(made, self.pi(order, "p2"))
+        order = self.say(made, self.pi(order, "p2"))
+        self.assertEqual([m[2][0] for m in self.sent], ["PI-p2.pdf"])
+        self.assertIn("replaces", self.sent[0][1])
+        self.assertEqual([d["id"] for d in order["documents"]], ["p2"])
+
+    def test_invoice_and_credit_note_are_mailed_once_a_cancelled_one_never(self):
+        made, order = self.confirmed()
+        def inv(iid, kind="commercial", **c):
+            return {"id": iid, "number": iid.upper(), "kind": kind, "issuedAt": "2027-01-13",
+                    "grossCents": 100, "currency": "EUR", "cancelled": False, **c}
+        papers = [inv("i1"), inv("i2", cancelled=True), inv("i3", "advance"),
+                  inv("c1", "credit_note", grossCents=-100)]
+        paid = self.pi(order, paidAt="2027-01-12T00:00:00+00:00")
+        for _ in range(2):
+            order = self.say(made, paid, papers)
+        self.assertEqual([m[2][0] for m in self.sent if m[2]], ["I1.pdf", "C1.pdf"])
+        self.assertEqual({d["id"] for d in order["documents"]}, {"p1", "i1", "c1"})
+
+    def test_an_ended_order_is_neither_confirmed_nor_paid_but_gets_its_credit_note(self):
+        made, order = self.ordered()
+        with svc.connect() as conn:
+            row = conn.execute("SELECT * FROM orders WHERE reference = ?",
+                               (made["reference"],)).fetchone()
+            svc._end_held(conn, row, "lapsed")
+        self.sweep()
+        self.sent.clear()
+        order = self.say(made, self.pi(order, paidAt="2027-01-12T00:00:00+00:00"), [
+            {"id": "c9", "number": "CN-9", "kind": "credit_note", "issuedAt": None,
+             "grossCents": -5, "currency": "EUR", "cancelled": False}])
+        self.assertEqual(order["status"], "cancelled")
+        self.assertEqual([m[2][0] for m in self.sent], ["CN-9.pdf"])
+
+    def test_a_transfer_closes_the_open_card_page(self):
+        made, order = self.confirmed()
+        closed = []
+        remote = {"id": "rev-x", "state": "pending", "amountCents": order["grossCents"],
+                  "currency": "EUR", "reference": made["reference"]}
+        with svc.connect() as conn:
+            conn.execute("DELETE FROM payments")
+            conn.execute(
+                """INSERT INTO payments (order_id, provider, provider_id, checkout_url, state,
+                       amount_cents, currency, created_at, checked_at)
+                   SELECT id, 'revolut', 'rev-x', 'u', 'pending', ?, 'EUR', 'x', 0
+                   FROM orders WHERE reference = ?""", (order["grossCents"], made["reference"]))
+        self.say(made, self.pi(order, paidAt="2027-01-12T00:00:00+00:00"))
+
+        def cancel(oid):
+            closed.append(oid)
+            remote["state"] = "cancelled"
+        with unittest.mock.patch.object(svc.revolut, "get_order", lambda oid: dict(remote)), \
+             unittest.mock.patch.object(svc.revolut, "cancel_order", cancel):
+            svc.poll_payments_once()
+        self.assertEqual(closed, ["rev-x"])
+        self.assertEqual(svc.get_order(made["reference"], made["accessToken"])["status"], "paid")
+
+    def test_the_poll_survives_one_unreadable_answer(self):
+        bad, _ = self.ordered()
+        made, order = self.ordered()
+        rows = [{"reference": bad["reference"], "proforma": {
+                    "grossCents": order["grossCents"], "currency": "EUR"}},
+                {"reference": made["reference"], "proforma": self.pi(order), "invoices": []},
+                {"reference": "EM-000000-NOTOURS", "proforma": self.pi(order)}]
+        with unittest.mock.patch.object(svc, "erp_call", lambda *a, **k: rows):
+            svc.poll_documents_once()
+        self.assertIn("order.confirmation", self.events(made["reference"]))
+        self.assertNotIn("order.confirmation", self.events(bad["reference"]))
+
+
 class EveryLanguageOfThePaperwork(unittest.TestCase):
     ORDER = {
         "reference": "EM-1", "createdAt": "2026-12-22T10:00:00+00:00",

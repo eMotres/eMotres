@@ -232,6 +232,32 @@ embedded fonts and a library, and this service has no dependencies by design.
 The page prints to PDF from any browser, and the document an accountant files
 is the ERP's invoice.
 
+## Paying by bank transfer
+
+Bank transfer needs no provider: the buyer pays the proforma. What `ERP_DOCUMENTS`
+decides is whose proforma it is (contract agreed with the ERP on 2026-12-23).
+
+**Off (default):** the shop prints its own proforma and sends it with the
+confirmation. It never hears that a transfer arrived, and sends no invoice.
+
+**On:** the ERP's proforma is the only one.
+
+1. The order reaches the ERP. The buyer gets "we have received your order, do not pay yet".
+2. A person issues the proforma on the ERP's Shop orders screen. The shop asks
+   `GET /order-documents?reference=…` every `SHIPMENT_INTERVAL` seconds.
+3. The first proforma sends one mail: our confirmation, the accepted terms and the
+   PDF (`GET /documents/<id>/pdf`). The contract is made by that mail (Terms,
+   section 5), so nobody can pay before it, by card either. No proforma within five
+   working days: the order lapses as before.
+4. A person books the transfer in the ERP. `paidAt` makes the order `paid`, closes an
+   open card page and mails a receipt. A payment taken back there makes it unpaid again.
+5. Every invoice and credit note is mailed once, and is on the order page.
+
+A proforma for another total or currency than the order's is not used and is logged as
+an error. An ended order is never confirmed or paid, but still gets its credit note.
+
+Switch it on only when the ERP answers both routes and no order is open.
+
 ## Checking the whole path before switching it on
 
 `acceptance.py` walks a purchase from end to end against a running

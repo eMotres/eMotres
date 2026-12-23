@@ -387,7 +387,10 @@ def main():
     check("a Chinese buyer's own notice is written in Chinese",
           "本人特此通知" in zh_wd["statement"], zh_wd["statement"][:40])
 
-    # ----------------------------------------------------------------------
+    return summary()
+
+
+def summary():
     print("\n" + "=" * 70)
     print(f"  {len(PASS)} passed, {len(FAIL)} failed")
     if FAIL:
@@ -397,5 +400,61 @@ def main():
     return 1 if FAIL else 0
 
 
+def transfer():
+    """The same purchase when proforma and invoice come from the ERP:
+
+        ERP_DOCUMENTS=1 python dev_stack.py
+        python acceptance.py
+    """
+    def mails(ref):
+        return [m for m in http("GET", f"{ERP}/mails")["mails"]
+                if ref in m["subject"] and not m["to"].startswith("sales@")]
+
+    def until(what, seconds=25):
+        for _ in range(seconds * 2):
+            if value := what():
+                return value
+            time.sleep(0.5)
+        return None
+
+    print("\n=== paying by bank transfer, papers from the ERP ===")
+    made = place({"requestId": f"acc-transfer-{RUN}", **cart(), "customer": customer()})
+    ref, token = made["reference"], made["accessToken"]
+    where = f"{BASE}/orders/{ref}"
+    view = lambda: http("GET", f"{where}?token={token}")  # noqa: E731
+    first = until(lambda: mails(ref)) or [{"text": "", "files": []}]
+    check("the buyer first hears that we have the order, and not to pay yet",
+          "do not pay yet" in first[0]["text"] and not first[0]["files"])
+    http("GET", f"{where}/proforma?token={token}", expect=404)
+    check("nothing is confirmed and there is no proforma", view()["confirmedAt"] is None)
+    check("the ERP has the order", bool(until(lambda: ref in [
+        o.get("reference") for o in http("GET", f"{ERP}/received")["orders"]])))
+
+    http("GET", f"{ERP}/press/proforma/{ref}")
+    check("the proforma confirms the order", bool(until(lambda: view()["confirmedAt"])))
+    second = mails(ref)[1:]
+    check("one mail brings confirmation, terms and the PDF",
+          len(second) == 1 and second[0]["files"] == ["PI-TEST-1.pdf"]
+          and "We confirm your order" in second[0]["text"] and "CISG" in second[0]["text"])
+    check("the order page opens the ERP's own PDF",
+          "%PDF" in http("GET", f"{where}/proforma?token={token}"))
+    http("GET", f"{where}/proforma?token=wrong", expect=404)
+    http("GET", f"{where}/documents/pi-{ref}?token=wrong", expect=404)
+    http("GET", f"{where}/documents/inv-{ref}?token={token}", expect=404)
+    check("nobody else opens it, and nothing not yet issued", True)
+
+    http("GET", f"{ERP}/press/pay/{ref}")
+    check("booked in the ERP, the transfer pays the order",
+          bool(until(lambda: view()["status"] == "paid")))
+    http("GET", f"{ERP}/press/invoice/{ref}")
+    check("the invoice is mailed and on the order page",
+          bool(until(lambda: "INV-TEST-1" in [d["number"] for d in view()["documents"]])))
+    time.sleep(6)
+    check("four mails in all, each once",
+          [m["files"] for m in mails(ref)] == [[], ["PI-TEST-1.pdf"], [], ["INV-TEST-1.pdf"]],
+          str([m["subject"] for m in mails(ref)]))
+    return summary()
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(transfer() if http("GET", f"{BASE}/health").get("erpDocuments") else main())

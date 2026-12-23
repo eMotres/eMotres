@@ -232,6 +232,12 @@ T = {
         "paid_subject": "Payment received for your eMotres order {ref}",
         "paid_body": "We have received your payment. The tax invoice follows by e-mail.",
         "paid_amount": "Amount paid",
+        "commercial_subject": "Invoice {number} for your eMotres order {ref}",
+        "commercial_body": "Our invoice {number} is attached.",
+        "credit_note_subject": "Credit note {number} for your eMotres order {ref}",
+        "credit_note_body": "Our credit note {number} is attached.",
+        "proforma_subject": "New proforma invoice {number} for your eMotres order {ref}",
+        "proforma_body": "The attached proforma invoice {number} replaces the one we sent before. If you have not paid yet, please use only this one.",
         "shipped_subject": "Your eMotres order {ref} is on its way",
         "shipped_body": "Your parcel has been handed over to the courier.",
         "shipped_carrier": "Courier",
@@ -347,6 +353,12 @@ T = {
         "paid_subject": "Prejeli smo plačilo za naročilo eMotres {ref}",
         "paid_body": "Prejeli smo vaše plačilo. Račun vam pošljemo po e-pošti.",
         "paid_amount": "Plačani znesek",
+        "commercial_subject": "Račun {number} za vaše naročilo eMotres {ref}",
+        "commercial_body": "V prilogi je naš račun {number}.",
+        "credit_note_subject": "Dobropis {number} za vaše naročilo eMotres {ref}",
+        "credit_note_body": "V prilogi je naš dobropis {number}.",
+        "proforma_subject": "Nov predračun {number} za vaše naročilo eMotres {ref}",
+        "proforma_body": "Priloženi predračun {number} nadomešča prejšnjega. Če še niste plačali, uporabite samo tega.",
         "shipped_subject": "Vaše naročilo eMotres {ref} je na poti",
         "shipped_body": "Vaš paket smo predali kurirski službi.",
         "shipped_carrier": "Kurirska služba",
@@ -447,6 +459,12 @@ T = {
         "paid_subject": "已收到您的 eMotres 订单 {ref} 的付款",
         "paid_body": "我们已收到您的付款。正式发票将通过邮件发送给您。",
         "paid_amount": "已付金额",
+        "commercial_subject": "您的 eMotres 订单 {ref} 的发票 {number}",
+        "commercial_body": "附件为我方发票 {number}。",
+        "credit_note_subject": "您的 eMotres 订单 {ref} 的贷项通知单 {number}",
+        "credit_note_body": "附件为我方贷项通知单 {number}。",
+        "proforma_subject": "您的 eMotres 订单 {ref} 的新形式发票 {number}",
+        "proforma_body": "附件中的形式发票 {number} 取代此前发送的形式发票。如尚未付款，请仅使用此份。",
         "shipped_subject": "您的 eMotres 订单 {ref} 已发货",
         "shipped_body": "您的包裹已交付快递公司。",
         "shipped_carrier": "快递公司",
@@ -808,6 +826,26 @@ def payment_email(order: dict, lang: str = "en", token: str = "") -> tuple[str, 
     return t["paid_subject"].format(ref=ref), text, html_body
 
 
+def document_email(order: dict, kind: str, number: str, lang: str = "en",
+                   token: str = "") -> tuple[str, str, str]:
+    """(subject, text, html) for a paper of the ERP: commercial, credit_note, proforma."""
+    lang = lang if lang in T else "en"
+    t = T[lang]
+    ref = order.get("reference", "")
+    body = t[f"{kind}_body"].format(number=number)
+    link = order_link(ref, token, lang)
+    text = "\n".join([body, "", f"{t['reference']}: {ref}", "",
+                      f"{t['confirm_view']}: {link}", "", company_line(lang)])
+    html_body = f"""<!DOCTYPE html><html><meta charset="utf-8">
+<body style="font:14px/1.6 -apple-system,'Segoe UI',system-ui,sans-serif;color:#111">
+<p>{_esc(body)}</p>
+<p>{_esc(t['reference'])}: <strong>{_esc(ref)}</strong></p>
+<p><a href="{_esc(link)}">{_esc(t['confirm_view'])}</a></p>
+<p style="color:#666">{_esc(company_line(lang))}</p>
+</body></html>"""
+    return t[f"{kind}_subject"].format(ref=ref, number=number), text, html_body
+
+
 def _plain(markdown: str) -> str:
     """The terms as plain text: no asterisks, links written out."""
     text = re.sub(r"\[([^\]]+)\]\((/[^)]+)\)", rf"\1 ({SITE_URL}\2)", markdown)
@@ -993,13 +1031,19 @@ def staff_email(order: dict, link: str) -> tuple[str, str, str]:
     return subject, text, html_body
 
 
-def staff_page(order: dict, key: str) -> str:
-    """The page behind that link. Opening it decides nothing; the buttons do."""
+def staff_page(order: dict, key: str, in_erp: bool = False) -> str:
+    """The page behind that link. Opening it decides nothing; the buttons do.
+
+    `in_erp`: the proforma is issued in the ERP, by a second person's click."""
+    yes = ("Confirm: hand it to the ERP" if in_erp else "Confirm: send the proforma invoice")
+    then = ("Now issue the proforma invoice on the ERP's Shop orders screen. The buyer gets it"
+            " with our confirmation. Without it the order lapses five working days after it was"
+            " placed." if in_erp else "The proforma invoice goes out by e-mail.")
     rows = "".join(f"<tr><th>{_esc(k)}</th><td>{_esc(v)}</td></tr>" for k, v in _staff_facts(order))
     if order.get("status") == "awaiting_confirmation":
         action = f"""<form method="post">
 <input type="hidden" name="key" value="{_esc(key)}">
-<p><button name="decision" value="confirm">Confirm: send the proforma invoice</button></p>
+<p><button name="decision" value="confirm">{yes}</button></p>
 <hr><p><label>Reason, sent to the buyer (optional)<br>
 <textarea name="reason" rows="3" cols="60" maxlength="1000"></textarea></label></p>
 <p><button name="decision" value="decline" class="no">Decline</button></p></form>"""
@@ -1007,7 +1051,9 @@ def staff_page(order: dict, key: str) -> str:
         action = ("<p><strong>This order has ended.</strong> It was declined, taken back by the"
                   " buyer, or not confirmed within five working days.</p>")
     else:
-        action = "<p><strong>Confirmed.</strong> The proforma invoice goes out by e-mail.</p>"
+        if in_erp and order.get("confirmedAt"):
+            then = "The buyer has our confirmation and the proforma invoice."
+        action = f"<p><strong>Confirmed.</strong> {then}</p>"
     return f"""<!DOCTYPE html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Order {_esc(order.get('reference'))}</title>
