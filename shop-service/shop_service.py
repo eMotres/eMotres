@@ -388,7 +388,7 @@ CREATE TABLE IF NOT EXISTS order_shipments (
 CREATE TABLE IF NOT EXISTS order_documents (
     order_id    INTEGER NOT NULL REFERENCES orders(id),
     erp_id      TEXT NOT NULL,
-    kind        TEXT NOT NULL,            -- proforma | commercial | credit_note
+    kind        TEXT NOT NULL,            -- proforma, or one of ERP_PAPERS
     number      TEXT NOT NULL,
     issued_at   TEXT,
     valid_until TEXT,
@@ -2152,11 +2152,16 @@ def record_shipments(reference: str, shipments: list[dict]) -> None:
                          (new, now_iso(), order["id"]))
 
 
+# What the ERP issues besides the proforma, and we mail to the buyer. "advance" is
+# the invoice for a payment received before the supply.
+ERP_PAPERS = ("commercial", "credit_note", "advance", "advance_credit")
+
+
 def record_documents(reference: str, answer: dict) -> None:
     """Store what the ERP has issued for one order, and act on it once.
 
-    The first proforma sends our confirmation, a paid one pays the order, an
-    invoice or a credit note is mailed. Kinds we do not know are left alone."""
+    The first proforma sends our confirmation, a paid one pays the order, every
+    paper of ERP_PAPERS is mailed. Kinds we do not know are left alone."""
     with connect() as conn:
         conn.execute("BEGIN IMMEDIATE")
         order = conn.execute("SELECT * FROM orders WHERE reference = ?", (reference,)).fetchone()
@@ -2177,7 +2182,7 @@ def record_documents(reference: str, answer: dict) -> None:
             proforma = None
         papers = [{**proforma, "kind": "proforma", "cancelled": False}] if proforma else []
         papers += [i for i in answer.get("invoices") or []
-                   if i.get("kind") in ("commercial", "credit_note")]
+                   if i.get("kind") in ERP_PAPERS]
         for p in papers:
             conn.execute(
                 """INSERT INTO order_documents (order_id, erp_id, kind, number, issued_at,

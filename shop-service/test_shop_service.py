@@ -1703,13 +1703,21 @@ class PapersFromTheErp(unittest.TestCase):
         def inv(iid, kind="commercial", **c):
             return {"id": iid, "number": iid.upper(), "kind": kind, "issuedAt": "2027-01-13",
                     "grossCents": 100, "currency": "EUR", "cancelled": False, **c}
-        papers = [inv("i1"), inv("i2", cancelled=True), inv("i3", "advance"),
-                  inv("c1", "credit_note", grossCents=-100)]
+        papers = [inv("i1"), inv("i2", cancelled=True), inv("i3", "a-kind-we-do-not-know"),
+                  inv("c1", "credit_note", grossCents=-100),
+                  inv("a1", "advance"), inv("a2", "advance_credit", grossCents=-100)]
         paid = self.pi(order, paidAt="2027-01-12T00:00:00+00:00")
         for _ in range(2):
             order = self.say(made, paid, papers)
-        self.assertEqual([m[2][0] for m in self.sent if m[2]], ["I1.pdf", "C1.pdf"])
-        self.assertEqual({d["id"] for d in order["documents"]}, {"p1", "i1", "c1"})
+        self.assertEqual([m[2][0] for m in self.sent if m[2]], ["I1.pdf", "C1.pdf", "A1.pdf", "A2.pdf"])
+        self.assertEqual({d["id"] for d in order["documents"]}, {"p1", "i1", "c1", "a1", "a2"})
+
+    def test_every_paper_of_the_erp_has_its_mail_in_every_language(self):
+        for lang in svc.documents.T:
+            texts = {svc.documents.document_email({"reference": "EM-1"}, kind, "N-7", lang)[:2]
+                     for kind in svc.ERP_PAPERS}
+            self.assertEqual(len(texts), len(svc.ERP_PAPERS), lang)
+            self.assertTrue(all("N-7" in subject for subject, _ in texts), lang)
 
     def test_an_ended_order_is_neither_confirmed_nor_paid_but_gets_its_credit_note(self):
         made, order = self.ordered()

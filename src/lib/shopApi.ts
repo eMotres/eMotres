@@ -147,7 +147,7 @@ export interface OrderView {
     paidAt: string | null;
   };
   /** Papers the ERP issued and we have mailed. Absent while the shop prints its own proforma. */
-  documents?: { id: string; kind: 'proforma' | 'commercial' | 'credit_note'; number: string }[];
+  documents?: { id: string; kind: 'proforma' | 'commercial' | 'credit_note' | 'advance' | 'advance_credit'; number: string }[];
   /** Parcels as the ERP reports them; empty until one is booked. */
   shipments: {
     carrier: string | null;

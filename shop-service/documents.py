@@ -236,6 +236,10 @@ T = {
         "commercial_body": "Our invoice {number} is attached.",
         "credit_note_subject": "Credit note {number} for your eMotres order {ref}",
         "credit_note_body": "Our credit note {number} is attached.",
+        "advance_subject": "Advance payment invoice {number} for your eMotres order {ref}",
+        "advance_body": "Our advance payment invoice {number} is attached. It confirms the payment we received; there is nothing more to pay on it.",
+        "advance_credit_subject": "Credit note {number} to the advance payment invoice, eMotres order {ref}",
+        "advance_credit_body": "Our credit note {number} to the advance payment invoice is attached.",
         "proforma_subject": "New proforma invoice {number} for your eMotres order {ref}",
         "proforma_body": "The attached proforma invoice {number} replaces the one we sent before. If you have not paid yet, please use only this one.",
         "shipped_subject": "Your eMotres order {ref} is on its way",
@@ -357,6 +361,10 @@ T = {
         "commercial_body": "V prilogi je naš račun {number}.",
         "credit_note_subject": "Dobropis {number} za vaše naročilo eMotres {ref}",
         "credit_note_body": "V prilogi je naš dobropis {number}.",
+        "advance_subject": "Račun za predplačilo {number} za vaše naročilo eMotres {ref}",
+        "advance_body": "V prilogi je naš račun za predplačilo {number}. Potrjuje prejeto plačilo; po njem ni treba plačati ničesar več.",
+        "advance_credit_subject": "Dobropis {number} k računu za predplačilo, naročilo eMotres {ref}",
+        "advance_credit_body": "V prilogi je naš dobropis {number} k računu za predplačilo.",
         "proforma_subject": "Nov predračun {number} za vaše naročilo eMotres {ref}",
         "proforma_body": "Priloženi predračun {number} nadomešča prejšnjega. Če še niste plačali, uporabite samo tega.",
         "shipped_subject": "Vaše naročilo eMotres {ref} je na poti",
@@ -463,6 +471,10 @@ T = {
         "commercial_body": "附件为我方发票 {number}。",
         "credit_note_subject": "您的 eMotres 订单 {ref} 的贷项通知单 {number}",
         "credit_note_body": "附件为我方贷项通知单 {number}。",
+        "advance_subject": "您的 eMotres 订单 {ref} 的预付款发票 {number}",
+        "advance_body": "附件为我方预付款发票 {number}。该发票确认我方已收到您的付款，您无需再为此付款。",
+        "advance_credit_subject": "您的 eMotres 订单 {ref} 的预付款发票贷项通知单 {number}",
+        "advance_credit_body": "附件为我方针对预付款发票的贷项通知单 {number}。",
         "proforma_subject": "您的 eMotres 订单 {ref} 的新形式发票 {number}",
         "proforma_body": "附件中的形式发票 {number} 取代此前发送的形式发票。如尚未付款，请仅使用此份。",
         "shipped_subject": "您的 eMotres 订单 {ref} 已发货",
@@ -828,7 +840,7 @@ def payment_email(order: dict, lang: str = "en", token: str = "") -> tuple[str, 
 
 def document_email(order: dict, kind: str, number: str, lang: str = "en",
                    token: str = "") -> tuple[str, str, str]:
-    """(subject, text, html) for a paper of the ERP: commercial, credit_note, proforma."""
+    """(subject, text, html) for a paper of the ERP; the kinds are ERP_PAPERS plus proforma."""
     lang = lang if lang in T else "en"
     t = T[lang]
     ref = order.get("reference", "")
