@@ -1,5 +1,5 @@
 import { languageAlternates } from '@/i18n/locales';
-import { getProductBySlug as getEnglishProduct } from '@/lib/products';
+import { chartTests, getProductBySlug as getEnglishProduct } from '@/lib/products';
 import { notFound } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -196,7 +196,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
 
             {canAddToCart && (
               <div className="mb-6">
-                <AddToCart product={product} locale="sl" />
+                <AddToCart product={{ slug: product.slug, sku: product.sku, priceNetEur: product.priceNetEur }} locale="sl" />
               </div>
             )}
 
@@ -344,9 +344,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
         {/* Test results — motors with dynamometer data only */}
         {(() => {
           // One block with a dropdown per test, rather than one section each.
-          const tests = [product.dynoTest, product.dynoTestFoc, product.dynoTestNctrl].filter(
-            (x): x is NonNullable<typeof x> => x != null,
-          );
+          const tests = chartTests(product);
           return tests.length > 0 ? <DynoTests locale="sl" tests={tests} /> : null;
         })()}
 

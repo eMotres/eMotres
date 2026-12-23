@@ -59,6 +59,17 @@ export interface DynoTest {
   points: DynoPoint[];
 }
 
+/** What the page shows of a test. The test's description, notes and set-up stay
+ *  here as the record of the measurement; the owner wants none of it on the
+ *  page (2026-12-23), so it is not sent to the browser either. */
+export type ChartTest = Pick<DynoTest, 'title' | 'selectLabel' | 'highlights' | 'link' | 'points'>;
+
+export function chartTests(product: Pick<Product, 'dynoTest' | 'dynoTestFoc' | 'dynoTestNctrl'>): ChartTest[] {
+  return [product.dynoTest, product.dynoTestFoc, product.dynoTestNctrl]
+    .filter((test): test is DynoTest => Boolean(test))
+    .map(({ title, selectLabel, highlights, link, points }) => ({ title, selectLabel, highlights, link, points }));
+}
+
 export interface ComparisonRow {
   label: string;
   ours: string;

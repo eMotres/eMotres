@@ -15,7 +15,7 @@
  */
 
 import { useState } from 'react';
-import { DynoTest } from '@/lib/products';
+import type { ChartTest } from '@/lib/products';
 import type { Locale } from '@/i18n/dictionaries';
 import DynoChart from '@/components/DynoChart';
 
@@ -24,7 +24,6 @@ const strings = {
     heading: 'Test Results',
     pickTest: 'Test',
     pickChart: 'Chart',
-    hover: ' Hover over the chart or tap it to read the values at each point.',
     throttle: 'Throttle',
     thrust: 'Thrust (g)',
     torque: 'Torque (N·m)',
@@ -37,15 +36,11 @@ const strings = {
     chartThrustEff: 'Thrust efficiency (gf/W)',
     chartTorque: 'Shaft torque (N·m)',
     chartPower: 'Electric power (W)',
-    footnote:
-      'System efficiency = shaft power / electric power — measured at the bus, so it includes the controller (motor + ESC), not the motor alone. Thrust efficiency = thrust / electric power. Peak system-efficiency point highlighted.',
-    setup: ' Setup:',
   },
   sl: {
   "heading": "Rezultati preskusov",
   "pickTest": "Preskus",
   "pickChart": "Graf",
-  "hover": " Za prikaz vrednosti posamezne točke pomaknite kazalec na graf ali se ga dotaknite.",
   "throttle": "Plin",
   "thrust": "Potisk (g)",
   "torque": "Navor (N·m)",
@@ -57,15 +52,12 @@ const strings = {
   "chartSysEff": "Izkoristek sistema (%) — motor + krmilnik",
   "chartThrustEff": "Učinkovitost potiska (gf/W)",
   "chartTorque": "Navor na gredi (N·m)",
-  "chartPower": "Električna moč (W)",
-  "footnote": "Izkoristek sistema = moč na gredi / električna moč — merjeno na enosmernem vodilu, zato vključuje krmilnik (motor + ESC), ne le motorja. Učinkovitost potiska = potisk / električna moč. Točka najvišjega izkoristka sistema je poudarjena.",
-  "setup": " Postavitev:"
+  "chartPower": "Električna moč (W)"
 },
   zh: {
     heading: '测试结果',
     pickTest: '测试',
     pickChart: '图表',
-    hover: ' 将鼠标悬停在图表上或点按图表，即可读取各点的数值。',
     throttle: '油门',
     thrust: '推力 (g)',
     torque: '扭矩 (N·m)',
@@ -78,9 +70,6 @@ const strings = {
     chartThrustEff: '推力效率 (gf/W)',
     chartTorque: '轴端扭矩 (N·m)',
     chartPower: '电功率 (W)',
-    footnote:
-      '系统效率 = 轴功率 / 电功率 —— 在母线端测量，因此包含控制器（电机 + 电调），而非电机单体效率。推力效率 = 推力 / 电功率。系统效率峰值点已高亮显示。',
-    setup: ' 测试配置：',
   },
 } as const;
 
@@ -93,7 +82,7 @@ const SELECT_CLASS =
   'px-3 py-2 text-base sm:text-sm font-semibold text-text-primary cursor-pointer ' +
   'hover:border-brand focus:outline-none focus:ring-2 focus:ring-brand/40';
 
-export default function DynoTests({ tests, locale = 'en' }: { tests: DynoTest[]; locale?: Locale }) {
+export default function DynoTests({ tests, locale = 'en' }: { tests: ChartTest[]; locale?: Locale }) {
   const t = strings[locale];
   const [testIndex, setTestIndex] = useState(0);
   const [metric, setMetric] = useState<MetricKey>('elecEff');
@@ -164,13 +153,8 @@ export default function DynoTests({ tests, locale = 'en' }: { tests: DynoTest[];
         </label>
       )}
 
-      <p className="text-sm text-text-secondary mb-6 max-w-3xl">
-        {test.intro}
-        {t.hover}
-      </p>
-
       {test.link && (
-        <p className="text-sm mb-6 -mt-3">
+        <p className="text-sm mb-6">
           <a
             href={test.link.url}
             target="_blank"
@@ -254,12 +238,6 @@ export default function DynoTests({ tests, locale = 'en' }: { tests: DynoTest[];
           </table>
         </div>
       </div>
-
-      <p className="text-xs text-text-secondary mt-3 max-w-3xl">
-        {t.footnote}
-        {test.note ? ` ${test.note}` : ''}
-        {t.setup} {test.setup.map((s) => `${s.label} ${s.value}`).join(' · ')}.
-      </p>
     </section>
   );
 }

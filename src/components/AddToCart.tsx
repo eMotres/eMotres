@@ -53,7 +53,7 @@ export default function AddToCart({
   product,
   locale = 'en',
 }: {
-  product: Product;
+  product: Pick<Product, 'slug' | 'sku' | 'priceNetEur'>;
   locale?: Locale;
 }) {
   const s = t[locale];

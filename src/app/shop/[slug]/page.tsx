@@ -2,7 +2,7 @@ import { languageAlternates } from '@/i18n/locales';
 import { notFound } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
-import { products, getProductBySlug, PerformanceSpecs } from '@/lib/products';
+import { chartTests, products, getProductBySlug, PerformanceSpecs } from '@/lib/products';
 import DynoTests from '@/components/DynoTests';
 import StockLine from '@/components/StockLine';
 import MotorDocuments from '@/components/MotorDocuments';
@@ -194,7 +194,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
 
             {canAddToCart && (
               <div className="mb-6">
-                <AddToCart product={product} locale="en" />
+                <AddToCart product={{ slug: product.slug, sku: product.sku, priceNetEur: product.priceNetEur }} locale="en" />
               </div>
             )}
 
@@ -333,9 +333,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
         {/* Test results — motors with dynamometer data only */}
         {(() => {
           // One block with a dropdown per test, rather than one section each.
-          const tests = [product.dynoTest, product.dynoTestFoc, product.dynoTestNctrl].filter(
-            (x): x is NonNullable<typeof x> => x != null,
-          );
+          const tests = chartTests(product);
           return tests.length > 0 ? <DynoTests tests={tests} /> : null;
         })()}
 

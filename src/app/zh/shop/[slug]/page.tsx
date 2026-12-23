@@ -2,7 +2,7 @@ import { languageAlternates } from '@/i18n/locales';
 import { notFound } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
-import { products } from '@/lib/products';
+import { chartTests, products } from '@/lib/products';
 import { categoryZh, getProductZhBySlug, productPriceZh, productTitleZh } from '@/lib/products.zh';
 import DynoTests from '@/components/DynoTests';
 import StockLine from '@/components/StockLine';
@@ -209,7 +209,7 @@ export default async function ProductPageZh({ params }: { params: Promise<{ slug
 
             {canAddToCart && (
               <div className="mb-6">
-                <AddToCart product={product} locale="zh" />
+                <AddToCart product={{ slug: product.slug, sku: product.sku, priceNetEur: product.priceNetEur }} locale="zh" />
               </div>
             )}
 
@@ -349,9 +349,7 @@ export default async function ProductPageZh({ params }: { params: Promise<{ slug
         {/* Test results — motors with dynamometer data only */}
         {(() => {
           // One block with a dropdown per test, rather than one section each.
-          const tests = [product.dynoTest, product.dynoTestFoc, product.dynoTestNctrl].filter(
-            (x): x is NonNullable<typeof x> => x != null,
-          );
+          const tests = chartTests(product);
           return tests.length > 0 ? <DynoTests tests={tests} locale="zh" /> : null;
         })()}
 
