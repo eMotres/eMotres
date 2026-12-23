@@ -303,9 +303,21 @@ article, because each of these has a penalty or a cost attached:
 confirm}`. The caller proves it is the buyer either with the access token from
 their own order link or with the e-mail the order was placed with — the law
 wants this function easy to reach, but a reference on its own would let a
-passer-by cancel somebody else's motor. It is idempotent: a second submission
-returns the first one, timestamp unchanged, because that timestamp is the
-consumer's proof they were in time.
+passer-by cancel somebody else's motor.
+
+* **The same declaration sent again within an hour** returns the first one,
+  timestamp unchanged: that timestamp is the consumer's proof they were in time.
+* **Any other one** (other words, later, or now with the order link) is recorded
+  with its own text and date, answered with a receipt and sent to the ERP. The
+  shop does not know whether our staff declined the earlier one, so the ERP
+  decides: a new case, a confirmation of the open one, or a repeat.
+* **With the order link** a consumer's declaration ends the order here, whatever
+  came before it. **Without it** the order goes on, and can still be paid, until
+  our staff have decided in the ERP; the order page says that a notice came in
+  and how to confirm or deny it. Otherwise anybody who knows the reference and
+  the address could stop a purchase. The ERP marks a payment that arrives while
+  such a case is open. After five without the link the form points to the link
+  and to sales@emotres.com.
 
 Business orders have no statutory right (ZVPot protects consumers). The
 request is still recorded, and the receipt says plainly what it is instead of

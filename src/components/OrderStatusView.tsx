@@ -48,6 +48,9 @@ const t = {
     papers: { commercial: 'Invoice', credit_note: 'Credit note', advance: 'Advance payment invoice', advance_credit: 'Credit note to the advance payment invoice' },
     withdraw: 'Click here to withdraw from the contract',
     withdrawn: 'You withdrew from this contract on',
+    noticeTitle: 'We received a notice of withdrawal for this order',
+    noticeBody: 'It came without your order link, so we check with you before we stop the order. If it was you, confirm it below. If it was not you, write to sales@emotres.com.',
+    noticeReceived: 'Received on',
     thanksWithdrawn: 'This order has been withdrawn.',
     nextWithdrawn: 'The contract is at an end and nothing is owed. If you have already paid, we refund you within 14 days of your notice. If the motor is already with you, send it back within 14 days of your notice.',
     parcels: 'Parcels',
@@ -110,6 +113,9 @@ const t = {
     papers: { commercial: 'Račun', credit_note: 'Dobropis', advance: 'Račun za predplačilo', advance_credit: 'Dobropis k računu za predplačilo' },
   "withdraw": "kliknite tukaj za odstop od pogodbe",
   "withdrawn": "Od te pogodbe ste odstopili dne",
+  "noticeTitle": "Prejeli smo obvestilo o odstopu od pogodbe za to naročilo",
+  "noticeBody": "Poslano je bilo brez vaše povezave do naročila, zato pred ustavitvijo naročila preverimo pri vas. Če ste ga poslali vi, ga spodaj potrdite. Če ga niste poslali vi, pišite na sales@emotres.com.",
+  "noticeReceived": "Prejeto",
   "thanksWithdrawn": "Od tega naročila ste odstopili.",
   "nextWithdrawn": "Pogodba je prenehala veljati in ničesar ne dolgujete. Če ste že plačali, vam plačilo vrnemo v 14 dneh od vašega obvestila. Če ste motor že prejeli, ga vrnite v 14 dneh od svojega obvestila.",
   "parcels": "Paketi",
@@ -172,6 +178,9 @@ const t = {
     papers: { commercial: '发票', credit_note: '贷项通知单', advance: '预付款发票', advance_credit: '预付款发票贷项通知单' },
     withdraw: '点击此处撤销合同',
     withdrawn: '您已于以下时间撤销本合同：',
+    noticeTitle: '我们收到了本订单的撤约通知',
+    noticeBody: '该通知并非通过您的订单链接发送，因此在终止订单之前我们会与您核实。若是您本人发送，请在下方确认。若非您本人发送，请写信至 sales@emotres.com。',
+    noticeReceived: '收到时间',
     thanksWithdrawn: '本订单已撤销。',
     nextWithdrawn: '合同已终止，您无需支付任何款项。若您已付款，我们将在收到您通知后 14 天内退款。若电机已在您处，请在通知后 14 天内寄回。',
     parcels: '包裹',
@@ -337,10 +346,22 @@ export default function OrderStatusView({ locale = 'en' }: { locale?: Locale }) 
   const received = order.status === 'awaiting_payment' && order.customer?.customerType === 'business' && !order.confirmedAt;
   const company = order.customer?.customerType === 'business';
   // A company's request to cancel does not end the contract by itself.
-  const ended = (order.withdrawal !== null && order.withdrawal.statutory) || declined;
+  // Nor does a consumer's notice sent without the order link, until it is confirmed.
+  const notice = order.withdrawal !== null && order.withdrawal.statutory
+    && !order.withdrawal.byOrderLink && order.status !== 'withdrawn' && !declined;
+  const ended = (order.withdrawal !== null && order.withdrawal.statutory && !notice) || declined;
 
   return (
     <div className="space-y-6">
+      {notice && (
+        <div className="rounded-xl border border-amber-300 bg-amber-50 p-5">
+          <p className="font-bold text-amber-900">{s.noticeTitle}</p>
+          <p className="text-sm text-amber-900 mt-1">{s.noticeBody}</p>
+          <p className="text-sm text-amber-900 mt-1">
+            {s.noticeReceived}: {order.withdrawal!.submittedAt.replace('T', ' ').slice(0, 19)} UTC
+          </p>
+        </div>
+      )}
       {/* A withdrawn order must not keep thanking the customer and pointing
           them at payment instructions: the contract is over. */}
       <div
@@ -494,7 +515,7 @@ export default function OrderStatusView({ locale = 'en' }: { locale?: Locale }) 
             tab because it is meant to be printed, not browsed. */}
         {/* ZVPot-1 art. 138.a(1): reachable from the contract itself, for the
             whole withdrawal period. Shown plainly, not buried in a menu. */}
-        {order.withdrawal ? (
+        {order.withdrawal && !notice ? (
           <p className="mt-4 text-sm text-text-secondary">
             {order.withdrawal.statutory ? s.withdrawn : s.cancelAsked}{' '}
             <strong>{order.withdrawal.submittedAt.replace('T', ' ').slice(0, 19)} UTC</strong>

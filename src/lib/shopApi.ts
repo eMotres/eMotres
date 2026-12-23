@@ -163,6 +163,8 @@ export interface OrderView {
     submittedAt: string;
     statement: string;
     statutory: boolean;
+    /** False: sent with the reference and the e-mail only, so not surely by the buyer. */
+    byOrderLink: boolean;
   } | null;
   createdAt: string;
   lines: {

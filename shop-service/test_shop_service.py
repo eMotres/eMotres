@@ -17,6 +17,7 @@ import threading
 import time
 import unittest
 import unittest.mock
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 # The module reads its configuration at import time, so point it at throwaway
@@ -1113,6 +1114,131 @@ class WithdrawalFromTheContract(unittest.TestCase):
                 " WHERE r.reference = ? AND o.kind = 'withdrawal.receipt' ORDER BY o.id",
                 (created["reference"],))]
         self.assertEqual(told, ["colleague@example.com", "buyer@example.com"])
+
+    def _sent(self, reference, kind="order.withdrawn"):
+        with svc.connect() as conn:
+            return [json.loads(r["payload"]) for r in conn.execute(
+                "SELECT o.payload FROM outbox o JOIN orders r ON r.id = o.order_id"
+                " WHERE r.reference = ? AND o.kind = ? ORDER BY o.id", (reference, kind))]
+
+    def _hours_pass(self, reference, hours=2):
+        with svc.connect() as conn:
+            for row in conn.execute(
+                    "SELECT w.id, w.submitted_at FROM withdrawals w JOIN orders r"
+                    " ON r.id = w.order_id WHERE r.reference = ?", (reference,)).fetchall():
+                then = svc.datetime.fromisoformat(row["submitted_at"]) - svc.timedelta(hours=hours)
+                conn.execute("UPDATE withdrawals SET submitted_at = ? WHERE id = ?",
+                             (then.isoformat(timespec="seconds"), row["id"]))
+
+    def test_the_buyers_own_declaration_counts_after_somebody_elses(self):
+        created = self._order("0070")
+        ref, token = created["reference"], created["accessToken"]
+        first = svc.record_withdrawal({
+            "reference": ref, "name": "Somebody", "email": "buyer@example.com",
+            "note": "from somebody", "confirm": True})
+        order = svc.get_order(ref, token)
+        self.assertFalse(order["withdrawal"]["byOrderLink"])
+        self.assertTrue(order["status"] == "awaiting_payment")
+        body = {"reference": ref, "token": token, "name": "Test Buyer",
+                "email": "buyer@example.com", "confirm": True}
+        own = svc.record_withdrawal(body)
+        self.assertFalse(own["replay"])
+        self.assertNotEqual(own["statement"], first["statement"])
+        self.assertNotIn("somebody", own["statement"].lower())
+        order = svc.get_order(ref, token)
+        self.assertEqual(order["status"], "withdrawn")
+        self.assertTrue(order["withdrawal"]["byOrderLink"])
+        self.assertEqual(order["withdrawal"]["statement"], own["statement"])
+        self.assertEqual([(e["name"], e["byOrderLink"]) for e in self._sent(ref)],
+                         [("Somebody", False), ("Test Buyer", True)])
+        self.assertEqual([e["statement"] for e in self._sent(ref, "withdrawal.receipt")],
+                         [first["statement"], own["statement"]])
+        # Sent again it stays one, on our side and for the ERP.
+        self.assertTrue(svc.record_withdrawal(dict(body))["replay"])
+        self.assertEqual(len(self._sent(ref)), 2)
+        self.assertEqual(len(self._sent(ref, "withdrawal.receipt")), 2)
+
+    def test_without_the_link_a_later_one_reaches_the_erp_which_may_have_declined_the_first(self):
+        created = self._order("0071")
+        ref = created["reference"]
+        body = {"reference": ref, "name": "Test Buyer", "email": "buyer@example.com",
+                "confirm": True}
+        first = svc.record_withdrawal(body)
+        self.assertTrue(svc.record_withdrawal(dict(body))["replay"])     # a second click
+        self.assertEqual(len(self._sent(ref)), 1)
+        self._hours_pass(ref)
+        later = svc.record_withdrawal(dict(body))
+        self.assertFalse(later["replay"])
+        self.assertGreater(later["submittedAt"], self._stored(ref)[0])
+        self.assertEqual([e["submittedAt"] for e in self._sent(ref)],
+                         [first["submittedAt"], later["submittedAt"]])
+        # Still nothing that ends the order: that is for our staff.
+        self.assertEqual(svc.get_order(ref, created["accessToken"])["status"], "awaiting_payment")
+
+    def _stored(self, reference):
+        with svc.connect() as conn:
+            return [r["submitted_at"] for r in conn.execute(
+                "SELECT w.submitted_at FROM withdrawals w JOIN orders r ON r.id = w.order_id"
+                " WHERE r.reference = ? ORDER BY w.id", (reference,))]
+
+    def test_nobody_is_shown_what_another_person_wrote(self):
+        created = self._order("0072")
+        ref = created["reference"]
+        svc.record_withdrawal({"reference": ref, "token": created["accessToken"],
+                               "name": "Test Buyer", "email": "buyer@example.com",
+                               "note": "private words", "confirm": True})
+        out = svc.record_withdrawal({"reference": ref, "name": "Somebody",
+                                     "email": "buyer@example.com", "confirm": True})
+        self.assertNotIn("private words", json.dumps(out))
+        # And the page keeps showing the buyer's own.
+        shown = svc.get_order(ref, created["accessToken"])["withdrawal"]
+        self.assertIn("private words", shown["statement"])
+
+    def test_without_the_link_there_is_an_end_to_it_with_the_link_not(self):
+        created = self._order("0073")
+        ref = created["reference"]
+        body = {"reference": ref, "name": "Test Buyer", "email": "buyer@example.com",
+                "confirm": True}
+        for n in range(svc.WITHDRAWALS_WITHOUT_LINK):
+            self.assertFalse(svc.record_withdrawal({**body, "note": f"{n}"})["replay"])
+        with self.assertRaises(svc.Invalid) as refused:
+            svc.record_withdrawal({**body, "note": "one more"})
+        self.assertIn("sales@emotres.com", str(refused.exception))
+        self.assertEqual(len(self._sent(ref)), svc.WITHDRAWALS_WITHOUT_LINK)
+        svc.record_withdrawal({**body, "token": created["accessToken"]})
+        self.assertEqual(svc.get_order(ref, created["accessToken"])["status"], "withdrawn")
+
+    def test_two_clicks_at_the_same_moment_are_one_declaration(self):
+        created = self._order("0074")
+        body = {"reference": created["reference"], "token": created["accessToken"],
+                "name": "Test Buyer", "email": "buyer@example.com", "confirm": True}
+        with ThreadPoolExecutor(4) as pool:
+            answers = list(pool.map(lambda _: svc.record_withdrawal(dict(body)), range(4)))
+        self.assertEqual([a["replay"] for a in answers].count(False), 1)
+        self.assertEqual(len(self._sent(created["reference"])), 1)
+
+    def test_a_database_with_one_withdrawal_per_order_is_brought_forward(self):
+        created = self._order("0075")
+        svc.record_withdrawal({"reference": created["reference"], "token": created["accessToken"],
+                               "name": "Test Buyer", "email": "buyer@example.com",
+                               "confirm": True})
+        with svc.connect() as conn:
+            before = conn.execute("SELECT * FROM withdrawals ORDER BY id").fetchall()
+            conn.executescript("""
+                CREATE TABLE w0 (id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    order_id INTEGER NOT NULL REFERENCES orders(id),
+                    name TEXT NOT NULL, email TEXT NOT NULL, note TEXT,
+                    statement TEXT NOT NULL, statutory INTEGER NOT NULL,
+                    submitted_at TEXT NOT NULL);
+                INSERT INTO w0 SELECT id, order_id, name, email, note, statement, statutory,
+                    submitted_at FROM withdrawals;
+                DROP TABLE withdrawals; ALTER TABLE w0 RENAME TO withdrawals;""")
+        svc.init_db()
+        svc.init_db()   # and a second start changes nothing
+        with svc.connect() as conn:
+            after = conn.execute("SELECT * FROM withdrawals ORDER BY id").fetchall()
+        self.assertEqual([tuple(r)[:8] for r in after], [tuple(r)[:8] for r in before])
+        self.assertTrue(all(r["by_order_link"] == 1 for r in after))
 
     def test_a_withdrawal_needs_a_name_and_a_real_email(self):
         # Art. 138.a(2): name, the contract, and where to send the receipt.

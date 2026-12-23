@@ -429,15 +429,18 @@ CREATE TABLE IF NOT EXISTS stock_seen (
 -- law wants the consumer told back exactly WHAT they submitted and WHEN
 -- (art. 138.a(4)) — so the submitted text and timestamp have to survive
 -- verbatim, not be reconstructed later from an order that has moved on.
+-- An order can have more than one: without the order link a declaration may
+-- come from somebody else, and the buyer's own has to be kept as well.
 CREATE TABLE IF NOT EXISTS withdrawals (
     id           INTEGER PRIMARY KEY AUTOINCREMENT,
-    order_id     INTEGER NOT NULL UNIQUE REFERENCES orders(id),
+    order_id     INTEGER NOT NULL REFERENCES orders(id),
     name         TEXT NOT NULL,
     email        TEXT NOT NULL,
     note         TEXT,
     statement    TEXT NOT NULL,           -- what the consumer submitted, verbatim
     statutory    INTEGER NOT NULL,        -- 1 = the consumer right, 0 = a business asking
-    submitted_at TEXT NOT NULL            -- date AND time: the law asks for both
+    submitted_at TEXT NOT NULL,           -- date AND time: the law asks for both
+    by_order_link INTEGER NOT NULL DEFAULT 1 -- 0 = reference and e-mail only
 );
 
 -- Every version of the terms the shop has sold under. A published version does
@@ -491,6 +494,24 @@ def init_db() -> None:
             if column not in have:
                 conn.execute(f"ALTER TABLE orders ADD COLUMN {column} {ddl}")
                 log.info("added orders.%s", column)
+        _allow_more_withdrawals(conn)
+
+
+def _allow_more_withdrawals(conn: sqlite3.Connection) -> None:
+    """One withdrawal per order was a UNIQUE constraint, and SQLite can only drop
+    that by building the table again. Earlier rows ended their order: by the link."""
+    if any(r["name"] == "by_order_link" for r in conn.execute("PRAGMA table_info(withdrawals)")):
+        return
+    create = SCHEMA[SCHEMA.index("CREATE TABLE IF NOT EXISTS withdrawals ("):]
+    create = create[:create.index(");") + 1]
+    columns = "id, order_id, name, email, note, statement, statutory, submitted_at"
+    conn.execute("BEGIN IMMEDIATE")
+    conn.execute("ALTER TABLE withdrawals RENAME TO withdrawals_before")
+    conn.execute(create)
+    conn.execute(f"INSERT INTO withdrawals ({columns}) SELECT {columns} FROM withdrawals_before")
+    conn.execute("DROP TABLE withdrawals_before")
+    conn.commit()
+    log.info("withdrawals: more than one per order")
 
 
 def load_terms() -> None:
@@ -1392,7 +1413,11 @@ def get_order(reference: str, token: str) -> dict | None:
             (row["id"],),
         ).fetchall()
         withdrawal = conn.execute(
-            "SELECT submitted_at, statement, statutory FROM withdrawals WHERE order_id = ?",
+            # The buyer's own (by the order link) before one that may be somebody
+            # else's; of their own the first, whose date counts; else the latest.
+            "SELECT submitted_at, statement, statutory, by_order_link FROM withdrawals"
+            " WHERE order_id = ? ORDER BY by_order_link DESC,"
+            " CASE WHEN by_order_link THEN id ELSE -id END LIMIT 1",
             (row["id"],),
         ).fetchone()
         shipments = conn.execute(
@@ -1467,6 +1492,7 @@ def get_order(reference: str, token: str) -> dict | None:
                 "submittedAt": withdrawal["submitted_at"],
                 "statement": withdrawal["statement"],
                 "statutory": bool(withdrawal["statutory"]),
+                "byOrderLink": bool(withdrawal["by_order_link"]),
             }
             if withdrawal else None
         ),
@@ -1697,9 +1723,20 @@ def payment_loop(stop: threading.Event) -> None:
 # dropped or dressed up as something it is not.
 
 
+# The same declaration again within this time is a second click, not a new one.
+WITHDRAWAL_REPEAT_SECONDS = 3600
+# Without the order link; more than this about one order is not a buyer any more.
+WITHDRAWALS_WITHOUT_LINK = 5
+
+
 def record_withdrawal(data: dict) -> dict:
     """
-    Record a withdrawal. Idempotent: withdrawing twice returns the first one.
+    Record a withdrawal. The same one sent again soon returns the first.
+
+    A different one, or the same one later, is recorded with its own text and
+    date and goes to the ERP too. The shop does not know whether our staff have
+    declined the earlier one, the ERP does: it opens a new case, takes the order
+    link as confirmation of an open case, or treats it as a repeat (SHOP.md 3).
 
     Identified by the access token from the customer's own order link, or by
     the order reference together with the email the order was placed with.
@@ -1725,6 +1762,7 @@ def record_withdrawal(data: dict) -> dict:
         raise Invalid("the withdrawal has to be confirmed")
 
     with connect() as conn:
+        conn.execute("BEGIN IMMEDIATE")  # two clicks at once are still one declaration
         row = conn.execute(
             "SELECT * FROM orders WHERE reference = ?", (reference,)
         ).fetchone()
@@ -1738,9 +1776,17 @@ def record_withdrawal(data: dict) -> dict:
                 "order confirmation, or write to sales@emotres.com"
             )
 
-        existing = conn.execute(
-            "SELECT * FROM withdrawals WHERE order_id = ?", (row["id"],)
-        ).fetchone()
+        earlier = conn.execute(
+            "SELECT * FROM withdrawals WHERE order_id = ? AND by_order_link = ? ORDER BY id DESC",
+            (row["id"], 1 if by_link else 0),
+        ).fetchall()
+        since = (datetime.now(timezone.utc) - timedelta(seconds=WITHDRAWAL_REPEAT_SECONDS)
+                 ).isoformat(timespec="seconds")
+        # Only one with the same content is given back: another one may be
+        # somebody else's, and what they wrote is not for this visitor.
+        existing = next((w for w in earlier if w["submitted_at"] >= since
+                         and (w["name"], w["email"].casefold(), w["note"] or "")
+                         == (name, email.casefold(), note)), None)
         if existing:
             log.info("withdrawal of %s submitted again — returning the first", reference)
             return {
@@ -1750,6 +1796,11 @@ def record_withdrawal(data: dict) -> dict:
                 "statutory": bool(existing["statutory"]),
                 "replay": True,
             }
+        if not by_link and len(earlier) >= WITHDRAWALS_WITHOUT_LINK:
+            raise Invalid(
+                "we have already recorded a withdrawal of this order several times — "
+                "use the link in your order confirmation, or write to sales@emotres.com"
+            )
 
         order = get_order(reference, row["access_token"])
         statutory = customer.get("customerType", "consumer") != "business"
@@ -1761,12 +1812,13 @@ def record_withdrawal(data: dict) -> dict:
             order, name, note, locale, catalogue_title
         )
         stamp = now_iso()
-        conn.execute(
+        part = str(conn.execute(
             """INSERT INTO withdrawals (order_id, name, email, note, statement,
-                                        statutory, submitted_at)
-               VALUES (?, ?, ?, ?, ?, ?, ?)""",
-            (row["id"], name, email, note or None, statement, 1 if statutory else 0, stamp),
-        )
+                                        statutory, submitted_at, by_order_link)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+            (row["id"], name, email, note or None, statement, 1 if statutory else 0, stamp,
+             1 if by_link else 0),
+        ).lastrowid)
         # A consumer's declaration ends the contract. A business only asks; the
         # order stands until somebody has answered (Terms, section 10). But an
         # order we have not confirmed yet can simply be taken back (section 5).
@@ -1794,16 +1846,19 @@ def record_withdrawal(data: dict) -> dict:
         # Only the receipt carries the access token, and only because it has to
         # read the order back. The token is the customer's key to their own
         # order: it has no business in a record the ERP keeps for years.
-        if row["status"] != "awaiting_confirmation":  # the ERP has not seen that one
-            enqueue(conn, row["id"], "order.withdrawn", payload)
+        # An order that ended before we confirmed it was never sent to the ERP.
+        if conn.execute("SELECT 1 FROM outbox WHERE order_id = ? AND kind = 'order.created'",
+                        (row["id"],)).fetchone():
+            enqueue(conn, row["id"], "order.withdrawn", payload, part=part)
         enqueue(conn, row["id"], "withdrawal.receipt",
-                {**payload, "token": row["access_token"]})
+                {**payload, "token": row["access_token"]}, part=part)
         # Whoever filled in the form, the buyer hears about it.
         if buyer and buyer.casefold() != email.casefold():
             enqueue(conn, row["id"], "withdrawal.receipt",
-                    {**payload, "email": buyer, "token": row["access_token"]}, part="buyer")
+                    {**payload, "email": buyer, "token": row["access_token"]}, part=f"{part}:buyer")
 
-    log.info("order %s withdrawn (statutory=%s)", reference, statutory)
+    log.info("order %s: withdrawal recorded (statutory=%s, by order link=%s)",
+             reference, statutory, by_link)
     return {
         "reference": reference, "submittedAt": stamp,
         "statement": statement, "statutory": statutory, "replay": False,
