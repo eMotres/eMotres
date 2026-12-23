@@ -51,6 +51,7 @@ const t = {
     noticeTitle: 'We received a notice of withdrawal for this order',
     noticeTitleCompany: 'We received a message to cancel this order',
     noticeBody: 'It came without your order link, so we check with you before we stop the order. If it was you, confirm it below. If it was not you, write to sales@emotres.com.',
+    noticeBodyAsked: 'It came without your order link, so we first check that it is from you and then answer it. The order stands until then. If it was not you, write to sales@emotres.com.',
     noticeReceived: 'Received on',
     thanksWithdrawn: 'This order has been withdrawn.',
     nextWithdrawn: 'The contract is at an end and nothing is owed. If you have already paid, we refund you within 14 days of your notice. If the motor is already with you, send it back within 14 days of your notice.',
@@ -117,6 +118,7 @@ const t = {
   "noticeTitle": "Prejeli smo obvestilo o odstopu od pogodbe za to naročilo",
   "noticeTitleCompany": "Prejeli smo sporočilo o preklicu tega naročila",
   "noticeBody": "Poslano je bilo brez vaše povezave do naročila, zato pred ustavitvijo naročila preverimo pri vas. Če ste ga poslali vi, ga spodaj potrdite. Če ga niste poslali vi, pišite na sales@emotres.com.",
+  "noticeBodyAsked": "Poslano je bilo brez vaše povezave do naročila, zato najprej preverimo, ali ste ga poslali vi, in nato nanj odgovorimo. Do takrat naročilo velja. Če ga niste poslali vi, pišite na sales@emotres.com.",
   "noticeReceived": "Prejeto",
   "thanksWithdrawn": "Od tega naročila ste odstopili.",
   "nextWithdrawn": "Pogodba je prenehala veljati in ničesar ne dolgujete. Če ste že plačali, vam plačilo vrnemo v 14 dneh od vašega obvestila. Če ste motor že prejeli, ga vrnite v 14 dneh od svojega obvestila.",
@@ -183,6 +185,7 @@ const t = {
     noticeTitle: '我们收到了本订单的撤约通知',
     noticeTitleCompany: '我们收到了取消本订单的通知',
     noticeBody: '该通知并非通过您的订单链接发送，因此在终止订单之前我们会与您核实。若是您本人发送，请在下方确认。若非您本人发送，请写信至 sales@emotres.com。',
+    noticeBodyAsked: '该消息并非通过您的订单链接发送，因此我们会先核实是否由您本人发送，然后予以答复。在此之前，订单继续有效。若非您本人发送，请写信至 sales@emotres.com。',
     noticeReceived: '收到时间',
     thanksWithdrawn: '本订单已撤销。',
     nextWithdrawn: '合同已终止，您无需支付任何款项。若您已付款，我们将在收到您通知后 14 天内退款。若电机已在您处，请在通知后 14 天内寄回。',
@@ -358,7 +361,7 @@ export default function OrderStatusView({ locale = 'en' }: { locale?: Locale }) 
       {notice && (
         <div className="rounded-xl border border-amber-300 bg-amber-50 p-5">
           <p className="font-bold text-amber-900">{company ? s.noticeTitleCompany : s.noticeTitle}</p>
-          <p className="text-sm text-amber-900 mt-1">{s.noticeBody}</p>
+          <p className="text-sm text-amber-900 mt-1">{company && order.confirmedAt ? s.noticeBodyAsked : s.noticeBody}</p>
           <p className="text-sm text-amber-900 mt-1">
             {s.noticeReceived}: {order.withdrawal!.submittedAt.replace('T', ' ').slice(0, 19)} UTC
           </p>
