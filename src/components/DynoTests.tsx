@@ -24,7 +24,7 @@ const strings = {
     heading: 'Test Results',
     pickTest: 'Test',
     pickChart: 'Chart',
-    hover: ' Hover the chart to read the values at each point.',
+    hover: ' Hover over the chart or tap it to read the values at each point.',
     throttle: 'Throttle',
     thrust: 'Thrust (g)',
     torque: 'Torque (N·m)',
@@ -45,7 +45,7 @@ const strings = {
   "heading": "Rezultati preskusov",
   "pickTest": "Preskus",
   "pickChart": "Graf",
-  "hover": " Za prikaz vrednosti posamezne točke pomaknite kazalec na graf.",
+  "hover": " Za prikaz vrednosti posamezne točke pomaknite kazalec na graf ali se ga dotaknite.",
   "throttle": "Plin",
   "thrust": "Potisk (g)",
   "torque": "Navor (N·m)",
@@ -65,7 +65,7 @@ const strings = {
     heading: '测试结果',
     pickTest: '测试',
     pickChart: '图表',
-    hover: ' 将鼠标悬停在图表上，即可读取各点的数值。',
+    hover: ' 将鼠标悬停在图表上或点按图表，即可读取各点的数值。',
     throttle: '油门',
     thrust: '推力 (g)',
     torque: '扭矩 (N·m)',
@@ -90,7 +90,7 @@ type MetricKey = 'elecEff' | 'sysEff' | 'torque' | 'pElec';
 // mispositioned arrow beside a <select> looks like a bug, which it was.
 const SELECT_CLASS =
   'w-full sm:w-auto bg-surface-primary border border-border rounded-lg ' +
-  'px-3 py-2 text-sm font-semibold text-text-primary cursor-pointer ' +
+  'px-3 py-2 text-base sm:text-sm font-semibold text-text-primary cursor-pointer ' +
   'hover:border-brand focus:outline-none focus:ring-2 focus:ring-brand/40';
 
 export default function DynoTests({ tests, locale = 'en' }: { tests: DynoTest[]; locale?: Locale }) {

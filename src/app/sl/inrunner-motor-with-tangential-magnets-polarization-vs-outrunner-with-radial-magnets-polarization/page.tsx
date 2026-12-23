@@ -17,9 +17,9 @@ export default function InrunnerVsOutrunnerPage() {
 
       <article className="container mx-auto px-4 sm:px-6 lg:px-8 py-16 max-w-4xl">
         <nav className="text-sm text-text-secondary mb-8 flex items-center gap-2">
-          <Link href="/sl/" className="hover:text-brand transition-colors">Domov</Link>
+          <Link href="/sl/" className="shrink-0 hover:text-brand transition-colors">Domov</Link>
           <span>/</span>
-          <Link href="/sl/blog" className="hover:text-brand transition-colors">Tehnologija</Link>
+          <Link href="/sl/blog" className="shrink-0 hover:text-brand transition-colors">Tehnologija</Link>
           <span>/</span>
           <span className="text-text-primary">Motor z notranjim rotorjem v primerjavi z zunanjim rotorjem</span>
         </nav>
@@ -38,7 +38,7 @@ export default function InrunnerVsOutrunnerPage() {
 
         <div className="text-text-primary">
 
-          <img src="/images/outranner-vs-inranner-1024x479.webp" alt="Primerjava motorjev z zunanjim in notranjim rotorjem" className="w-full rounded-2xl shadow-lg mb-12" />
+          <a href="/images/outranner-vs-inranner-1024x479.webp" target="_blank" rel="noopener"><img src="/images/outranner-vs-inranner-1024x479.webp" alt="Primerjava motorjev z zunanjim in notranjim rotorjem" className="w-full rounded-2xl shadow-lg mb-12" /></a>
           <h2 className="text-2xl font-bold mt-4 mb-4 text-text-primary">Enačba navora pri sinhronskih motorjih</h2>
           <p className="text-text-secondary leading-relaxed mb-6">
             
@@ -62,7 +62,7 @@ export default function InrunnerVsOutrunnerPage() {
           </p>
 
           <h2 className="text-2xl font-bold mt-12 mb-4 text-text-primary">Magnetno polje v zračni reži — motor z zunanjim rotorjem</h2>
-          <img src="/images/air-gap-for-outrunner-motor-1024x466.webp" alt="Zračna reža motorja z zunanjim rotorjem" className="w-full rounded-xl shadow-md mb-6" />
+          <a href="/images/air-gap-for-outrunner-motor-1024x466.webp" target="_blank" rel="noopener"><img src="/images/air-gap-for-outrunner-motor-1024x466.webp" alt="Zračna reža motorja z zunanjim rotorjem" className="w-full rounded-xl shadow-md mb-6" /></a>
           <p className="text-text-secondary leading-relaxed mb-6">
             
             Pri običajnem motorju z zunanjim rotorjem in radialnim magnetenjem je magnetno polje v zračni reži omejeno z geometrijo radialne razporeditve magnetov. Magneti so namagneteni pravokotno na površino rotorja, gostota magnetnega pretoka v zračni reži pa je omejena s kakovostnim razredom in prostornino magnetov.
@@ -73,7 +73,7 @@ export default function InrunnerVsOutrunnerPage() {
           </p>
 
           <h2 className="text-2xl font-bold mt-12 mb-4 text-text-primary">Magnetno polje v zračni reži — motor z notranjim rotorjem</h2>
-          <img src="/images/air-gap-for-inrunner-motor.webp" alt="Zračna reža motorja z notranjim rotorjem in tangencialnimi magneti" className="w-full rounded-xl shadow-md mb-6" />
+          <a href="/images/air-gap-for-inrunner-motor.webp" target="_blank" rel="noopener"><img src="/images/air-gap-for-inrunner-motor.webp" alt="Zračna reža motorja z notranjim rotorjem in tangencialnimi magneti" className="w-full rounded-xl shadow-md mb-6" /></a>
           <p className="text-text-secondary leading-relaxed mb-6">
             
             Zasnova z notranjim rotorjem in <strong>tangencialnim magnetenjem</strong>  ustvari bistveno drugačen magnetni krog. Magneti so namagneteni tangencialno (v smeri vrtenja), kar povzroči koncentracijo magnetnega pretoka med sosednjimi magneti.
@@ -92,46 +92,46 @@ export default function InrunnerVsOutrunnerPage() {
             Izboljšanje izhaja iz koncentracije magnetnega pretoka med tangencialno namagnetenimi magneti, podobne Halbachovi razporeditvi. Koncentrirano polje poveča B v enačbi navora in neposredno pomnoži izhodni navor, ne da bi povečalo velikost ali maso motorja.
           </p>
 
-          <img src="/images/Tangential-magnetic-polarization.webp" alt="Tangencialno magnetenje" className="w-full rounded-xl shadow-md mt-8 mb-4" />
+          <a href="/images/Tangential-magnetic-polarization.webp" target="_blank" rel="noopener"><img src="/images/Tangential-magnetic-polarization.webp" alt="Tangencialno magnetenje" className="w-full rounded-xl shadow-md mt-8 mb-4" /></a>
           <h2 className="text-2xl font-bold mt-8 mb-4 text-text-primary">Rezultati simulacij</h2>
           <p className="text-text-secondary leading-relaxed mb-4">
             
             Simulacijski podatki za primerjavo dveh motorjev z enakimi specifikacijami:
           </p>
-          <div className="bg-surface-secondary rounded-xl overflow-hidden mb-8">
+          <div className="bg-surface-secondary rounded-xl overflow-x-auto mb-8">
             <table className="w-full text-sm">
               <thead>
                 <tr className="bg-surface-tertiary">
-                  <th className="text-left p-4 font-semibold text-text-primary">Parameter</th>
-                  <th className="text-center p-4 font-semibold text-text-primary">Zunanji rotor (radialno)</th>
-                  <th className="text-center p-4 font-semibold text-brand">Notranji rotor (tangencialno)</th>
+                  <th className="text-left px-2 py-3 sm:p-4 font-semibold text-text-primary">Parameter</th>
+                  <th className="text-center px-2 py-3 sm:p-4 font-semibold text-text-primary">Zunanji rotor (radialno)</th>
+                  <th className="text-center px-2 py-3 sm:p-4 font-semibold text-brand">Notranji rotor (tangencialno)</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-surface-tertiary">
                 <tr>
-                  <td className="p-4 text-text-secondary">Premer</td>
-                  <td className="p-4 text-center text-text-primary">150 mm</td>
-                  <td className="p-4 text-center text-text-primary">150 mm</td>
+                  <td className="px-2 py-3 sm:p-4 text-text-secondary">Premer</td>
+                  <td className="px-2 py-3 sm:p-4 text-center text-text-primary">150 mm</td>
+                  <td className="px-2 py-3 sm:p-4 text-center text-text-primary">150 mm</td>
                 </tr>
                 <tr>
-                  <td className="p-4 text-text-secondary">Masa</td>
-                  <td className="p-4 text-center text-text-primary">5,4 kg</td>
-                  <td className="p-4 text-center text-text-primary">5,4 kg</td>
+                  <td className="px-2 py-3 sm:p-4 text-text-secondary">Masa</td>
+                  <td className="px-2 py-3 sm:p-4 text-center text-text-primary">5,4 kg</td>
+                  <td className="px-2 py-3 sm:p-4 text-center text-text-primary">5,4 kg</td>
                 </tr>
                 <tr>
-                  <td className="p-4 text-text-secondary">Magnetenje</td>
-                  <td className="p-4 text-center text-text-primary">Radialno</td>
-                  <td className="p-4 text-center font-semibold text-brand">Tangencialno</td>
+                  <td className="px-2 py-3 sm:p-4 text-text-secondary">Magnetenje</td>
+                  <td className="px-2 py-3 sm:p-4 text-center text-text-primary">Radialno</td>
+                  <td className="px-2 py-3 sm:p-4 text-center font-semibold text-brand">Tangencialno</td>
                 </tr>
                 <tr>
-                  <td className="p-4 text-text-secondary">Polje v zračni reži (B)</td>
-                  <td className="p-4 text-center text-text-primary">1,0×</td>
-                  <td className="p-4 text-center font-semibold text-brand">do 1,5×</td>
+                  <td className="px-2 py-3 sm:p-4 text-text-secondary">Polje v zračni reži (B)</td>
+                  <td className="px-2 py-3 sm:p-4 text-center text-text-primary">1,0×</td>
+                  <td className="px-2 py-3 sm:p-4 text-center font-semibold text-brand">do 1,5×</td>
                 </tr>
                 <tr>
-                  <td className="p-4 text-text-secondary">Izhodni navor</td>
-                  <td className="p-4 text-center text-text-primary">Izhodišče</td>
-                  <td className="p-4 text-center font-semibold text-brand">+30–50 % več</td>
+                  <td className="px-2 py-3 sm:p-4 text-text-secondary">Izhodni navor</td>
+                  <td className="px-2 py-3 sm:p-4 text-center text-text-primary">Izhodišče</td>
+                  <td className="px-2 py-3 sm:p-4 text-center font-semibold text-brand">+30–50 % več</td>
                 </tr>
               </tbody>
             </table>

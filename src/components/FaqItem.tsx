@@ -11,9 +11,9 @@ const FaqItem: React.FC<FaqItemProps> = ({ question, answer }) => {
   const [isOpen, setIsOpen] = useState(false);
 
   return (
-    <div className="border-b border-border py-6">
+    <div className="border-b border-border">
       <button
-        className="w-full flex justify-between items-center text-left text-lg font-medium text-text-primary"
+        className="w-full py-6 flex justify-between items-center text-left text-lg font-medium text-text-primary"
         onClick={() => setIsOpen(!isOpen)}
       >
         <span>{question}</span>
@@ -27,7 +27,7 @@ const FaqItem: React.FC<FaqItemProps> = ({ question, answer }) => {
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7"></path>
         </svg>
       </button>
-      {isOpen && <div className="mt-4 text-text-secondary leading-relaxed">{answer}</div>}
+      {isOpen && <div className="-mt-2 pb-6 text-text-secondary leading-relaxed">{answer}</div>}
     </div>
   );
 };

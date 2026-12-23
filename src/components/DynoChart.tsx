@@ -237,6 +237,8 @@ export default function DynoChart({
               fill="transparent"
               pointerEvents="all"
               onMouseEnter={() => setHover(i)}
+              // Safari on a phone sends no mouse events to a shape without a click handler.
+              onClick={() => setHover(i)}
               style={{ cursor: 'crosshair' }}
             />
           );

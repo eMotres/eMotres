@@ -94,9 +94,9 @@ export default function CartView({ locale = 'en' }: { locale?: Locale }) {
       {rows.map(({ item, product, net }) => (
         <div
           key={item.sku}
-          className="flex gap-4 items-start rounded-xl border border-surface-tertiary bg-surface-primary p-4"
+          className="flex flex-wrap sm:flex-nowrap gap-4 items-start rounded-xl border border-surface-tertiary bg-surface-primary p-4"
         >
-          <div className="w-24 h-24 shrink-0 bg-surface-secondary rounded-lg flex items-center justify-center overflow-hidden">
+          <div className="w-16 h-16 sm:w-24 sm:h-24 shrink-0 bg-surface-secondary rounded-lg flex items-center justify-center overflow-hidden">
             {product && (
               <Image
                 src={product.imageUrl}
@@ -133,7 +133,7 @@ export default function CartView({ locale = 'en' }: { locale?: Locale }) {
               <p className="text-sm text-text-secondary mt-1">{s.unknownNote}</p>
             )}
 
-            <div className="flex items-center gap-4 mt-3">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mt-3">
               <label className="text-sm text-text-secondary" htmlFor={`cart-qty-${item.sku}`}>
                 {s.quantity}
               </label>
@@ -149,7 +149,7 @@ export default function CartView({ locale = 'en' }: { locale?: Locale }) {
               <button
                 type="button"
                 onClick={() => remove(item.sku)}
-                className="text-sm text-text-secondary hover:text-red-600"
+                className="py-2 text-sm text-text-secondary hover:text-red-600"
               >
                 {s.remove}
               </button>
@@ -157,7 +157,7 @@ export default function CartView({ locale = 'en' }: { locale?: Locale }) {
           </div>
 
           {net !== null && (
-            <div className="text-right font-bold text-text-primary shrink-0">
+            <div className="w-full sm:w-auto text-right font-bold text-text-primary shrink-0">
               {formatEur(net * item.quantity, locale)}
             </div>
           )}

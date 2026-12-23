@@ -17,9 +17,9 @@ export default function InrunnerVsOutrunnerPage() {
 
       <article className="container mx-auto px-4 sm:px-6 lg:px-8 py-16 max-w-4xl">
         <nav className="text-sm text-text-secondary mb-8 flex items-center gap-2">
-          <Link href="/" className="hover:text-brand transition-colors">Home</Link>
+          <Link href="/" className="shrink-0 hover:text-brand transition-colors">Home</Link>
           <span>/</span>
-          <Link href="/blog" className="hover:text-brand transition-colors">Technology</Link>
+          <Link href="/blog" className="shrink-0 hover:text-brand transition-colors">Technology</Link>
           <span>/</span>
           <span className="text-text-primary">Inrunner vs Outrunner Motor</span>
         </nav>
@@ -36,7 +36,7 @@ export default function InrunnerVsOutrunnerPage() {
 
         <div className="text-text-primary">
 
-          <img src="/images/outranner-vs-inranner-1024x479.webp" alt="Outrunner vs Inrunner motor comparison" className="w-full rounded-2xl shadow-lg mb-12" />
+          <a href="/images/outranner-vs-inranner-1024x479.webp" target="_blank" rel="noopener"><img src="/images/outranner-vs-inranner-1024x479.webp" alt="Outrunner vs Inrunner motor comparison" className="w-full rounded-2xl shadow-lg mb-12" /></a>
           <h2 className="text-2xl font-bold mt-4 mb-4 text-text-primary">Torque Equation in Synchronous Motors</h2>
           <p className="text-text-secondary leading-relaxed mb-6">
             The torque in a synchronous motor or generator is directly proportional to the stator field strength, rotor field strength, and the sine of the angle between them — as well as the area of the gap between the stator and the rotor.
@@ -58,7 +58,7 @@ export default function InrunnerVsOutrunnerPage() {
           </p>
 
           <h2 className="text-2xl font-bold mt-12 mb-4 text-text-primary">Magnetic Field at Air Gap — Outrunner Motor</h2>
-          <img src="/images/air-gap-for-outrunner-motor-1024x466.webp" alt="Air gap for outrunner motor" className="w-full rounded-xl shadow-md mb-6" />
+          <a href="/images/air-gap-for-outrunner-motor-1024x466.webp" target="_blank" rel="noopener"><img src="/images/air-gap-for-outrunner-motor-1024x466.webp" alt="Air gap for outrunner motor" className="w-full rounded-xl shadow-md mb-6" /></a>
           <p className="text-text-secondary leading-relaxed mb-6">
             In a conventional outrunner motor with radial magnet polarization, the magnetic field at the air gap is limited by the geometry of the radial magnet arrangement. The magnets are polarized perpendicular to the rotor surface, and the resulting flux density in the air gap is constrained by the magnet grade and volume.
           </p>
@@ -67,7 +67,7 @@ export default function InrunnerVsOutrunnerPage() {
           </p>
 
           <h2 className="text-2xl font-bold mt-12 mb-4 text-text-primary">Magnetic Field at Air Gap — Inrunner Motor</h2>
-          <img src="/images/air-gap-for-inrunner-motor.webp" alt="Air gap for inrunner motor with tangential magnets" className="w-full rounded-xl shadow-md mb-6" />
+          <a href="/images/air-gap-for-inrunner-motor.webp" target="_blank" rel="noopener"><img src="/images/air-gap-for-inrunner-motor.webp" alt="Air gap for inrunner motor with tangential magnets" className="w-full rounded-xl shadow-md mb-6" /></a>
           <p className="text-text-secondary leading-relaxed mb-6">
             The inrunner configuration with <strong>tangential magnet polarization</strong> achieves a fundamentally different magnetic circuit. Magnets are polarized tangentially (along the direction of rotation), creating a flux concentration effect between adjacent magnets.
           </p>
@@ -83,45 +83,45 @@ export default function InrunnerVsOutrunnerPage() {
             This improvement comes from the Halbach-like flux concentration between tangentially polarized magnets. The concentrated field effectively increases B in the torque equation, directly multiplying output torque without increasing motor size or weight.
           </p>
 
-          <img src="/images/Tangential-magnetic-polarization.webp" alt="Tangential magnetic polarization" className="w-full rounded-xl shadow-md mt-8 mb-4" />
+          <a href="/images/Tangential-magnetic-polarization.webp" target="_blank" rel="noopener"><img src="/images/Tangential-magnetic-polarization.webp" alt="Tangential magnetic polarization" className="w-full rounded-xl shadow-md mt-8 mb-4" /></a>
           <h2 className="text-2xl font-bold mt-8 mb-4 text-text-primary">Simulation Results</h2>
           <p className="text-text-secondary leading-relaxed mb-4">
             Simulation data comparing two motors with identical specifications:
           </p>
-          <div className="bg-surface-secondary rounded-xl overflow-hidden mb-8">
+          <div className="bg-surface-secondary rounded-xl overflow-x-auto mb-8">
             <table className="w-full text-sm">
               <thead>
                 <tr className="bg-surface-tertiary">
-                  <th className="text-left p-4 font-semibold text-text-primary">Parameter</th>
-                  <th className="text-center p-4 font-semibold text-text-primary">Outrunner (Radial)</th>
-                  <th className="text-center p-4 font-semibold text-brand">Inrunner (Tangential)</th>
+                  <th className="text-left px-2 py-3 sm:p-4 font-semibold text-text-primary">Parameter</th>
+                  <th className="text-center px-2 py-3 sm:p-4 font-semibold text-text-primary">Outrunner (Radial)</th>
+                  <th className="text-center px-2 py-3 sm:p-4 font-semibold text-brand">Inrunner (Tangential)</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-surface-tertiary">
                 <tr>
-                  <td className="p-4 text-text-secondary">Diameter</td>
-                  <td className="p-4 text-center text-text-primary">150 mm</td>
-                  <td className="p-4 text-center text-text-primary">150 mm</td>
+                  <td className="px-2 py-3 sm:p-4 text-text-secondary">Diameter</td>
+                  <td className="px-2 py-3 sm:p-4 text-center text-text-primary">150 mm</td>
+                  <td className="px-2 py-3 sm:p-4 text-center text-text-primary">150 mm</td>
                 </tr>
                 <tr>
-                  <td className="p-4 text-text-secondary">Weight</td>
-                  <td className="p-4 text-center text-text-primary">5.4 kg</td>
-                  <td className="p-4 text-center text-text-primary">5.4 kg</td>
+                  <td className="px-2 py-3 sm:p-4 text-text-secondary">Weight</td>
+                  <td className="px-2 py-3 sm:p-4 text-center text-text-primary">5.4 kg</td>
+                  <td className="px-2 py-3 sm:p-4 text-center text-text-primary">5.4 kg</td>
                 </tr>
                 <tr>
-                  <td className="p-4 text-text-secondary">Magnet polarization</td>
-                  <td className="p-4 text-center text-text-primary">Radial</td>
-                  <td className="p-4 text-center font-semibold text-brand">Tangential</td>
+                  <td className="px-2 py-3 sm:p-4 text-text-secondary">Magnet polarization</td>
+                  <td className="px-2 py-3 sm:p-4 text-center text-text-primary">Radial</td>
+                  <td className="px-2 py-3 sm:p-4 text-center font-semibold text-brand">Tangential</td>
                 </tr>
                 <tr>
-                  <td className="p-4 text-text-secondary">Air gap field (B)</td>
-                  <td className="p-4 text-center text-text-primary">1.0×</td>
-                  <td className="p-4 text-center font-semibold text-brand">up to 1.5×</td>
+                  <td className="px-2 py-3 sm:p-4 text-text-secondary">Air gap field (B)</td>
+                  <td className="px-2 py-3 sm:p-4 text-center text-text-primary">1.0×</td>
+                  <td className="px-2 py-3 sm:p-4 text-center font-semibold text-brand">up to 1.5×</td>
                 </tr>
                 <tr>
-                  <td className="p-4 text-text-secondary">Torque output</td>
-                  <td className="p-4 text-center text-text-primary">Baseline</td>
-                  <td className="p-4 text-center font-semibold text-brand">+30–50% higher</td>
+                  <td className="px-2 py-3 sm:p-4 text-text-secondary">Torque output</td>
+                  <td className="px-2 py-3 sm:p-4 text-center text-text-primary">Baseline</td>
+                  <td className="px-2 py-3 sm:p-4 text-center font-semibold text-brand">+30–50% higher</td>
                 </tr>
               </tbody>
             </table>
