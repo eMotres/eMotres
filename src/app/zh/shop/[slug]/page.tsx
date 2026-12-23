@@ -140,9 +140,9 @@ export default async function ProductPageZh({ params }: { params: Promise<{ slug
       <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-10">
         {/* Breadcrumb */}
         <nav className="text-sm text-text-secondary mb-8 flex items-center gap-2">
-          <Link href="/zh/" className="hover:text-brand transition-colors">首页</Link>
+          <Link href="/zh/" className="shrink-0 hover:text-brand transition-colors">首页</Link>
           <span>/</span>
-          <Link href="/zh/shop/" className="hover:text-brand transition-colors">电机产品</Link>
+          <Link href="/zh/shop/" className="shrink-0 hover:text-brand transition-colors">电机产品</Link>
           <span>/</span>
           <span className="text-text-primary">{product.title}</span>
         </nav>
@@ -264,36 +264,36 @@ export default async function ProductPageZh({ params }: { params: Promise<{ slug
           {/* Unified specifications table */}
           <div className="mb-8">
             <h2 className="text-sm font-semibold uppercase tracking-wider text-text-secondary mb-4">技术参数</h2>
-            <div className="rounded-xl overflow-hidden border border-surface-tertiary">
+            <div className="rounded-xl overflow-x-auto border border-surface-tertiary">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="bg-surface-secondary">
-                    <th className="text-left px-5 py-3 text-text-secondary font-semibold w-1/3"></th>
+                    <th className="text-left px-3 sm:px-5 py-3 text-text-secondary font-semibold w-1/3"></th>
                     {ps ? (
                       <>
-                        <th className="px-5 py-3 font-bold text-text-primary text-center">持续</th>
-                        <th className="px-5 py-3 font-bold text-brand text-center">峰值</th>
+                        <th className="px-3 sm:px-5 py-3 font-bold text-text-primary text-center">持续</th>
+                        <th className="px-3 sm:px-5 py-3 font-bold text-brand text-center">峰值</th>
                       </>
                     ) : (
-                      <th className="px-5 py-3 font-bold text-text-primary text-right">数值</th>
+                      <th className="px-3 sm:px-5 py-3 font-bold text-text-primary text-right">数值</th>
                     )}
                   </tr>
                 </thead>
                 <tbody>
                   {product.designation && (
                     <tr className="bg-surface-primary">
-                      <td className="px-5 py-3 text-text-secondary">型号</td>
+                      <td className="px-3 sm:px-5 py-3 text-text-secondary">型号</td>
                       {/* Spans both value columns, so it must not be pushed to
                           the right edge: there it sits under "Peak" and reads
                           as a peak value. */}
-                      <td colSpan={ps ? 2 : 1} className={`px-5 py-3 text-text-primary font-semibold ${ps ? 'text-center' : 'text-right'}`}>{product.designation}</td>
+                      <td colSpan={ps ? 2 : 1} className={`px-3 sm:px-5 py-3 text-text-primary font-semibold ${ps ? 'text-center' : 'text-right'}`}>{product.designation}</td>
                     </tr>
                   )}
                   {perfRows.map((row, i) => (
                     <tr key={row.label} className={i % 2 === 0 ? 'bg-surface-primary' : 'bg-surface-secondary'}>
-                      <td className="px-5 py-3 text-text-secondary">{row.label}</td>
-                      <td className="px-5 py-3 text-text-primary font-semibold text-center">{row.cont}</td>
-                      <td className="px-5 py-3 text-brand font-semibold text-center">{row.peak}</td>
+                      <td className="px-3 sm:px-5 py-3 text-text-secondary">{row.label}</td>
+                      <td className="px-3 sm:px-5 py-3 text-text-primary font-semibold text-center whitespace-nowrap">{row.cont}</td>
+                      <td className="px-3 sm:px-5 py-3 text-brand font-semibold text-center whitespace-nowrap">{row.peak}</td>
                     </tr>
                   ))}
                   {/* SKU is already shown in the header badge, so skip it here */}
@@ -301,8 +301,8 @@ export default async function ProductPageZh({ params }: { params: Promise<{ slug
                     const idx = perfRows.length + j + (product.designation ? 1 : 0);
                     return (
                       <tr key={spec.label} className={idx % 2 === 0 ? 'bg-surface-primary' : 'bg-surface-secondary'}>
-                        <td className="px-5 py-3 text-text-secondary">{spec.label}</td>
-                        <td colSpan={ps ? 2 : 1} className="px-5 py-3 text-text-primary font-semibold text-right">{spec.value}</td>
+                        <td className="px-3 sm:px-5 py-3 text-text-secondary">{spec.label}</td>
+                        <td colSpan={ps ? 2 : 1} className="px-3 sm:px-5 py-3 text-text-primary font-semibold text-right">{spec.value}</td>
                       </tr>
                     );
                   })}

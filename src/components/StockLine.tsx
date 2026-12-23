@@ -74,12 +74,13 @@ export default function StockLine({
   if (parts.length === 0) return null;
 
   return (
-    <div className={`flex items-center gap-2 ${className}`}>
+    <p className={`text-sm text-text-secondary ${className}`}>
+      {/* In the text, not beside it: in a narrow card the line wraps. */}
       <span
-        className={`w-2 h-2 rounded-full inline-block shrink-0 ${inStock ? 'bg-green-500' : 'bg-amber-500'}`}
+        className={`w-2 h-2 rounded-full inline-block align-middle mr-2 ${inStock ? 'bg-green-500' : 'bg-amber-500'}`}
         aria-hidden="true"
       />
-      <span className="text-sm text-text-secondary">{parts.join(' · ')}</span>
-    </div>
+      {parts.join(' · ')}
+    </p>
   );
 }

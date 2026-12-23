@@ -313,8 +313,8 @@ export default function HomeZh() {
 
             <div className="md:w-3/5 space-y-4">
               {technologies.map(tech => (
-                <div key={tech.label} className="bg-surface-primary rounded-xl border border-border p-5 flex gap-4 items-center">
-                  <div className="flex-shrink-0 w-40 h-32 bg-blue-50 rounded-xl flex items-center justify-center overflow-hidden">
+                <div key={tech.label} className="bg-surface-primary rounded-xl border border-border p-5 flex flex-col sm:flex-row gap-4 sm:items-center">
+                  <div className="flex-shrink-0 w-full sm:w-40 h-40 sm:h-32 bg-blue-50 rounded-xl flex items-center justify-center overflow-hidden">
                     <img src={tech.img} alt={tech.label} className="max-w-full max-h-full object-contain p-2 mix-blend-multiply" />
                   </div>
                   <div>

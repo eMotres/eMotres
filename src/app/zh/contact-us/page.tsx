@@ -37,7 +37,7 @@ const ContactPage = () => {
                 </div>
                 <div>
                   <h3 className="text-xl font-bold">联系我们</h3>
-                  <p>sales@emotres.com</p>
+                  <p><a href="mailto:sales@emotres.com" className="hover:text-brand transition-colors">sales@emotres.com</a></p>
                   <p>微信：xst_ish</p>
                 </div>
               </div>

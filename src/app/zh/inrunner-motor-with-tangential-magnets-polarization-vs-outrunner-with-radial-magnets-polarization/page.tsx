@@ -18,9 +18,9 @@ export default function ZhInrunnerVsOutrunnerPage() {
 
       <article className="container mx-auto px-4 sm:px-6 lg:px-8 py-16 max-w-4xl">
         <nav className="text-sm text-text-secondary mb-8 flex items-center gap-2">
-          <Link href="/zh/" className="hover:text-brand transition-colors">首页</Link>
+          <Link href="/zh/" className="shrink-0 hover:text-brand transition-colors">首页</Link>
           <span>/</span>
-          <Link href="/zh/blog/" className="hover:text-brand transition-colors">技术</Link>
+          <Link href="/zh/blog/" className="shrink-0 hover:text-brand transition-colors">技术</Link>
           <span>/</span>
           <span className="text-text-primary">内转子 vs 外转子电机</span>
         </nav>
@@ -37,7 +37,7 @@ export default function ZhInrunnerVsOutrunnerPage() {
 
         <div className="text-text-primary">
 
-          <img src="/images/outranner-vs-inranner-1024x479.webp" alt="外转子与内转子电机对比" className="w-full rounded-2xl shadow-lg mb-12" />
+          <a href="/images/outranner-vs-inranner-1024x479.webp" target="_blank" rel="noopener"><img src="/images/outranner-vs-inranner-1024x479.webp" alt="外转子与内转子电机对比" className="w-full rounded-2xl shadow-lg mb-12" /></a>
           <h2 className="text-2xl font-bold mt-4 mb-4 text-text-primary">同步电机中的扭矩方程</h2>
           <p className="text-text-secondary leading-relaxed mb-6">
             同步电机或发电机的扭矩与定子磁场强度、转子磁场强度以及两者夹角的正弦值成正比——同时也与定子和转子之间的气隙面积成正比。
@@ -59,7 +59,7 @@ export default function ZhInrunnerVsOutrunnerPage() {
           </p>
 
           <h2 className="text-2xl font-bold mt-12 mb-4 text-text-primary">气隙磁场——外转子电机</h2>
-          <img src="/images/air-gap-for-outrunner-motor-1024x466.webp" alt="外转子电机的气隙" className="w-full rounded-xl shadow-md mb-6" />
+          <a href="/images/air-gap-for-outrunner-motor-1024x466.webp" target="_blank" rel="noopener"><img src="/images/air-gap-for-outrunner-motor-1024x466.webp" alt="外转子电机的气隙" className="w-full rounded-xl shadow-md mb-6" /></a>
           <p className="text-text-secondary leading-relaxed mb-6">
             在采用径向磁化的传统外转子电机中，气隙处的磁场受限于径向磁体排布的几何结构。磁体沿垂直于转子表面的方向极化，气隙中由此产生的磁通密度受磁体牌号和体积的制约。
           </p>
@@ -68,7 +68,7 @@ export default function ZhInrunnerVsOutrunnerPage() {
           </p>
 
           <h2 className="text-2xl font-bold mt-12 mb-4 text-text-primary">气隙磁场——内转子电机</h2>
-          <img src="/images/air-gap-for-inrunner-motor.webp" alt="采用切向磁体的内转子电机气隙" className="w-full rounded-xl shadow-md mb-6" />
+          <a href="/images/air-gap-for-inrunner-motor.webp" target="_blank" rel="noopener"><img src="/images/air-gap-for-inrunner-motor.webp" alt="采用切向磁体的内转子电机气隙" className="w-full rounded-xl shadow-md mb-6" /></a>
           <p className="text-text-secondary leading-relaxed mb-6">
             采用<strong>切向磁化</strong>的内转子结构实现了一种截然不同的磁路。磁体沿切向（即旋转方向）极化，在相邻磁体之间形成磁通汇聚效应。
           </p>
@@ -84,45 +84,45 @@ export default function ZhInrunnerVsOutrunnerPage() {
             这一提升源自切向极化磁体之间类似 Halbach 阵列的磁通汇聚效应。汇聚后的磁场有效提高了扭矩方程中的 B 值，在不增加电机尺寸或重量的前提下直接倍增输出扭矩。
           </p>
 
-          <img src="/images/Tangential-magnetic-polarization.webp" alt="切向磁化" className="w-full rounded-xl shadow-md mt-8 mb-4" />
+          <a href="/images/Tangential-magnetic-polarization.webp" target="_blank" rel="noopener"><img src="/images/Tangential-magnetic-polarization.webp" alt="切向磁化" className="w-full rounded-xl shadow-md mt-8 mb-4" /></a>
           <h2 className="text-2xl font-bold mt-8 mb-4 text-text-primary">仿真结果</h2>
           <p className="text-text-secondary leading-relaxed mb-4">
             两台规格完全相同的电机的仿真数据对比：
           </p>
-          <div className="bg-surface-secondary rounded-xl overflow-hidden mb-8">
+          <div className="bg-surface-secondary rounded-xl overflow-x-auto mb-8">
             <table className="w-full text-sm">
               <thead>
                 <tr className="bg-surface-tertiary">
-                  <th className="text-left p-4 font-semibold text-text-primary">参数</th>
-                  <th className="text-center p-4 font-semibold text-text-primary">外转子（径向）</th>
-                  <th className="text-center p-4 font-semibold text-brand">内转子（切向）</th>
+                  <th className="text-left px-2 py-3 sm:p-4 font-semibold text-text-primary">参数</th>
+                  <th className="text-center px-2 py-3 sm:p-4 font-semibold text-text-primary">外转子（径向）</th>
+                  <th className="text-center px-2 py-3 sm:p-4 font-semibold text-brand">内转子（切向）</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-surface-tertiary">
                 <tr>
-                  <td className="p-4 text-text-secondary">直径</td>
-                  <td className="p-4 text-center text-text-primary">150 mm</td>
-                  <td className="p-4 text-center text-text-primary">150 mm</td>
+                  <td className="px-2 py-3 sm:p-4 text-text-secondary">直径</td>
+                  <td className="px-2 py-3 sm:p-4 text-center text-text-primary">150 mm</td>
+                  <td className="px-2 py-3 sm:p-4 text-center text-text-primary">150 mm</td>
                 </tr>
                 <tr>
-                  <td className="p-4 text-text-secondary">重量</td>
-                  <td className="p-4 text-center text-text-primary">5.4 kg</td>
-                  <td className="p-4 text-center text-text-primary">5.4 kg</td>
+                  <td className="px-2 py-3 sm:p-4 text-text-secondary">重量</td>
+                  <td className="px-2 py-3 sm:p-4 text-center text-text-primary">5.4 kg</td>
+                  <td className="px-2 py-3 sm:p-4 text-center text-text-primary">5.4 kg</td>
                 </tr>
                 <tr>
-                  <td className="p-4 text-text-secondary">磁体极化方式</td>
-                  <td className="p-4 text-center text-text-primary">径向</td>
-                  <td className="p-4 text-center font-semibold text-brand">切向</td>
+                  <td className="px-2 py-3 sm:p-4 text-text-secondary">磁体极化方式</td>
+                  <td className="px-2 py-3 sm:p-4 text-center text-text-primary">径向</td>
+                  <td className="px-2 py-3 sm:p-4 text-center font-semibold text-brand">切向</td>
                 </tr>
                 <tr>
-                  <td className="p-4 text-text-secondary">气隙磁场（B）</td>
-                  <td className="p-4 text-center text-text-primary">1.0×</td>
-                  <td className="p-4 text-center font-semibold text-brand">最高 1.5×</td>
+                  <td className="px-2 py-3 sm:p-4 text-text-secondary">气隙磁场（B）</td>
+                  <td className="px-2 py-3 sm:p-4 text-center text-text-primary">1.0×</td>
+                  <td className="px-2 py-3 sm:p-4 text-center font-semibold text-brand">最高 1.5×</td>
                 </tr>
                 <tr>
-                  <td className="p-4 text-text-secondary">输出扭矩</td>
-                  <td className="p-4 text-center text-text-primary">基准</td>
-                  <td className="p-4 text-center font-semibold text-brand">高出 30–50%</td>
+                  <td className="px-2 py-3 sm:p-4 text-text-secondary">输出扭矩</td>
+                  <td className="px-2 py-3 sm:p-4 text-center text-text-primary">基准</td>
+                  <td className="px-2 py-3 sm:p-4 text-center font-semibold text-brand">高出 30–50%</td>
                 </tr>
               </tbody>
             </table>

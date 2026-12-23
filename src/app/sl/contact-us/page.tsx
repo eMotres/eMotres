@@ -37,7 +37,7 @@ const ContactPage = () => {
                 </div>
                 <div>
                   <h3 className="text-xl font-bold">Kontaktirajte nas</h3>
-                  <p>sales@emotres.com</p>
+                  <p><a href="mailto:sales@emotres.com" className="hover:text-brand transition-colors">sales@emotres.com</a></p>
                 </div>
               </div>
               <div className="mt-8">
