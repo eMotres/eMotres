@@ -367,13 +367,11 @@ class SingleSignOn(unittest.TestCase):
     """
 
     def setUp(self):
-        svc._identity_cache.clear()
         self._saved_url = svc.AEROSTATOR_USERINFO_URL
         svc.AEROSTATOR_USERINFO_URL = "https://aerostator.test/userinfo"
 
     def tearDown(self):
         svc.AEROSTATOR_USERINFO_URL = self._saved_url
-        svc._identity_cache.clear()
 
     def _answer(self, payload=None, http_status=None, unreachable=False):
         """Replace the network call with a canned AeroStator answer."""
@@ -457,19 +455,11 @@ class SingleSignOn(unittest.TestCase):
         with self.assertRaises(svc.AuthError):
             svc.identity_from_token("tok-good")
 
-    def test_the_identity_is_cached_so_a_checkout_does_not_hammer_aerostator(self):
-        calls = []
-
-        account = {"sub": "user-9", "email": "cache@example.com"}
-        with self._answer(account):
-            first = svc.identity_from_token("tok-cache")
-        # The second call must not need the network at all.
-        with unittest.mock.patch.object(
-            svc.urllib.request, "urlopen", lambda *a, **k: calls.append(1)
-        ):
-            second = svc.identity_from_token("tok-cache")
-        self.assertEqual(first, second)
-        self.assertEqual(calls, [])
+    def test_a_session_that_ended_is_not_remembered(self):
+        with self._answer({"sub": "user-9", "email": "u@example.com"}):
+            svc.identity_from_token("tok-9")
+        with self._answer(http_status=401), self.assertRaises(svc.AuthError):
+            svc.identity_from_token("tok-9")
 
     def test_bearer_parsing(self):
         self.assertEqual(svc.bearer_of({"Authorization": "Bearer abc"}), "abc")
@@ -1086,12 +1076,32 @@ class WithdrawalFromTheContract(unittest.TestCase):
         self.assertIn("撤约", subject)
         self.assertIn("收到时间", text)
 
-    def test_an_unknown_reference_is_refused(self):
-        with self.assertRaises(svc.Invalid):
-            svc.record_withdrawal({
-                "reference": "EM-000000-NOPE", "name": "X",
-                "email": "x@example.com", "confirm": True,
-            })
+    def test_an_unknown_reference_and_a_wrong_address_get_the_same_answer(self):
+        created = self._order("0061")
+        said = []
+        for reference, token in ((created["reference"], ""), ("EM-000000-NOPE", ""),
+                                 (created["reference"], "wr\u00f6ng"), (created["reference"], "\ud800")):
+            with self.assertRaises(svc.Invalid) as refused:
+                svc.record_withdrawal({
+                    "reference": reference, "token": token, "name": "X",
+                    "email": "x@example.com", "confirm": True,
+                })
+            said.append(str(refused.exception))
+        self.assertEqual(len(set(said)), 1)
+        self.assertIsNone(svc.get_order(created["reference"], "wr\u00f6ng"))
+
+    def test_the_buyer_hears_of_a_withdrawal_sent_from_another_address(self):
+        created = self._order("0062")
+        svc.record_withdrawal({
+            "reference": created["reference"], "token": created["accessToken"],
+            "name": "A Colleague", "email": "colleague@example.com", "confirm": True,
+        })
+        with svc.connect() as conn:
+            told = [json.loads(r["payload"])["email"] for r in conn.execute(
+                "SELECT o.payload FROM outbox o JOIN orders r ON r.id = o.order_id"
+                " WHERE r.reference = ? AND o.kind = 'withdrawal.receipt' ORDER BY o.id",
+                (created["reference"],))]
+        self.assertEqual(told, ["colleague@example.com", "buyer@example.com"])
 
     def test_a_withdrawal_needs_a_name_and_a_real_email(self):
         # Art. 138.a(2): name, the contract, and where to send the receipt.

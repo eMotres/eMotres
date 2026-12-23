@@ -128,7 +128,6 @@ STAFF_MAIL = os.environ.get("SHOP_STAFF_MAIL", "sales@emotres.com").strip()
 AEROSTATOR_ISSUER = os.environ.get("AEROSTATOR_ISSUER", "https://aerostator.com").rstrip("/")
 AEROSTATOR_USERINFO_URL = os.environ.get("AEROSTATOR_USERINFO_URL", "").strip()
 AEROSTATOR_CLIENT_ID = os.environ.get("AEROSTATOR_CLIENT_ID", "").strip()
-IDENTITY_CACHE_TTL = float(os.environ.get("IDENTITY_CACHE_TTL", "300"))
 
 log = logging.getLogger("shop")
 
@@ -712,10 +711,6 @@ class AuthError(RuntimeError):
     """The caller sent a token we could not accept — answered as 401."""
 
 
-_identity_cache: dict[str, tuple[float, dict]] = {}
-_identity_lock = threading.Lock()
-
-
 def vies_status(raw_vat_id: str) -> dict:
     """
     What VIES says about this VAT id, with a short-lived cache.
@@ -777,12 +772,7 @@ def identity_from_token(token: str) -> dict:
     if not sso_available():
         raise AuthError("sign-in is not configured")
 
-    now = time.time()
-    with _identity_lock:
-        hit = _identity_cache.get(token)
-        if hit and hit[0] > now:
-            return hit[1]
-
+    # Asked every time: AeroStator alone knows whether a session still stands.
     req = urllib.request.Request(AEROSTATOR_USERINFO_URL, method="GET")
     req.add_header("Accept", "application/json")
     req.add_header("Authorization", f"Bearer {token}")
@@ -802,15 +792,12 @@ def identity_from_token(token: str) -> dict:
     if not subject:
         raise AuthError("AeroStator did not identify the user")
 
-    identity = {
+    return {
         "sub": subject,
         "email": email,
         "name": str(data.get("name") or "").strip(),
         "issuer": AEROSTATOR_ISSUER,
     }
-    with _identity_lock:
-        _identity_cache[token] = (now + IDENTITY_CACHE_TTL, identity)
-    return identity
 
 
 def bearer_of(headers) -> str:
@@ -1264,13 +1251,16 @@ def create_order(data: dict, identity: dict | None = None) -> dict:
     return {"reference": reference, "accessToken": token, "replay": False}
 
 
+def same_secret(given: str, ours: str | None) -> bool:
+    return bool(ours) and hmac.compare_digest(given.encode("utf-8", "replace"), ours.encode())
+
+
 def staff_order(reference: str, key: str) -> sqlite3.Row | None:
     """The order behind the link in the mail to sales, or None."""
     with connect() as conn:
         row = conn.execute(
             "SELECT * FROM orders WHERE reference = ?", (reference,)).fetchone()
-    if row is None or not row["staff_key"] or not hmac.compare_digest(
-            row["staff_key"].encode(), key.encode()):
+    if row is None or not same_secret(key, row["staff_key"]):
         return None
     return row
 
@@ -1393,9 +1383,8 @@ def get_order(reference: str, token: str) -> dict | None:
         row = conn.execute(
             "SELECT * FROM orders WHERE reference = ?", (reference,)
         ).fetchone()
-        # Compare in constant time-ish fashion and only after the row exists,
-        # so a wrong token never reveals whether the reference does.
-        if row is None or not token or token != row["access_token"]:
+        # One answer for "no such order" and "not your order".
+        if row is None or not same_secret(token, row["access_token"]):
             return None
         lines = conn.execute(
             "SELECT sku, title, quantity, net_cents, vat_cents, gross_cents"
@@ -1739,13 +1728,11 @@ def record_withdrawal(data: dict) -> dict:
         row = conn.execute(
             "SELECT * FROM orders WHERE reference = ?", (reference,)
         ).fetchone()
-        if row is None:
-            raise Invalid("no order with that reference")
-
-        customer = json.loads(row["customer"])
-        order_email = str(customer.get("email", "")).strip().casefold()
-        if not ((token and token == row["access_token"])
-                or (order_email and order_email == email.casefold())):
+        customer = json.loads(row["customer"]) if row else {}
+        buyer = str(customer.get("email", "")).strip()
+        # One answer for "no such order" and "not your order".
+        if row is None or not (same_secret(token, row["access_token"])
+                               or (buyer and buyer.casefold() == email.casefold())):
             raise Invalid(
                 "we could not match this to the order — use the link in your "
                 "order confirmation, or write to sales@emotres.com"
@@ -1807,6 +1794,10 @@ def record_withdrawal(data: dict) -> dict:
             enqueue(conn, row["id"], "order.withdrawn", payload)
         enqueue(conn, row["id"], "withdrawal.receipt",
                 {**payload, "token": row["access_token"]})
+        # Whoever filled in the form, the buyer hears about it.
+        if buyer and buyer.casefold() != email.casefold():
+            enqueue(conn, row["id"], "withdrawal.receipt",
+                    {**payload, "email": buyer, "token": row["access_token"]}, part="buyer")
 
     log.info("order %s withdrawn (statutory=%s)", reference, statutory)
     return {

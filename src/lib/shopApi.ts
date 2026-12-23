@@ -207,6 +207,8 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
     // A network failure is not "no VAT" or "free shipping": it is unknown.
     throw new ShopApiError(0, 'offline');
   }
+  // Too many requests in a short time: nginx answers, not the shop. Try again later.
+  if (res.status === 429) throw new ShopApiError(0, 'offline');
   const text = await res.text();
   let body: unknown = null;
   try {

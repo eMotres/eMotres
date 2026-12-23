@@ -166,7 +166,6 @@ export default function WithdrawView({ locale = 'en' }: { locale?: Locale }) {
         'a name is required': 'Vnesite ime.',
         'a valid email is required': 'Vnesite veljaven e-poštni naslov.',
         'the withdrawal has to be confirmed': 'Odstop od pogodbe morate potrditi.',
-        'no order with that reference': 'Naročilo s to številko ne obstaja.',
         'we could not match this to the order — use the link in your order confirmation, or write to sales@emotres.com': 'Podatkov nismo mogli povezati z naročilom — uporabite povezavo v potrditvi naročila ali pišite na sales@emotres.com',
       };
       setError(e.status === 0 ? s.offline : locale === 'sl' ? (errors[e.message] ?? s.offline) : e.message);
