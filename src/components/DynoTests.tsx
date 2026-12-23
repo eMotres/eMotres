@@ -146,40 +146,23 @@ export default function DynoTests({ tests, locale = 'en' }: { tests: DynoTest[];
         </span>
       </div>
 
-      {/* The two dropdowns */}
-      <div className="flex flex-col sm:flex-row gap-3 mb-6">
-        {tests.length > 1 && (
-          <label className="block">
-            <span className="block text-xs font-semibold text-text-secondary mb-1">{t.pickTest}</span>
-            <select
-              className={SELECT_CLASS}
-              value={testIndex}
-              onChange={(e) => setTestIndex(Number(e.target.value))}
-            >
-              {tests.map((x, i) => (
-                <option key={i} value={i}>
-                  {x.selectLabel ?? x.title ?? `#${i + 1}`}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-
-        <label className="block">
-          <span className="block text-xs font-semibold text-text-secondary mb-1">{t.pickChart}</span>
+      {/* Which test: it changes everything below */}
+      {tests.length > 1 && (
+        <label className="block mb-6">
+          <span className="block text-xs font-semibold text-text-secondary mb-1">{t.pickTest}</span>
           <select
             className={SELECT_CLASS}
-            value={metric}
-            onChange={(e) => setMetric(e.target.value as MetricKey)}
+            value={testIndex}
+            onChange={(e) => setTestIndex(Number(e.target.value))}
           >
-            {metricOptions.map((m) => (
-              <option key={m.key} value={m.key}>
-                {m.label}
+            {tests.map((x, i) => (
+              <option key={i} value={i}>
+                {x.selectLabel ?? x.title ?? `#${i + 1}`}
               </option>
             ))}
           </select>
         </label>
-      </div>
+      )}
 
       <p className="text-sm text-text-secondary mb-6 max-w-3xl">
         {test.intro}
@@ -211,8 +194,23 @@ export default function DynoTests({ tests, locale = 'en' }: { tests: DynoTest[];
       </div>
 
       {/* The one chart. Capped in width: full-bleed, a 360x224 drawing is
-          blown up to about twice the size it was drawn for. */}
-      <div className="mb-8 max-w-2xl">
+          blown up to about twice the size it was drawn for. Its dropdown
+          sits right above it and serves as its title. */}
+      <div className="mb-8 max-w-[46.2rem]">
+        <label className="block mb-3">
+          <span className="block text-xs font-semibold text-text-secondary mb-1">{t.pickChart}</span>
+          <select
+            className={SELECT_CLASS}
+            value={metric}
+            onChange={(e) => setMetric(e.target.value as MetricKey)}
+          >
+            {metricOptions.map((m) => (
+              <option key={m.key} value={m.key}>
+                {m.label}
+              </option>
+            ))}
+          </select>
+        </label>
         <DynoChart {...charts[metric]} />
       </div>
 

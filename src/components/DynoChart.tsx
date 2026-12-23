@@ -128,7 +128,6 @@ export default function DynoChart({
 
   return (
     <div className="bg-surface-secondary rounded-xl border border-border p-4">
-      <div className="text-sm font-semibold text-text-primary mb-1">{title}</div>
       <svg
         viewBox={`0 0 ${W} ${H}`}
         className="w-full h-auto"
