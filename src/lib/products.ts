@@ -88,7 +88,7 @@ export interface MotorComparison {
 export interface Product {
   slug: string;
   sku: string;
-  /** Standard motor designation, e.g. "CIANO14 40_12 7F2SY". Shown on the product page when set. */
+  /** Standard motor designation, e.g. "CIANO14 40_12 7F2SY". Shown beside "Specifications"; the SKU when unset. */
   designation?: string;
   title: string;
   price: string;
