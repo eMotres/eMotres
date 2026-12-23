@@ -260,7 +260,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
               </span>
             </h2>
             <div className="rounded-xl overflow-x-auto border border-surface-tertiary">
-              <table className="w-full text-sm">
+              <table className={`w-full text-sm ${ps ? 'table-fixed min-w-[20.5rem]' : ''}`}>
                 <thead>
                   <tr className="bg-surface-secondary">
                     <th className="text-left px-3 sm:px-5 py-3 text-text-secondary font-semibold w-1/3"></th>
@@ -288,7 +288,9 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                     return (
                       <tr key={spec.label} className={idx % 2 === 0 ? 'bg-surface-primary' : 'bg-surface-secondary'}>
                         <td className="px-3 sm:px-5 py-3 text-text-secondary">{spec.label}</td>
-                        <td colSpan={ps ? 2 : 1} className="px-3 sm:px-5 py-3 text-text-primary font-semibold text-right">{spec.value}</td>
+                        {/* Under the first value column, like the rows above */}
+                        <td className={`py-3 text-text-primary font-semibold ${ps ? 'px-1.5 sm:px-5 text-center text-balance' : 'px-3 sm:px-5 text-right'}`}>{spec.value}</td>
+                        {ps && <td></td>}
                       </tr>
                     );
                   })}
