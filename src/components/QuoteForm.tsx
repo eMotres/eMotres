@@ -2,11 +2,10 @@
 import { localePath } from '@/i18n/locales';
 
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import Link from 'next/link';
 import { trackLead } from '@/lib/gtag';
 import { FORMS_ENDPOINT } from '@/lib/forms';
-import { products } from '@/lib/products';
 import type { Locale } from '@/i18n/dictionaries';
 
 // User-visible copy only. The forms-service field names stay English.
@@ -26,10 +25,6 @@ const strings = {
     errorBefore: 'Something went wrong. Email us directly: ',
     sending: 'Sending…',
     submit: 'Send Request',
-    proformaTitle: (sku: string) => `Proforma invoice for ${sku}`,
-    proformaBody: 'Fill in the lines below. We check stock, VAT and delivery and e-mail you the proforma invoice with our bank details. You pay by bank transfer; the tax invoice follows after payment.',
-    proformaMessage: (sku: string) => `Please send a proforma invoice.\n\nMotor: ${sku}\nQuantity: \nCompany: \nVAT ID or registration number: \nDelivery address and country: \nPhone: \nWhat the motor is for: `,
-    proformaSuccess: 'We will answer by e-mail within 2 business days. Please do not pay before you have our proforma invoice.',
   },
   sl: {
   "errName": "Vnesite ime",
@@ -45,11 +40,7 @@ const strings = {
   "policy": "Politika zasebnosti",
   "errorBefore": "Prišlo je do napake. Pišite nam neposredno: ",
   "sending": "Pošiljanje …",
-  "submit": "Pošlji zahtevek",
-    proformaTitle: (sku: string) => `Predračun za ${sku}`,
-    proformaBody: 'Izpolnite spodnje vrstice. Preverili bomo zalogo, DDV in dostavo ter vam po e-pošti poslali predračun z našimi bančnimi podatki. Plačate z bančnim nakazilom, račun izdamo po plačilu.',
-    proformaMessage: (sku: string) => `Prosimo za predračun.\n\nMotor: ${sku}\nKoličina: \nPodjetje: \nID za DDV ali matična številka: \nNaslov in država dostave: \nTelefon: \nNamen uporabe motorja: `,
-    proformaSuccess: 'Odgovorili bomo po e-pošti v 2 delovnih dneh. Prosimo, ne plačujte, dokler ne prejmete našega predračuna.',
+  "submit": "Pošlji zahtevek"
 },
   zh: {
     errName: '请填写姓名',
@@ -66,32 +57,15 @@ const strings = {
     errorBefore: '发生错误，请直接发送邮件至：',
     sending: '发送中…',
     submit: '提交申请',
-    proformaTitle: (sku: string) => `${sku} 形式发票`,
-    proformaBody: '请填写以下各项。我们核实库存、税费和运费后，会将附有银行账户信息的形式发票发送至您的邮箱。您通过银行转账付款，付款后我们开具正式发票。',
-    proformaMessage: (sku: string) => `请提供形式发票。\n\n电机型号：${sku}\n数量：\n公司名称：\n税号或注册号：\n收货地址及国家：\n电话：\n电机用途：`,
-    proformaSuccess: '我们将在 2 个工作日内通过邮件回复。收到我方形式发票之前，请勿付款。',
   },
 } as const;
 
-/** `children` is the page's own heading; a proforma request has another one. */
-const QuoteForm = ({ locale = 'en', children }: { locale?: Locale; children?: React.ReactNode }) => {
+const QuoteForm = ({ locale = 'en' }: { locale?: Locale }) => {
   const t = strings[locale];
   const [form, setForm] = useState({ name: '', email: '', message: '' });
   const [company, setCompany] = useState(''); // honeypot — must stay empty
   const [errors, setErrors] = useState<Partial<Record<string, string>>>({});
   const [status, setStatus] = useState<'idle' | 'sending' | 'success' | 'error'>('idle');
-
-  // "?proforma=<SKU>" comes from the button on a motor we sell. Read in the
-  // browser (static export), and only a SKU of ours is ever printed.
-  const [proformaSku, setProformaSku] = useState<string | null>(null);
-  useEffect(() => {
-    const asked = new URLSearchParams(window.location.search).get('proforma');
-    const sku = products.find(p => p.priceNetEur !== undefined && p.sku === asked)?.sku;
-    if (!sku) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setProformaSku(sku);
-    setForm(f => (f.message ? f : { ...f, message: strings[locale].proformaMessage(sku) }));
-  }, [locale]);
 
   const validate = () => {
     const e: Record<string, string> = {};
@@ -138,19 +112,8 @@ const QuoteForm = ({ locale = 'en', children }: { locale?: Locale; children?: Re
   const inputClass =
     'block w-full py-4 px-4 bg-surface-secondary placeholder-text-secondary border border-surface-tertiary rounded-xl transition-colors focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent';
 
-  const heading = proformaSku ? (
-    <>
-      <h1 className="text-4xl font-extrabold text-center mb-4">{t.proformaTitle(proformaSku)}</h1>
-      <p className="text-center text-lg text-gray-600 mb-12">{t.proformaBody}</p>
-    </>
-  ) : (
-    children
-  );
-
   if (status === 'success') {
     return (
-      <>
-      {heading}
       <div className="py-10 text-center">
         <div className="w-14 h-14 rounded-full bg-green-100 flex items-center justify-center mx-auto mb-4">
           <svg className="w-7 h-7 text-green-600" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
@@ -158,18 +121,15 @@ const QuoteForm = ({ locale = 'en', children }: { locale?: Locale; children?: Re
           </svg>
         </div>
         <h3 className="text-lg font-bold text-text-primary mb-2">{t.successTitle}</h3>
-        <p className="text-text-secondary text-sm">{proformaSku ? t.proformaSuccess : t.successBody}</p>
+        <p className="text-text-secondary text-sm">{t.successBody}</p>
         <button onClick={() => setStatus('idle')} className="mt-5 text-sm text-brand font-semibold hover:underline">
           {t.sendAnother}
         </button>
       </div>
-      </>
     );
   }
 
   return (
-    <>
-    {heading}
     <form onSubmit={handleSubmit} className="space-y-6" noValidate>
       {/* Honeypot — hidden from sighted users, left blank by humans; bots
           that auto-fill every field get silently dropped server-side. */}
@@ -207,7 +167,7 @@ const QuoteForm = ({ locale = 'en', children }: { locale?: Locale; children?: Re
 
       <div>
         <textarea
-          rows={proformaSku ? 9 : 4}
+          rows={4}
           placeholder={t.phMessage}
           value={form.message}
           onChange={e => setForm(f => ({ ...f, message: e.target.value }))}
@@ -238,7 +198,6 @@ const QuoteForm = ({ locale = 'en', children }: { locale?: Locale; children?: Re
         {status === 'sending' ? t.sending : t.submit}
       </button>
     </form>
-    </>
   );
 };
 

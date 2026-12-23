@@ -4,6 +4,7 @@ import { localePath } from '@/i18n/locales';
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import type { Product } from '@/lib/products';
 import type { Locale } from '@/i18n/dictionaries';
 import { useCart } from '@/lib/cart';
@@ -12,43 +13,28 @@ import { useStock } from '@/lib/stock';
 
 const t = {
   en: {
-    add: 'Add to cart',
+    buy: 'Buy',
     added: 'In your cart',
-    view: 'Go to cart',
     net: 'per motor, excluding VAT',
     companies: 'We sell to companies only. VAT and delivery are worked out at checkout.',
     quantity: 'Quantity',
-    outOfStock: 'You can order online as soon as motors are in stock.',
     closed: 'Online ordering is not open yet.',
-    proforma: 'Request a proforma invoice',
-    until: 'You pay nothing until you have our proforma invoice.',
-    payment: 'Payment by bank transfer on our proforma invoice. The tax invoice follows after payment.',
   },
   sl: {
-    add: 'Dodaj v košarico',
+    buy: 'Kupi',
     added: 'V vaši košarici',
-    view: 'Pojdite v košarico',
     net: 'na motor, brez DDV',
     companies: 'Prodajamo samo podjetjem. DDV in dostava se izračunata ob zaključku nakupa.',
     quantity: 'Količina',
-    outOfStock: 'Spletno naročilo bo mogoče, ko bodo motorji na zalogi.',
     closed: 'Spletno naročanje še ni odprto.',
-    proforma: 'Zahtevajte predračun',
-    until: 'Dokler ne prejmete našega predračuna, ne plačate ničesar.',
-    payment: 'Plačilo z bančnim nakazilom po našem predračunu. Račun izdamo po plačilu.',
   },
   zh: {
-    add: '加入购物车',
+    buy: '购买',
     added: '已在购物车中',
-    view: '前往购物车',
     net: '每台，不含增值税',
     companies: '仅面向企业销售。增值税和运费在结账时计算。',
     quantity: '数量',
-    outOfStock: '有现货后即可在线订购。',
     closed: '在线订购尚未开放。',
-    proforma: '索取形式发票',
-    until: '收到我方形式发票之前，无需付款。',
-    payment: '凭我方形式发票通过银行转账付款，付款后开具正式发票。',
   },
 } as const;
 
@@ -59,9 +45,9 @@ const t = {
  * quote-only by definition — shop-service refuses it — and must keep its
  * "Request a Quote" path instead.
  *
- * Without a motor on the shelf, or while online ordering is closed, there is no
- * button to press (owner, 2026-12-22). The service refuses such an order anyway;
- * this only says so before the customer has filled in a form.
+ * One button (owner, 2026-12-23): "Buy" puts the motor in the cart and opens the
+ * cart; how to pay is chosen at checkout. With nothing in stock, or while online
+ * ordering is closed, the button is there but cannot be pressed.
  */
 export default function AddToCart({
   product,
@@ -71,6 +57,7 @@ export default function AddToCart({
   locale?: Locale;
 }) {
   const s = t[locale];
+  const router = useRouter();
   const { items, add } = useCart();
   const [quantity, setQuantity] = useState(1);
   const stock = useStock(product.sku);
@@ -83,6 +70,13 @@ export default function AddToCart({
   const most = Math.min(50, stock?.onHand ?? 0);
   const canOrder = !!stock?.ordersOpen && most >= 1;
 
+  function buy() {
+    // Never more in the cart than there is on the shelf.
+    const more = Math.min(quantity, most - inCart);
+    if (more > 0) add(product.sku, more);
+    router.push(cartHref);
+  }
+
   return (
     <div className="rounded-xl border border-surface-tertiary bg-surface-secondary p-5">
       <div className="flex items-baseline gap-3 flex-wrap">
@@ -90,9 +84,8 @@ export default function AddToCart({
         <span className="text-sm text-text-secondary">{s.net}</span>
       </div>
       <p className="text-xs text-text-secondary mt-1">{s.companies}</p>
-      <p className="text-xs text-text-secondary mt-1">{s.payment}</p>
 
-      {canOrder ? (
+      {canOrder && (
         <div className="flex items-center gap-3 mt-4 flex-wrap">
           <label className="text-sm text-text-secondary" htmlFor={`qty-${product.slug}`}>
             {s.quantity}
@@ -106,36 +99,24 @@ export default function AddToCart({
             onChange={e => setQuantity(Math.max(1, Math.min(most, Number(e.target.value) || 1)))}
             className="w-20 rounded-lg border border-surface-tertiary bg-surface-primary px-3 py-2 text-text-primary"
           />
-          <button
-            type="button"
-            onClick={() => add(product.sku, quantity)}
-            className="bg-brand text-white font-bold py-2 px-6 rounded-lg hover:bg-brand-dark transition-colors"
-          >
-            {s.add}
-          </button>
           {inCart > 0 && (
             <Link href={cartHref} className="text-brand font-semibold text-sm hover:underline">
-              {s.added} ({inCart}) → {s.view}
+              {s.added}: {inCart} →
             </Link>
           )}
         </div>
-      ) : (
-        stock && (
-          <div className="mt-4">
-            <p className="text-sm font-semibold text-text-primary">
-              {stock.onHand !== null && stock.onHand < 1 ? s.outOfStock : s.closed}
-            </p>
-            {/* A request, not an order: a person answers it and issues the
-                proforma, so it needs neither stock nor open ordering. */}
-            <Link
-              href={`${localePath('/get-a-quote/', locale)}?proforma=${encodeURIComponent(product.sku)}`}
-              className="mt-3 block text-center bg-brand text-white font-bold py-3 px-6 rounded-lg hover:bg-brand-dark transition-colors"
-            >
-              {s.proforma}
-            </Link>
-            <p className="text-xs text-text-secondary mt-2">{s.until}</p>
-          </div>
-        )
+      )}
+      <button
+        type="button"
+        onClick={buy}
+        disabled={!canOrder}
+        className="mt-4 w-full bg-brand text-white font-bold py-3 px-6 rounded-lg enabled:hover:bg-brand-dark transition-colors disabled:bg-surface-tertiary disabled:text-text-secondary disabled:cursor-not-allowed"
+      >
+        {s.buy}
+      </button>
+      {/* "Out of stock" is said above the price; this is the other reason. */}
+      {stock && !stock.ordersOpen && most >= 1 && (
+        <p className="text-xs text-text-secondary mt-2">{s.closed}</p>
       )}
     </div>
   );

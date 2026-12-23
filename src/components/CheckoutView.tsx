@@ -21,6 +21,7 @@ import {
   newRequestId,
   normalisePhone,
   placeOrder,
+  startCardPayment,
   requestQuote,
   type Purpose,
   type Quote,
@@ -66,8 +67,11 @@ const t = {
     blockedHelp: 'Send it to us as a quote request and we will come back with the full price, delivery included.',
     quoteInstead: 'Request a quote instead',
     paymentHeading: 'Payment',
-    paymentNote: 'Nothing is charged on this page. You pay by bank transfer using the proforma invoice that we e-mail you.',
-    paymentNoteCard: 'Nothing is charged on this page. On the next one you pay by card on Revolut’s secure page, or by bank transfer using the proforma invoice.',
+    payTransfer: 'Bank transfer',
+    payTransferNote: 'We e-mail you a proforma invoice with our bank details. The tax invoice follows after payment.',
+    payCard: 'Company card',
+    payCardNote: 'You pay on Revolut’s secure page. We never see the card number.',
+    paymentNote: 'Nothing is charged on this page.',
     vatValid: 'VAT number verified',
     required: 'Fill in all the fields marked with *.',
     companiesOnly: 'We sell to companies only. Buying as a private person? Write to sales@emotres.com.',
@@ -136,8 +140,11 @@ const t = {
     blockedHelp: 'Pošljite nam zahtevek za ponudbo in odgovorili vam bomo s celotno ceno, vključno z dostavo.',
     quoteInstead: 'Zahtevajte ponudbo',
     paymentHeading: 'Plačilo',
-    paymentNote: 'Na tej strani ne zaračunamo ničesar. Plačate z bančnim nakazilom po predračunu, ki vam ga pošljemo po e-pošti.',
-    paymentNoteCard: 'Na tej strani ne zaračunamo ničesar. Na naslednji strani lahko plačate s kartico na varni strani Revolut ali z bančnim nakazilom po predračunu.',
+    payTransfer: 'Bančno nakazilo',
+    payTransferNote: 'Po e-pošti vam pošljemo predračun z našimi bančnimi podatki. Račun izdamo po plačilu.',
+    payCard: 'Službena kartica',
+    payCardNote: 'Plačate na varni strani Revolut. Številke kartice nikoli ne vidimo.',
+    paymentNote: 'Na tej strani ne zaračunamo ničesar.',
     vatValid: 'Identifikacijska številka za DDV je potrjena',
     required: 'Izpolnite vsa polja, označena z *.',
     companiesOnly: 'Prodajamo samo podjetjem. Kupujete kot fizična oseba? Pišite na sales@emotres.com.',
@@ -206,8 +213,11 @@ const t = {
     blockedHelp: '请改为提交询价，我们会回复含运费的完整价格。',
     quoteInstead: '改为提交询价',
     paymentHeading: '付款',
-    paymentNote: '本页面不收取款项。请按我们通过邮件发送的形式发票进行银行转账。',
-    paymentNoteCard: '本页面不收取款项。下一页您可以在 Revolut 的安全页面上用银行卡付款，或按形式发票进行银行转账。',
+    payTransfer: '银行转账',
+    payTransferNote: '我们将附有银行账户信息的形式发票发送至您的邮箱，付款后开具正式发票。',
+    payCard: '公司银行卡',
+    payCardNote: '您在 Revolut 的安全页面上付款，我们不会看到您的卡号。',
+    paymentNote: '本页面不收取款项。',
     vatValid: '增值税号已核验',
     required: '请填写所有带 * 的栏目。',
     companiesOnly: '我们仅面向企业销售。如以个人身份购买，请发邮件至 sales@emotres.com。',
@@ -298,6 +308,7 @@ export default function CheckoutView({ locale = 'en' }: { locale?: Locale }) {
   const [placeError, setPlaceError] = useState<string | null>(null);
   const [signInAvailable, setSignInAvailable] = useState(false);
   const [cardPayments, setCardPayments] = useState(false);
+  const [payBy, setPayBy] = useState<'transfer' | 'card'>('transfer');
 
   // One idempotency key per visit to this page: every retry of this cart
   // returns the first order instead of creating another one.
@@ -436,6 +447,15 @@ export default function CheckoutView({ locale = 'en' }: { locale?: Locale }) {
       });
       rememberOrder(created.reference, created.accessToken);
       clear();
+      if (payBy === 'card' && cardPayments) {
+        // Refused while a person still has to confirm the order. The order page
+        // says so, and offers the card again once it can be used.
+        const page = await startCardPayment(created.reference, created.accessToken).catch(() => null);
+        if (page) {
+          window.location.assign(page);
+          return;
+        }
+      }
       // A new document, not router.push: see openedWithOrderKey in lib/gtag.ts.
       window.location.assign(
         `${prefix}/order/?ref=${encodeURIComponent(created.reference)}&token=${encodeURIComponent(created.accessToken)}`,
@@ -586,9 +606,22 @@ export default function CheckoutView({ locale = 'en' }: { locale?: Locale }) {
 
         <section className="rounded-xl border border-surface-tertiary bg-surface-secondary p-6">
           <h2 className="text-lg font-extrabold text-text-primary mb-2">{s.paymentHeading}</h2>
-          <p className="text-sm text-text-secondary">
-            {cardPayments ? s.paymentNoteCard : s.paymentNote}
-          </p>
+          <div role="radiogroup" aria-label={s.paymentHeading} className="space-y-3 mb-3">
+            {([
+              ['transfer', s.payTransfer, s.payTransferNote],
+              // The card is offered once the service can take one.
+              ...(cardPayments ? [['card', s.payCard, s.payCardNote]] : []),
+            ] as ['transfer' | 'card', string, string][]).map(([id, title, note]) => (
+              <label key={id} className="flex items-start gap-3 rounded-lg border border-surface-tertiary bg-surface-primary p-3 cursor-pointer has-[:checked]:border-brand">
+                <input type="radio" name="pay-by" className="mt-1" checked={payBy === id} onChange={() => setPayBy(id)} />
+                <span>
+                  <span className="block text-sm font-semibold text-text-primary">{title}</span>
+                  <span className="block text-sm text-text-secondary">{note}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+          <p className="text-sm text-text-secondary">{s.paymentNote}</p>
         </section>
 
       </div>

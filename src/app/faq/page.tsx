@@ -15,7 +15,7 @@ export const metadata: Metadata = {
 const faqs = [
   {
     question: "How can I make a payment?",
-    answer: "By bank transfer. We send you a proforma invoice with our bank details, you pay it, and the tax invoice follows after payment. For the motors in our shop, use the button on the motor page to ask for the proforma invoice.",
+    answer: "By bank transfer. We send you a proforma invoice with our bank details, you pay it, and the tax invoice follows after payment. You order the motors in our shop online and choose the payment at checkout.",
   },
   {
     question: "How do you handle shipment?",

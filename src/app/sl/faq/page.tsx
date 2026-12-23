@@ -15,7 +15,7 @@ export const metadata: Metadata = {
 const faqs = [
   {
     question: "Kako lahko izvedem plačilo?",
-    answer: "Z bančnim nakazilom. Pošljemo vam predračun z našimi bančnimi podatki, vi ga plačate, račun pa izdamo po plačilu. Za motorje v naši trgovini predračun zahtevate z gumbom na strani motorja.",
+    answer: "Z bančnim nakazilom. Pošljemo vam predračun z našimi bančnimi podatki, vi ga plačate, račun pa izdamo po plačilu. Motorje v naši trgovini naročite prek spleta, način plačila pa izberete ob zaključku nakupa.",
   },
   {
     question: "Kako poteka dostava?",
