@@ -64,7 +64,7 @@ export const productsZh: Record<string, ProductZh> = {
       { label: '电压', value: '15–25 V（6S 锂聚合物电池）' },
       { label: '冷却方式', value: '风冷' },
       { label: '防护形式', value: '开放式结构' },
-      { label: '外形尺寸（直径×长度）', value: '40 × 47 mm' },
+      { label: '外形尺寸（直径×长度）', value: '40 × 49 mm' },
       { label: '重量', value: '0.125 kg' },
       { label: '绕组最高温度', value: '建议持续 150 °C · 绝缘等级 220 °C' },
       { label: '质保', value: '1 年' },
