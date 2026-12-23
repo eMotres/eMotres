@@ -49,6 +49,7 @@ const t = {
     withdraw: 'Click here to withdraw from the contract',
     withdrawn: 'You withdrew from this contract on',
     noticeTitle: 'We received a notice of withdrawal for this order',
+    noticeTitleCompany: 'We received a message to cancel this order',
     noticeBody: 'It came without your order link, so we check with you before we stop the order. If it was you, confirm it below. If it was not you, write to sales@emotres.com.',
     noticeReceived: 'Received on',
     thanksWithdrawn: 'This order has been withdrawn.',
@@ -114,6 +115,7 @@ const t = {
   "withdraw": "kliknite tukaj za odstop od pogodbe",
   "withdrawn": "Od te pogodbe ste odstopili dne",
   "noticeTitle": "Prejeli smo obvestilo o odstopu od pogodbe za to naročilo",
+  "noticeTitleCompany": "Prejeli smo sporočilo o preklicu tega naročila",
   "noticeBody": "Poslano je bilo brez vaše povezave do naročila, zato pred ustavitvijo naročila preverimo pri vas. Če ste ga poslali vi, ga spodaj potrdite. Če ga niste poslali vi, pišite na sales@emotres.com.",
   "noticeReceived": "Prejeto",
   "thanksWithdrawn": "Od tega naročila ste odstopili.",
@@ -179,6 +181,7 @@ const t = {
     withdraw: '点击此处撤销合同',
     withdrawn: '您已于以下时间撤销本合同：',
     noticeTitle: '我们收到了本订单的撤约通知',
+    noticeTitleCompany: '我们收到了取消本订单的通知',
     noticeBody: '该通知并非通过您的订单链接发送，因此在终止订单之前我们会与您核实。若是您本人发送，请在下方确认。若非您本人发送，请写信至 sales@emotres.com。',
     noticeReceived: '收到时间',
     thanksWithdrawn: '本订单已撤销。',
@@ -346,16 +349,15 @@ export default function OrderStatusView({ locale = 'en' }: { locale?: Locale }) 
   const received = order.status === 'awaiting_payment' && order.customer?.customerType === 'business' && !order.confirmedAt;
   const company = order.customer?.customerType === 'business';
   // A company's request to cancel does not end the contract by itself.
-  // Nor does a consumer's notice sent without the order link, until it is confirmed.
-  const notice = order.withdrawal !== null && order.withdrawal.statutory
-    && !order.withdrawal.byOrderLink && order.status !== 'withdrawn' && !declined;
+  // Nor does anything sent without the order link, until the buyer has confirmed it.
+  const notice = order.withdrawal !== null && !order.withdrawal.byOrderLink && order.status !== 'withdrawn' && !declined;
   const ended = (order.withdrawal !== null && order.withdrawal.statutory && !notice) || declined;
 
   return (
     <div className="space-y-6">
       {notice && (
         <div className="rounded-xl border border-amber-300 bg-amber-50 p-5">
-          <p className="font-bold text-amber-900">{s.noticeTitle}</p>
+          <p className="font-bold text-amber-900">{company ? s.noticeTitleCompany : s.noticeTitle}</p>
           <p className="text-sm text-amber-900 mt-1">{s.noticeBody}</p>
           <p className="text-sm text-amber-900 mt-1">
             {s.noticeReceived}: {order.withdrawal!.submittedAt.replace('T', ' ').slice(0, 19)} UTC

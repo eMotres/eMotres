@@ -1351,10 +1351,22 @@ def _end_held(conn: sqlite3.Connection, row: sqlite3.Row, why: str, reason: str 
     return bool(changed)
 
 
-def decide_order(reference: str, key: str, accept: bool, reason: str = "") -> str | None:
+def notices(reference: str) -> list[dict]:
+    """Withdrawals of this order that came without the order link, oldest first."""
+    with connect() as conn:
+        return [dict(r) for r in conn.execute(
+            "SELECT w.id, w.name, w.email, w.note, w.submitted_at FROM withdrawals w"
+            " JOIN orders o ON o.id = w.order_id"
+            " WHERE o.reference = ? AND w.by_order_link = 0 ORDER BY w.id", (reference,))]
+
+
+def decide_order(reference: str, key: str, accept: bool, reason: str = "",
+                 seen: str = "") -> str | None:
     """Confirm or decline a held order. Returns its status; None = not found.
 
-    Only the first decision counts, so a second click changes nothing."""
+    Only the first decision counts, so a second click changes nothing. `seen` is
+    the last notice of withdrawal the page showed: with a newer one the order is
+    not confirmed, and the page comes back with the notice on it."""
     row = staff_order(reference, key)
     if row is None:
         return None
@@ -1367,6 +1379,10 @@ def decide_order(reference: str, key: str, accept: bool, reason: str = "") -> st
         if not accept:
             if waiting:     # only the first decision counts
                 _end_held(conn, row, "declined", reason)
+        elif str(conn.execute(
+                "SELECT COALESCE(MAX(id), '') FROM withdrawals"
+                " WHERE order_id = ? AND by_order_link = 0", (row["id"],)).fetchone()[0]) != seen:
+            log.info("order %s not confirmed: a notice of withdrawal was not seen", reference)
         elif conn.execute(
             "UPDATE orders SET status = 'awaiting_payment', held_payload = NULL,"
             " updated_at = ? WHERE id = ? AND status = 'awaiting_confirmation'",
@@ -1819,17 +1835,22 @@ def record_withdrawal(data: dict) -> dict:
             (row["id"], name, email, note or None, statement, 1 if statutory else 0, stamp,
              1 if by_link else 0),
         ).lastrowid)
+        # Without the order link we have a reference and an address, which other
+        # people may know. The declaration counts from now and the buyer has the
+        # receipt, but the order goes on until our staff have checked: in the
+        # ERP, or on our staff page while the ERP does not have the order yet.
+        #
         # A consumer's declaration ends the contract. A business only asks; the
         # order stands until somebody has answered (Terms, section 10). But an
         # order we have not confirmed yet can simply be taken back (section 5).
-        taken_back = not statutory and bool(conn.execute(
-            "UPDATE orders SET status = 'cancelled', held_payload = NULL, updated_at = ?"
-            f" WHERE id = ? AND {UNCONFIRMED}", (stamp, row["id"])).rowcount)
-        # Without the order link we have a reference and an address, which other
-        # people may know. The declaration counts from now and the buyer has the
-        # receipt; the order itself is ended by our staff, in the ERP. An order
-        # the ERP has not seen has nobody there to end it, so it ends here.
-        if statutory and (by_link or row["status"] == "awaiting_confirmation"):
+        unconfirmed = not statutory and conn.execute(
+            f"SELECT 1 FROM orders WHERE id = ? AND {UNCONFIRMED}", (row["id"],)).fetchone()
+        taken_back = bool(unconfirmed) and by_link
+        if taken_back:
+            conn.execute(
+                "UPDATE orders SET status = 'cancelled', held_payload = NULL, updated_at = ?"
+                " WHERE id = ?", (stamp, row["id"]))
+        if statutory and by_link:
             conn.execute(
                 "UPDATE orders SET status = 'withdrawn', updated_at = ? WHERE id = ?",
                 (stamp, row["id"]),
@@ -1850,6 +1871,9 @@ def record_withdrawal(data: dict) -> dict:
         if conn.execute("SELECT 1 FROM outbox WHERE order_id = ? AND kind = 'order.created'",
                         (row["id"],)).fetchone():
             enqueue(conn, row["id"], "order.withdrawn", payload, part=part)
+        elif row["status"] == "awaiting_confirmation" and not by_link:
+            enqueue(conn, row["id"], "request.staff", {"reference": reference}, part=part)
+        payload["toCheck"] = bool(unconfirmed) and not by_link
         enqueue(conn, row["id"], "withdrawal.receipt",
                 {**payload, "token": row["access_token"]}, part=part)
         # Whoever filled in the form, the buyer hears about it.
@@ -2075,7 +2099,8 @@ def send_staff_mail(payload: dict) -> str | None:
             f"?key={row['staff_key']}")
     try:
         mailer.send(STAFF_MAIL, *documents.staff_email(
-            get_order(row["reference"], row["access_token"]), link), bcc=False)
+            get_order(row["reference"], row["access_token"]), link,
+            notices(row["reference"])), bcc=False)
     except mailer.MailError as exc:
         return f"mail: {exc}"
     return None
@@ -2521,7 +2546,8 @@ class ShopHandler(BaseHTTPRequestHandler):
             self._send(404, {"error": "not found"})
             return
         self._send_html(200, documents.staff_page(
-            get_order(reference, row["access_token"]), key, in_erp=ERP_DOCUMENTS))
+            get_order(reference, row["access_token"]), key, in_erp=ERP_DOCUMENTS,
+            notices=notices(reference)))
 
     # -- routes -----------------------------------------------------------
     def do_OPTIONS(self) -> None:  # noqa: N802
@@ -2636,7 +2662,7 @@ class ShopHandler(BaseHTTPRequestHandler):
                 key = form.get("key", "")
                 if form.get("decision") in ("confirm", "decline"):
                     decide_order(reference, key, form["decision"] == "confirm",
-                                 _text(form.get("reason"), 1000))
+                                 _text(form.get("reason"), 1000), form.get("seen", ""))
                     run_outbox_once()
                 self._staff_page(reference, key)
                 return

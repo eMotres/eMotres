@@ -223,6 +223,12 @@ T = {
         "back_subject": "You have taken back your order request",
         "back_greeting": "You have taken back your order request.",
         "back_body": "We had not confirmed it yet, so no contract has been concluded and nothing is due.",
+        "back_check": (
+            "We have not confirmed this order yet, so you can still take it back. This message "
+            "came without your order link, so we first check that it is from you. If it is, "
+            "confirm it by e-mail to sales@emotres.com; the time below counts. If it is not, "
+            "please tell us there too: until then we leave the order open."
+        ),
         "confirm_view": "View your order",
         "confirm_proforma": "Proforma invoice",
         "capital": "Share capital",
@@ -350,6 +356,12 @@ T = {
         "back_subject": "Umaknili ste povpraševanje za naročilo",
         "back_greeting": "Umaknili ste povpraševanje za naročilo.",
         "back_body": "Naročila še nismo potrdili, zato pogodba ni sklenjena in plačati vam ni treba ničesar.",
+        "back_check": (
+            "Tega naročila še nismo potrdili, zato ga lahko še umaknete. Sporočilo je bilo "
+            "poslano brez vaše povezave do naročila, zato najprej preverimo, ali ste ga poslali "
+            "vi. Če ste ga, to potrdite po e-pošti na sales@emotres.com; velja spodaj navedeni "
+            "čas. Če ga niste, nam to prav tako sporočite: do takrat ostane naročilo odprto."
+        ),
         "confirm_view": "Oglejte si naročilo",
         "confirm_proforma": "Predračun",
         "confirm_card": "Plačajte s kartico ali z bančnim nakazilom",
@@ -458,6 +470,11 @@ T = {
         "back_subject": "您已撤回订购申请",
         "back_greeting": "您已撤回订购申请。",
         "back_body": "我们尚未确认该订单，因此合同未成立，您无需支付任何款项。",
+        "back_check": (
+            "我们尚未确认此订单，您仍可撤回。该消息并非通过您的订单链接发送，因此我们先核实是否由您本人发送。"
+            "如确由您发送，请发送邮件至 sales@emotres.com 确认，以下列时间为准；如非您发送，也请邮件告知。"
+            "在此之前，订单保持有效。"
+        ),
         "confirm_view": "查看您的订单",
         "confirm_proforma": "形式发票",
         "capital": "注册资本",
@@ -735,6 +752,8 @@ def withdrawal_receipt(
     subject = t["wd_subject"] if statutory else t["wd_business_subject"]
     if withdrawal.get("takenBack"):
         paragraphs, greeting, subject = [t["back_body"]], t["back_greeting"], t["back_subject"]
+    elif withdrawal.get("toCheck"):
+        paragraphs = [t["back_check"]]
 
     text = "\n".join(
         [
@@ -1020,11 +1039,24 @@ def _staff_facts(order: dict) -> list[tuple[str, str]]:
     ]
 
 
-def staff_email(order: dict, link: str) -> tuple[str, str, str]:
-    facts = _staff_facts(order)
+def _staff_notices(notices) -> list[tuple[str, str]]:
+    return [(f"Taken back? Notice of {n['submitted_at'].replace('T', ' ')[:16]} UTC",
+             f"{n['name']}, {n['email']}" + (f": {n['note']}" if n["note"] else ""))
+            for n in notices]
+
+
+NOTICE_ADVICE = (
+    "Somebody has sent a notice that takes this order back, without the buyer's order link."
+    " Ask the buyer at the contact above before you decide. If it was the buyer, the order is"
+    " taken back: decline it and say so in the reason. If it was not, you can confirm the order.")
+
+
+def staff_email(order: dict, link: str, notices=()) -> tuple[str, str, str]:
+    facts = _staff_facts(order) + _staff_notices(notices)
+    advice = [NOTICE_ADVICE, ""] if notices else []
     text = "\n".join([
         "An order waits for your decision. The buyer has not been asked to pay.", "",
-        *[f"{k}: {v}" for k, v in facts], "",
+        *[f"{k}: {v}" for k, v in facts], "", *advice,
         f"Confirm or decline: {link}",
         "Do not forward this mail: whoever has the link can decide.",
     ])
@@ -1035,15 +1067,17 @@ def staff_email(order: dict, link: str) -> tuple[str, str, str]:
 <body style="font:14px/1.6 -apple-system,'Segoe UI',system-ui,sans-serif;color:#111">
 <p><strong>An order waits for your decision.</strong> The buyer has not been asked to pay.</p>
 <table>{rows}</table>
+{"".join(f"<p><strong>{_esc(a)}</strong></p>" for a in advice if a)}
 <p><a href="{_esc(link)}">Confirm or decline</a></p>
 <p style="color:#666">Do not forward this mail: whoever has the link can decide.</p>
 </body></html>"""
     company = (order.get("customer") or {}).get("company", "")
-    subject = " ".join(f"Order {order.get('reference')} waits for confirmation: {company}".split())
+    what = "notice that takes it back" if notices else "waits for confirmation"
+    subject = " ".join(f"Order {order.get('reference')} {what}: {company}".split())
     return subject, text, html_body
 
 
-def staff_page(order: dict, key: str, in_erp: bool = False) -> str:
+def staff_page(order: dict, key: str, in_erp: bool = False, notices=()) -> str:
     """The page behind that link. Opening it decides nothing; the buttons do.
 
     `in_erp`: the proforma is issued in the ERP, by a second person's click."""
@@ -1051,10 +1085,12 @@ def staff_page(order: dict, key: str, in_erp: bool = False) -> str:
     then = ("Now issue the proforma invoice on the ERP's Shop orders screen. The buyer gets it"
             " with our confirmation. Without it the order lapses five working days after it was"
             " placed." if in_erp else "The proforma invoice goes out by e-mail.")
-    rows = "".join(f"<tr><th>{_esc(k)}</th><td>{_esc(v)}</td></tr>" for k, v in _staff_facts(order))
+    rows = "".join(f"<tr><th>{_esc(k)}</th><td>{_esc(v)}</td></tr>" for k, v in _staff_facts(order) + _staff_notices(notices))
     if order.get("status") == "awaiting_confirmation":
-        action = f"""<form method="post">
+        warning = f"<p class='notice'>{_esc(NOTICE_ADVICE)}</p>" if notices else ""
+        action = f"""{warning}<form method="post">
 <input type="hidden" name="key" value="{_esc(key)}">
+<input type="hidden" name="seen" value="{notices[-1]['id'] if notices else ''}">
 <p><button name="decision" value="confirm">{yes}</button></p>
 <hr><p><label>Reason, sent to the buyer (optional)<br>
 <textarea name="reason" rows="3" cols="60" maxlength="1000"></textarea></label></p>
@@ -1072,5 +1108,5 @@ def staff_page(order: dict, key: str, in_erp: bool = False) -> str:
 <style>body{{font:15px/1.5 "Segoe UI",system-ui,sans-serif;max-width:760px;margin:2rem auto;padding:0 1rem;color:#111}}
 th{{text-align:left;vertical-align:top;padding:.3rem 1rem .3rem 0;white-space:nowrap}}td{{padding:.3rem 0}}
 button{{font:inherit;font-weight:700;padding:.7rem 1.2rem;border:0;border-radius:8px;background:#1d4ed8;color:#fff;cursor:pointer}}
-.no{{background:#b91c1c}}textarea{{font:inherit;max-width:100%}}</style>
+.no{{background:#b91c1c}}.notice{{background:#fef3c7;border:1px solid #d97706;border-radius:8px;padding:.8rem 1rem}}textarea{{font:inherit;max-width:100%}}</style>
 <h1>Order {_esc(order.get('reference'))}</h1><table>{rows}</table>{action}</html>"""

@@ -1588,6 +1588,73 @@ class CompaniesOnly(unittest.TestCase):
         self.assertEqual(svc.decide_order(ref, self.key(ref), True), "cancelled")
         self.assertNotIn("order.created", self.events(ref))
 
+    def test_without_the_link_an_order_waiting_for_us_is_checked_first(self):
+        made, _ = self.buy(self.body("US"))
+        ref, key = made["reference"], self.key(made["reference"])
+        svc.record_withdrawal({"reference": ref, "name": "Some <b>body</b>",
+                               "email": CUSTOMER["email"], "confirm": True})
+        order = svc.get_order(ref, made["accessToken"])
+        self.assertEqual(order["status"], "awaiting_confirmation")
+        self.assertFalse(order["withdrawal"]["byOrderLink"])
+        # Sales hears of it, and a page opened before the notice confirms nothing.
+        self.assertEqual(self.events(ref).count("request.staff"), 2)
+        self.assertEqual(svc.decide_order(ref, key, True), "awaiting_confirmation")
+        self.assertNotIn("order.created", self.events(ref))
+        told = svc.notices(ref)
+        page = svc.documents.staff_page(order, key, notices=told)
+        _, text, html_body = svc.documents.staff_email(order, "https://x/?key=1", told)
+        for paper in (page, text, html_body):
+            self.assertIn("without the buyer", paper)
+        for paper in (page, html_body):
+            self.assertIn("Some &lt;b&gt;body", paper)
+        seen = svc.re.search(r'name="seen" value="(\d+)"', page).group(1)
+        self.assertEqual(svc.decide_order(ref, key, True, seen=seen), "awaiting_payment")
+
+    def test_the_link_takes_it_back_after_somebody_elses_notice(self):
+        made, _ = self.buy(self.body("US"))
+        ref = made["reference"]
+        body = {"reference": ref, "name": "B", "email": CUSTOMER["email"], "confirm": True}
+        svc.record_withdrawal(body)
+        svc.record_withdrawal({**body, "token": made["accessToken"]})
+        self.assertEqual(svc.get_order(ref, made["accessToken"])["status"], "cancelled")
+        self.assertNotIn("order.withdrawn", self.events(ref))
+
+    def test_without_the_link_an_order_the_erp_has_is_left_to_the_erp(self):
+        with unittest.mock.patch.object(svc, "ERP_DOCUMENTS", True):
+            made, order = self.buy(self.body())      # not held, not confirmed yet
+            self.assertEqual((order["status"], order["confirmedAt"]), ("awaiting_payment", None))
+            ref = made["reference"]
+            body = {"reference": ref, "name": "B", "email": CUSTOMER["email"], "confirm": True}
+            svc.record_withdrawal(body)
+            order = svc.get_order(ref, made["accessToken"])
+            self.assertEqual(order["status"], "awaiting_payment")
+            self.assertEqual(self.events(ref).count("order.withdrawn"), 1)
+            self.assertNotIn("request.staff", self.events(ref))
+            with svc.connect() as conn:
+                sent = json.loads(conn.execute(
+                    "SELECT payload FROM outbox JOIN orders o ON o.id = order_id WHERE"
+                    " reference = ? AND kind = 'withdrawal.receipt'", (ref,)).fetchone()[0])
+            _, text, _ = svc.documents.withdrawal_receipt(order, sent)
+            self.assertIn("without your order link", text)
+            self.assertNotIn("does not end the contract", text)
+            svc.record_withdrawal({**body, "token": made["accessToken"]})
+            self.assertEqual(svc.get_order(ref, made["accessToken"])["status"], "cancelled")
+
+    def test_a_consumers_notice_on_an_order_waiting_for_us_goes_to_sales(self):
+        made, _ = self.buy(self.body("US"))
+        ref = made["reference"]
+        with svc.connect() as conn:
+            conn.execute("UPDATE orders SET customer = json_set(customer, '$.customerType',"
+                         " 'consumer') WHERE reference = ?", (ref,))
+        body = {"reference": ref, "name": "B", "email": CUSTOMER["email"], "confirm": True}
+        svc.record_withdrawal(body)
+        self.assertEqual(svc.get_order(ref, made["accessToken"])["status"],
+                         "awaiting_confirmation")
+        self.assertEqual(self.events(ref).count("request.staff"), 2)
+        svc.record_withdrawal({**body, "token": made["accessToken"]})
+        self.assertEqual(svc.get_order(ref, made["accessToken"])["status"], "withdrawn")
+        self.assertEqual(svc.decide_order(ref, self.key(ref), True), "withdrawn")
+
     def test_only_the_countries_on_the_checkout_list(self):
         self.assertIn("country-not-served", self.ask(self.body("CN"))["blockers"])
 
@@ -1942,6 +2009,8 @@ class EveryLanguageOfThePaperwork(unittest.TestCase):
             "lapsed": "\n".join(d.request_email(order, lang, "tok", kind="lapsed")),
             "taken back": "\n".join(d.withdrawal_receipt(
                 order, {**wd, "statutory": False, "takenBack": True}, lang)),
+            "to check": "\n".join(d.withdrawal_receipt(
+                order, {**wd, "statutory": False, "toCheck": True}, lang)),
             "declined": "\n".join(d.request_email(order, lang, "tok", kind="declined", reason="x")),
         }
 
