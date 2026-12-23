@@ -201,8 +201,8 @@ T = {
         "confirm_subject": "Your eMotres order {ref}",
         "confirm_greeting": "Thank you. We confirm your order.",
         "confirm_body": (
-            "Nothing has been charged. Please pay by the day stated in the proforma "
-            "invoice; the bank details are there."
+            "Nothing has been charged. Please pay within {days} days of this e-mail; "
+            "the bank details are in the proforma invoice."
         ),
         "terms_note": "Our Terms & Conditions, version {version}, apply to your order. A copy follows; please keep this e-mail.",
         "reg_company": "Company registration No.",
@@ -324,8 +324,8 @@ T = {
         "confirm_subject": "Vaše naročilo eMotres {ref}",
         "confirm_greeting": "Hvala. Vaše naročilo potrjujemo.",
         "confirm_body": (
-            "Zaračunali vam nismo še ničesar. Prosimo, plačajte do dne, navedenega na "
-            "predračunu; tam so tudi podatki za nakazilo."
+            "Zaračunali vam nismo še ničesar. Prosimo, plačajte v {days} dneh po prejemu "
+            "tega sporočila; podatki za nakazilo so na predračunu."
         ),
         "terms_note": "Za vaše naročilo veljajo naši splošni pogoji, različica {version}. Izvod je spodaj; to sporočilo shranite.",
         "reg_company": "Matična številka podjetja",
@@ -431,7 +431,7 @@ T = {
         ),
         "confirm_subject": "您的 eMotres 订单 {ref}",
         "confirm_greeting": "谢谢，我们确认您的订单。",
-        "confirm_body": "我们尚未收取任何款项。请在形式发票注明的日期前付款，银行信息见形式发票。",
+        "confirm_body": "我们尚未收取任何款项。请在收到本邮件后 {days} 天内付款，银行信息见形式发票。",
         "terms_note": "您的订单适用我们的条款与条件（版本 {version}）。副本附后，请保存此邮件。",
         "reg_company": "公司注册号",
         "req_subject": "已收到您的订购申请 {ref}",
@@ -896,7 +896,7 @@ def confirmation_email(
         [
             t["confirm_greeting"],
             "",
-            t["confirm_body"],
+            t["confirm_body"].format(days=PROFORMA_VALID_DAYS),
             "",
             f"{t['reference']}: {ref}",
             *lines,
@@ -914,7 +914,7 @@ def confirmation_email(
     html_body = f"""<!DOCTYPE html><html><meta charset="utf-8">
 <body style="font:14px/1.6 -apple-system,'Segoe UI',system-ui,sans-serif;color:#111">
 <p><strong>{_esc(t['confirm_greeting'])}</strong></p>
-<p>{_esc(t['confirm_body'])}</p>
+<p>{_esc(t['confirm_body'].format(days=PROFORMA_VALID_DAYS))}</p>
 <p>{_esc(t['reference'])}: <strong>{_esc(ref)}</strong></p>
 <table style="border-collapse:collapse">{body_rows}</table>
 <p><strong>{_esc(t['total'])}: {_eur(order.get('grossCents', 0), lang)}</strong></p>
