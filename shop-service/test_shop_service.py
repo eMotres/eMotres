@@ -1557,6 +1557,47 @@ class PapersFromTheErp(unittest.TestCase):
         self.assertIn("Please do not pay yet", self.sent[0][1])
         self.assertIsNone(order["confirmedAt"])
 
+    def test_the_answer_of_the_live_erp_is_understood(self):
+        """The shape of the ERP's own sample of 2026-12-23, invented data."""
+        made, order = self.ordered()
+        self.sent.clear()
+        ref, cents = made["reference"], order["grossCents"]
+        stamp = "2026-12-23T07:01:19.100000+00:00"
+        proforma = {"id": 6273, "number": "PI-SI-2026-0013", "issuedAt": stamp,
+                    "validUntil": "2027-01-22", "grossCents": cents, "currency": "EUR",
+                    "paidAt": None}
+
+        def paper(pid, number, kind, gross):
+            return {"id": pid, "number": number, "kind": kind, "issuedAt": stamp,
+                    "grossCents": gross, "currency": "EUR", "cancelled": False}
+
+        answer = [{"reference": ref, "proforma": proforma, "invoices": []}]
+        fetched = []
+
+        def erp(method, path, payload=None, raw_pdf=False):
+            if raw_pdf:
+                fetched.append(path)
+                return b"%PDF"
+            return answer if path.startswith("/order-documents?") else {}
+
+        with unittest.mock.patch.object(svc, "erp_call", erp):
+            svc.poll_documents_once()
+            self.sweep()
+            self.assertTrue(svc.get_order(ref, made["accessToken"])["confirmedAt"])
+            answer[0]["proforma"] = {**proforma, "paidAt": "2026-12-23T07:01:18.943348+00:00"}
+            answer[0]["invoices"] = [
+                paper(6274, "INV-SI-2026-0010", "commercial", 13664),
+                paper(6275, "INV-SI-2026-0011", "commercial", 12200),
+                paper(6276, "CN-SI-2026-0001", "credit_note", -13664)]
+            for _ in range(2):
+                svc.poll_documents_once()
+                self.sweep()
+        self.assertEqual(svc.get_order(ref, made["accessToken"])["status"], "paid")
+        self.assertEqual(sorted(fetched), [f"/documents/{n}/pdf" for n in range(6273, 6277)])
+        self.assertEqual([pdf[0] for _, _, pdf in self.sent if pdf], [
+            "PI-SI-2026-0013.pdf", "INV-SI-2026-0010.pdf", "INV-SI-2026-0011.pdf",
+            "CN-SI-2026-0001.pdf"])
+
     def test_the_first_proforma_brings_confirmation_terms_and_pdf_once(self):
         made, order = self.ordered()
         self.sent.clear()
