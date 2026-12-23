@@ -163,7 +163,7 @@ export const products: Product[] = [
     price: '€100',
     priceBadge: 'Pre-production sample',
     priceNote: 'Hand-built and individually bench-tested.',
-    keyClaim: '8.1 kW/kg continuous shaft power (1,014 W for 30 min, independent test) — about 3× the continuous power of a standard 3115-class motor (e.g. T-Motor V3115 or Hobbywing).',
+    keyClaim: '8.1 kW/kg shaft power in a 30-minute independent test (1,014 W, winding at 201 °C). Continuous: 770 W, about 2.5× a standard 3115-class motor (e.g. T-Motor V3115 or Hobbywing).',
     inStock: false, // → set true + add stripePaymentLink to sell CIANO14 directly (see src/lib/store.ts)
     // €100 NET, excluding VAT — the shop adds VAT on top (owner, 2026-12-21:
     // the price pair is 40_12 €100 / 40_20 €150).
@@ -194,15 +194,15 @@ export const products: Product[] = [
       { label: 'Protection', value: 'Open frame' },
       { label: 'Dimensions (D×L)', value: '40 × 49 mm' },
       { label: 'Weight', value: '0.125 kg' },
-      { label: 'Max winding temperature', value: '150 °C recommended continuous · insulation class 220 °C' },
+      { label: 'Max winding temperature', value: '150 °C recommended continuous · insulation class 200 °C' },
       { label: 'Warranty', value: '1 year' },
     ],
     performanceSpecs: {
       powerKind: 'input',
-      note: 'Power, current and efficiency in this table are from the BLDC-ESC bench sweep; power is electrical input (DC current × bus voltage), shaft power = torque × speed. Independent measurement (FOURnamics, nCTRL ESC, 24.6 V / 55 A): 1,014 W continuous shaft power held for 30 minutes — 8.11 kW/kg.',
+      note: 'Power, current and efficiency in this table are from the BLDC-ESC bench sweep; power is electrical input (DC current × bus voltage), shaft power = torque × speed. Independent measurement (FOURnamics, nCTRL ESC, 24.6 V / 55 A): 1,014 W shaft power in a 30-minute test — 8.11 kW/kg. The winding reached 201 °C in that test, the limit of its insulation, so this is a test result and not the continuous rating.',
       continuous: {
         power: '1,038 W',
-        shaftPower: '≈767 W',
+        shaftPower: '≈770 W',
         torque: '0.56 Nm',
         speed: '13,081 rpm',
         current: '44 A',
@@ -211,11 +211,11 @@ export const products: Product[] = [
       },
       peak: {
         power: '1,402 W',
-        shaftPower: '≈1,065 W',
+        shaftPower: '≈1,059 W',
         torque: '0.70 Nm',
         speed: '14,524 rpm',
         current: '62 A',
-        efficiency: '76.9%',
+        efficiency: '75.5%',
         thrust: '4,304 g',
       },
     },
@@ -355,7 +355,7 @@ export const products: Product[] = [
       { label: 'Protection', value: 'Open frame' },
       { label: 'Dimensions (D×L)', value: '40 × 57 mm' },
       { label: 'Weight', value: '0.18 kg' },
-      { label: 'Max winding temperature', value: '150 °C recommended continuous · insulation class 220 °C' },
+      { label: 'Max winding temperature', value: '150 °C recommended continuous · insulation class 200 °C' },
       { label: 'Warranty', value: '1 year' },
     ],
     // Simulation values from the application (die "CIANO14 40 new", configuration L20, coupled EM-thermal points of

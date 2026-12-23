@@ -95,7 +95,7 @@ const cianoMotors: {
     protection: 'Open frame',
     price: '€100',
     priceTag: 'sample',
-    highlight: '≈3× the continuous power of a 3115-class motor',
+    highlight: '≈2.5× the continuous power of a 3115-class motor',
     imageUrl: '/ciano14-40-12-v2.png',
   },
   {
@@ -179,8 +179,8 @@ export default function Home() {
                   <path d="M13 2L3 14h7l-1 8 10-12h-7l1-8z" />
                 </svg>
                 <p className="text-sm sm:text-base font-bold text-text-primary leading-snug">
-                  CIANO14: <span className="text-brand">8.1 kW/kg</span> continuous shaft power (1,014 W for 30 min,
-                  independent test) — about <span className="text-brand">3× the continuous power</span> of a standard
+                  CIANO14: <span className="text-brand">8.1 kW/kg</span> shaft power in a 30-minute independent test
+                  (1,014 W, winding at 201 °C). Continuous: 770 W, about <span className="text-brand">2.5×</span> a standard
                   3115-class motor (e.g. T-Motor V3115 or Hobbywing).
                 </p>
               </div>
