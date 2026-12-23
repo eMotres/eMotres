@@ -12,6 +12,8 @@ a customer being charged the wrong amount.
 import json
 import os
 import tempfile
+import threading
+import time
 import unittest
 import unittest.mock
 from pathlib import Path
@@ -1556,6 +1558,31 @@ class PapersFromTheErp(unittest.TestCase):
         self.assertEqual(self.events(made["reference"]), ["order.created", "request.received"])
         self.assertIn("Please do not pay yet", self.sent[0][1])
         self.assertIsNone(order["confirmedAt"])
+
+    def test_two_sweeps_at_once_send_one_mail(self):
+        """2026-12-23: the request and the background sweep each sent the same mail."""
+        self.buy(self.body())
+        with svc.connect() as conn:
+            conn.execute("UPDATE outbox SET done_at = NULL, next_try_at = 0"
+                         " WHERE id = (SELECT MAX(id) FROM outbox)")
+        pushed, start = [], threading.Barrier(4)
+
+        def slow(row):
+            pushed.append(row["id"])
+            time.sleep(0.2)
+
+        def sweep():
+            start.wait()
+            svc.run_outbox_once()
+
+        with unittest.mock.patch.object(svc, "push_event", slow):
+            threads = [threading.Thread(target=sweep) for _ in range(4)]
+            for thread in threads:
+                thread.start()
+            for thread in threads:
+                thread.join()
+        self.assertTrue(pushed)
+        self.assertEqual(len(pushed), len(set(pushed)))
 
     def test_the_answer_of_the_live_erp_is_understood(self):
         """The shape of the ERP's own sample of 2026-12-23, invented data."""

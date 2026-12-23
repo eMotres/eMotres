@@ -2291,46 +2291,66 @@ def shipment_loop(stop: threading.Event) -> None:
             log.exception("document poll failed")
 
 
+_in_flight: set[int] = set()
+_in_flight_lock = threading.Lock()
+
+
 def run_outbox_once() -> int:
-    """Push every event that is due. Returns how many succeeded."""
+    """Push every event that is due. Returns how many succeeded.
+
+    The background sweep and the request that queued an event may both be here
+    at once. Each event is claimed first, so that one mail never goes out twice."""
     sent = 0
     with connect() as conn:
         due = conn.execute(
-            "SELECT * FROM outbox WHERE done_at IS NULL AND next_try_at <= ?"
+            "SELECT id FROM outbox WHERE done_at IS NULL AND next_try_at <= ?"
             " AND attempts < ? ORDER BY id LIMIT 50",
             (time.time(), OUTBOX_MAX_ATTEMPTS),
         ).fetchall()
-        for row in due:
-            error = push_event(row)
-            if error is None:
-                conn.execute(
-                    "UPDATE outbox SET done_at = ?, last_error = NULL WHERE id = ?",
-                    (now_iso(), row["id"]),
-                )
-                if row["kind"] == "order.confirmation" and mailer.configured():
-                    conn.execute(
-                        "UPDATE orders SET confirmed_at = ? WHERE id = ? AND confirmed_at IS NULL"
-                        " AND status = 'awaiting_payment'", (now_iso(), row["order_id"]))
-                sent += 1
-            else:
-                attempts = row["attempts"] + 1
-                if isinstance(error, GiveUp):
-                    attempts = OUTBOX_MAX_ATTEMPTS
-                    log.error("outbox %s refused for good, a person has to look: %s",
-                              row["event_key"], error)
-                # Exponential backoff, capped at an hour.
-                delay = min(3600, 10 * (2 ** min(attempts, 8)))
-                conn.execute(
-                    "UPDATE outbox SET attempts = ?, next_try_at = ?, last_error = ?"
-                    " WHERE id = ?",
-                    (attempts, time.time() + delay, error[:500], row["id"]),
-                )
-                log.warning(
-                    "outbox %s attempt %d failed, retrying in %ds: %s",
-                    row["event_key"], attempts, delay, error,
-                )
-            conn.commit()   # a slow next event must not hold this one back
+        for (event_id,) in due:
+            with _in_flight_lock:
+                if event_id in _in_flight:
+                    continue
+                _in_flight.add(event_id)
+            try:
+                # The other thread may have dealt with it since the list was read.
+                row = conn.execute(
+                    "SELECT * FROM outbox WHERE id = ? AND done_at IS NULL"
+                    " AND next_try_at <= ? AND attempts < ?",
+                    (event_id, time.time(), OUTBOX_MAX_ATTEMPTS)).fetchone()
+                if row is not None:
+                    sent += _push_and_record(conn, row)
+                conn.commit()   # a slow next event must not hold this one back
+            finally:
+                with _in_flight_lock:
+                    _in_flight.discard(event_id)
     return sent
+
+
+def _push_and_record(conn: sqlite3.Connection, row: sqlite3.Row) -> int:
+    """Push one claimed event and write down how it went. 1 when it succeeded."""
+    error = push_event(row)
+    if error is None:
+        conn.execute("UPDATE outbox SET done_at = ?, last_error = NULL WHERE id = ?",
+                     (now_iso(), row["id"]))
+        if row["kind"] == "order.confirmation" and mailer.configured():
+            conn.execute(
+                "UPDATE orders SET confirmed_at = ? WHERE id = ? AND confirmed_at IS NULL"
+                " AND status = 'awaiting_payment'", (now_iso(), row["order_id"]))
+        return 1
+    attempts = row["attempts"] + 1
+    if isinstance(error, GiveUp):
+        attempts = OUTBOX_MAX_ATTEMPTS
+        log.error("outbox %s refused for good, a person has to look: %s",
+                  row["event_key"], error)
+    # Exponential backoff, capped at an hour.
+    delay = min(3600, 10 * (2 ** min(attempts, 8)))
+    conn.execute(
+        "UPDATE outbox SET attempts = ?, next_try_at = ?, last_error = ? WHERE id = ?",
+        (attempts, time.time() + delay, error[:500], row["id"]))
+    log.warning("outbox %s attempt %d failed, retrying in %ds: %s",
+                row["event_key"], attempts, delay, error)
+    return 0
 
 
 def outbox_loop(stop: threading.Event) -> None:
