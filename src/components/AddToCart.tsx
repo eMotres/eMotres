@@ -20,7 +20,9 @@ const t = {
     quantity: 'Quantity',
     outOfStock: 'You can order online as soon as motors are in stock.',
     closed: 'Online ordering is not open yet.',
-    until: 'Until then, send us an enquiry.',
+    proforma: 'Request a proforma invoice',
+    until: 'You pay nothing until you have our proforma invoice.',
+    payment: 'Payment by bank transfer on our proforma invoice. The tax invoice follows after payment.',
   },
   sl: {
     add: 'Dodaj v košarico',
@@ -31,7 +33,9 @@ const t = {
     quantity: 'Količina',
     outOfStock: 'Spletno naročilo bo mogoče, ko bodo motorji na zalogi.',
     closed: 'Spletno naročanje še ni odprto.',
-    until: 'Do takrat nam pošljite povpraševanje.',
+    proforma: 'Zahtevajte predračun',
+    until: 'Dokler ne prejmete našega predračuna, ne plačate ničesar.',
+    payment: 'Plačilo z bančnim nakazilom po našem predračunu. Račun izdamo po plačilu.',
   },
   zh: {
     add: '加入购物车',
@@ -42,7 +46,9 @@ const t = {
     quantity: '数量',
     outOfStock: '有现货后即可在线订购。',
     closed: '在线订购尚未开放。',
-    until: '在此之前，请向我们发送询价。',
+    proforma: '索取形式发票',
+    until: '收到我方形式发票之前，无需付款。',
+    payment: '凭我方形式发票通过银行转账付款，付款后开具正式发票。',
   },
 } as const;
 
@@ -84,6 +90,7 @@ export default function AddToCart({
         <span className="text-sm text-text-secondary">{s.net}</span>
       </div>
       <p className="text-xs text-text-secondary mt-1">{s.companies}</p>
+      <p className="text-xs text-text-secondary mt-1">{s.payment}</p>
 
       {canOrder ? (
         <div className="flex items-center gap-3 mt-4 flex-wrap">
@@ -114,12 +121,20 @@ export default function AddToCart({
         </div>
       ) : (
         stock && (
-          <p className="text-sm font-semibold text-text-primary mt-4">
-            {stock.onHand !== null && stock.onHand < 1 ? s.outOfStock : s.closed}{' '}
-            <Link href={localePath('/get-a-quote/', locale)} className="text-brand hover:underline">
-              {s.until}
+          <div className="mt-4">
+            <p className="text-sm font-semibold text-text-primary">
+              {stock.onHand !== null && stock.onHand < 1 ? s.outOfStock : s.closed}
+            </p>
+            {/* A request, not an order: a person answers it and issues the
+                proforma, so it needs neither stock nor open ordering. */}
+            <Link
+              href={`${localePath('/get-a-quote/', locale)}?proforma=${encodeURIComponent(product.sku)}`}
+              className="mt-3 block text-center bg-brand text-white font-bold py-3 px-6 rounded-lg hover:bg-brand-dark transition-colors"
+            >
+              {s.proforma}
             </Link>
-          </p>
+            <p className="text-xs text-text-secondary mt-2">{s.until}</p>
+          </div>
         )
       )}
     </div>

@@ -6,7 +6,7 @@ export type { Locale } from './locales';
 export const ui = {
   en: {
     nav: {
-      shop: 'Motors',
+      shop: 'Shop',
       technology: 'Technology',
       services: 'Services',
       news: 'News',
@@ -38,7 +38,7 @@ export const ui = {
   },
   sl: {
   "nav": {
-    "shop": "Motorji",
+    "shop": "Trgovina",
     "technology": "Tehnologija",
     "services": "Storitve",
     "news": "Novice",

@@ -15,7 +15,7 @@ export const metadata: Metadata = {
 const faqs = [
   {
     question: "我如何付款？",
-    answer: "目前通过发票付款。直接通过我们在线商店购买的选项即将上线。",
+    answer: "通过银行转账付款。我们先发送附有银行账户信息的形式发票，您付款后，我们开具正式发票。",
   },
   {
     question: "你们如何处理发货？",
