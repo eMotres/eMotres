@@ -2372,7 +2372,9 @@ class ShopHandler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
     def log_message(self, fmt: str, *args) -> None:  # noqa: A003
-        log.info("%s %s", self.address_string(), fmt % args)
+        # An order link carries the key that opens the order: not for the log.
+        log.info("%s %s", self.address_string(),
+                 re.sub(r"([?&](?:token|key)=)[^&\s\"]+", r"\1...", fmt % args))
 
     # -- helpers ----------------------------------------------------------
     def _cors(self) -> None:

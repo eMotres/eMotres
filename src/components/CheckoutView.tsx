@@ -4,7 +4,6 @@ import { localePath } from '@/i18n/locales';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import type { Locale } from '@/i18n/dictionaries';
 import { useCart } from '@/lib/cart';
 import { rememberOrder } from '@/lib/orders';
@@ -289,7 +288,6 @@ const PURPOSES: Purpose[] = ['integration', 'resale', 'own-use'];
 export default function CheckoutView({ locale = 'en' }: { locale?: Locale }) {
   const s = t[locale];
   const prefix = localePath('', locale);
-  const router = useRouter();
   const { items, ready, clear } = useCart();
 
   const [form, setForm] = useState<FormState>(EMPTY);
@@ -438,7 +436,8 @@ export default function CheckoutView({ locale = 'en' }: { locale?: Locale }) {
       });
       rememberOrder(created.reference, created.accessToken);
       clear();
-      router.push(
+      // A new document, not router.push: see openedWithOrderKey in lib/gtag.ts.
+      window.location.assign(
         `${prefix}/order/?ref=${encodeURIComponent(created.reference)}&token=${encodeURIComponent(created.accessToken)}`,
       );
     } catch (err) {

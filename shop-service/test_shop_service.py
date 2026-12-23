@@ -1559,6 +1559,15 @@ class PapersFromTheErp(unittest.TestCase):
         self.assertIn("Please do not pay yet", self.sent[0][1])
         self.assertIsNone(order["confirmedAt"])
 
+    def test_the_log_never_holds_the_key_of_an_order(self):
+        handler = svc.ShopHandler.__new__(svc.ShopHandler)
+        handler.client_address = ("127.0.0.1", 1)
+        with self.assertLogs(svc.log, "INFO") as seen:
+            handler.log_message('"%s" %s', "GET /api/shop/orders/EM-1?token=s3cret&lang=en HTTP/1.1", 200)
+            handler.log_message('"%s" %s', "GET /api/shop/staff/orders/EM-1?key=s3cret HTTP/1.1", 200)
+        self.assertNotIn("s3cret", "".join(seen.output))
+        self.assertIn("token=...&lang=en HTTP/1.1", seen.output[0])
+
     def test_two_sweeps_at_once_send_one_mail(self):
         """2026-12-23: the request and the background sweep each sent the same mail."""
         self.buy(self.body())

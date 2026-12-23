@@ -4,6 +4,8 @@ import { Metadata } from 'next';
 import OrderStatusView from '@/components/OrderStatusView';
 
 export const metadata: Metadata = {
+  // The address can carry the key of an order; no other page gets to see it.
+  referrer: 'no-referrer',
   title: "Vaše naročilo",
   description: "Stanje vašega naročila.",
   alternates: {

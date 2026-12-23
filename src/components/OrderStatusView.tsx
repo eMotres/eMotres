@@ -509,14 +509,14 @@ export default function OrderStatusView({ locale = 'en' }: { locale?: Locale }) 
                 {s.cancelRequest} →
               </a>
             ) : (
-            <Link
+            <a
               href={`${localePath('', locale)}/withdraw/?ref=${encodeURIComponent(
                 order.reference,
               )}&token=${encodeURIComponent(tokenParam || tokenFor(order.reference) || '')}`}
               className="text-sm text-brand hover:underline"
             >
               {s.withdraw} →
-            </Link>
+            </a>
             )}
           </p>
         )}

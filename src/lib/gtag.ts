@@ -4,6 +4,7 @@
 // before a "yes": the script is not in the page, it is added by loadGoogle().
 
 import { readConsent, type Consent } from './consent';
+import { carriesOrderKey } from './orderKey';
 
 export const GA_ID = 'G-6BEVZ36QEB';
 export const GOOGLE_ADS_ID = 'AW-796970697';
@@ -30,8 +31,19 @@ export function loadedFor(consent: Consent): boolean {
   return loadedWith?.analytics === consent.analytics && loadedWith?.ads === consent.ads;
 }
 
+/**
+ * An order link carries the key that opens the order, and Google's tag reports
+ * the address of every page. So Google is never loaded in a document that was
+ * opened with such a link, not even after moving on inside the site: "back"
+ * would report the link. Links with a key are always opened as a new document.
+ */
+function openedWithOrderKey(): boolean {
+  const opened = performance.getEntriesByType('navigation')[0]?.name ?? '';
+  return carriesOrderKey(window.location.search) || carriesOrderKey(opened);
+}
+
 export function loadGoogle(consent: Consent): void {
-  if (googleLoaded() || !(consent.analytics || consent.ads)) return;
+  if (googleLoaded() || !(consent.analytics || consent.ads) || openedWithOrderKey()) return;
   loadedWith = { ...consent };
   const w = window as unknown as GoogleWindow;
   w.dataLayer = w.dataLayer || [];
