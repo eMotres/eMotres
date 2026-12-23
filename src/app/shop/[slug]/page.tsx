@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { products, getProductBySlug, PerformanceSpecs } from '@/lib/products';
 import DynoTests from '@/components/DynoTests';
 import StockLine from '@/components/StockLine';
+import MotorDocuments from '@/components/MotorDocuments';
 import MotorComparisonSection from '@/components/MotorComparison';
 import BuyButton from '@/components/BuyButton';
 import AddToCart from '@/components/AddToCart';
@@ -296,6 +297,8 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
               <p className="text-xs text-text-secondary leading-relaxed mt-3">{ps?.note}</p>
             )}
           </div>
+
+          <MotorDocuments sku={product.sku} locale="en" />
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
             {/* Applications */}

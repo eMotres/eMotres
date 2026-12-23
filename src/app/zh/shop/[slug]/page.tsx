@@ -6,6 +6,7 @@ import { products } from '@/lib/products';
 import { categoryZh, getProductZhBySlug, productPriceZh, productTitleZh } from '@/lib/products.zh';
 import DynoTests from '@/components/DynoTests';
 import StockLine from '@/components/StockLine';
+import MotorDocuments from '@/components/MotorDocuments';
 import MotorComparisonSection from '@/components/MotorComparison';
 import BuyButton from '@/components/BuyButton';
 import AddToCart from '@/components/AddToCart';
@@ -312,6 +313,8 @@ export default async function ProductPageZh({ params }: { params: Promise<{ slug
               <p className="text-xs text-text-secondary leading-relaxed mt-3">{ps?.note}</p>
             )}
           </div>
+
+          <MotorDocuments sku={product.sku} locale="zh" />
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
             {/* Applications */}
