@@ -192,7 +192,7 @@ export const products: Product[] = [
       { label: 'Voltage', value: '15–25 V (6S LiPo)' },
       { label: 'Cooling', value: 'Air' },
       { label: 'Protection', value: 'Open frame' },
-      { label: 'Dimensions (D×L)', value: '40 × 47 mm' },
+      { label: 'Dimensions (D×L)', value: '40 × 49 mm' },
       { label: 'Weight', value: '0.125 kg' },
       { label: 'Max winding temperature', value: '150 °C recommended continuous · insulation class 220 °C' },
       { label: 'Warranty', value: '1 year' },

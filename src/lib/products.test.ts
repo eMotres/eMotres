@@ -47,7 +47,7 @@ test('a parcel is big enough to hold the motor it carries', () => {
     if (!product.packaging) continue;
     const dims = product.packaging;
     // The motor lies along the box: its length against the longest side, its
-    // diameter against the other two. The specs state it either as "40 × 47 mm" (D×L) or as
+    // diameter against the other two. The specs state it either as "40 × 49 mm" (D×L) or as
     // an outer diameter and an active length.
     const dxl = product.specs.find(sp => /dimensions/i.test(sp.label))?.value;
     const od = product.specs.find(sp => /outer diameter/i.test(sp.label))?.value;
