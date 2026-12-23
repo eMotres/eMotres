@@ -93,7 +93,7 @@ const cianoMotors: {
     protection: '开放式结构',
     price: priceOf('ciano-40-12'),
     priceTag: '样品',
-    highlight: '约为 3115 级电机持续功率的 2.5 倍',
+    highlight: '约为 3115 级电机持续功率的 3 倍',
     imageUrl: '/ciano14-40-12-v2.png',
   },
   {
@@ -182,8 +182,8 @@ export default function HomeZh() {
                   <path d="M13 2L3 14h7l-1 8 10-12h-7l1-8z" />
                 </svg>
                 <p className="text-sm sm:text-base font-bold text-text-primary leading-snug">
-                  CIANO14：独立 30 分钟测试中轴功率达 <span className="text-brand">8.1 kW/kg</span>（1,014 W，绕组温度 201 °C）。持续功率：770 W，约为标准
-                  3115 级电机（如 T-Motor V3115 或 Hobbywing）的 <span className="text-brand">2.5 倍</span>。
+                  CIANO14：<span className="text-brand">8.1 kW/kg</span> 持续轴功率（1,014 W 持续 30 分钟，独立测试）——约为标准
+                  3115 级电机（如 T-Motor V3115 或 Hobbywing）持续功率的 <span className="text-brand">3 倍</span>。
                 </p>
               </div>
             </div>

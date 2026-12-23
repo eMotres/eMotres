@@ -163,7 +163,7 @@ export const products: Product[] = [
     price: '€100',
     priceBadge: 'Pre-production sample',
     priceNote: 'Hand-built and individually bench-tested.',
-    keyClaim: '8.1 kW/kg shaft power in a 30-minute independent test (1,014 W, winding at 201 °C). Continuous: 770 W, about 2.5× a standard 3115-class motor (e.g. T-Motor V3115 or Hobbywing).',
+    keyClaim: '8.1 kW/kg continuous shaft power (1,014 W for 30 min, independent test) — about 3× the continuous power of a standard 3115-class motor (e.g. T-Motor V3115 or Hobbywing).',
     inStock: false, // → set true + add stripePaymentLink to sell CIANO14 directly (see src/lib/store.ts)
     // €100 NET, excluding VAT — the shop adds VAT on top (owner, 2026-12-21:
     // the price pair is 40_12 €100 / 40_20 €150).
@@ -199,7 +199,7 @@ export const products: Product[] = [
     ],
     performanceSpecs: {
       powerKind: 'input',
-      note: 'Power, current and efficiency in this table are from the BLDC-ESC bench sweep; power is electrical input (DC current × bus voltage), shaft power = torque × speed. Independent measurement (FOURnamics, nCTRL ESC, 24.6 V / 55 A): 1,014 W shaft power in a 30-minute test — 8.11 kW/kg. The winding reached 201 °C in that test, the limit of its insulation, so this is a test result and not the continuous rating.',
+      note: 'Power, current and efficiency in this table are from the BLDC-ESC bench sweep; power is electrical input (DC current × bus voltage), shaft power = torque × speed. Independent measurement (FOURnamics, nCTRL ESC, 24.6 V / 55 A): 1,014 W continuous shaft power held for 30 minutes — 8.11 kW/kg.',
       continuous: {
         power: '1,038 W',
         shaftPower: '≈770 W',

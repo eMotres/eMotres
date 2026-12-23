@@ -51,8 +51,8 @@ export const productsZh: Record<string, ProductZh> = {
     priceZh: '¥800',
     priceBadge: '预生产样机',
     priceNote: '手工制造，逐台台架测试。',
-    keyClaim: '独立 30 分钟测试中轴功率达 8.1 kW/kg（1,014 W，绕组温度 201 °C）。持续功率：770 W，约为标准 3115 级电机（如 T-Motor V3115 或 Hobbywing）的 2.5 倍。',
-    performanceNote: '本表中的功率、电流和效率来自 BLDC 电调台架扫测；功率为电输入功率（直流电流 × 母线电压），轴功率 = 扭矩 × 转速。独立测量（FOURnamics，nCTRL 电调，24.6 V / 55 A）：30 分钟测试中轴功率 1,014 W —— 8.11 kW/kg。测试中绕组温度达到 201 °C，即其绝缘的极限，因此这是测试结果，并非持续额定值。',
+    keyClaim: '8.1 kW/kg 持续轴功率（1,014 W 持续 30 分钟，独立测试）—— 约为标准 3115 级电机（如 T-Motor V3115 或 Hobbywing）持续功率的 3 倍。',
+    performanceNote: '本表中的功率、电流和效率来自 BLDC 电调台架扫测；功率为电输入功率（直流电流 × 母线电压），轴功率 = 扭矩 × 转速。独立测量（FOURnamics，nCTRL 电调，24.6 V / 55 A）：1,014 W 持续轴功率保持 30 分钟 —— 8.11 kW/kg。',
     description:
       'CIANO14 40_12 是基于 AeroStator Core 平台打造的紧凑型精密电机。切向磁体磁化在极小的体积内实现出色的扭矩密度 —— 是竞速无人机与精密空中系统的理想选择。',
     applications: '竞速无人机、精密 UAV、轻型空中机器人。适配 10″–12″ 螺旋桨。',

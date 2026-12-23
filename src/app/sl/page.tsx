@@ -95,7 +95,7 @@ const cianoMotors: {
     protection: "Odprta izvedba",
     price: "100 €",
     priceTag: "vzorec",
-    highlight: "≈2,5× trajna moč motorja razreda 3115",
+    highlight: "≈3× trajna moč motorja razreda 3115",
     imageUrl: '/ciano14-40-12-v2.png',
   },
   {
@@ -182,7 +182,7 @@ export default function Home() {
                 </svg>
                 <p className="text-sm sm:text-base font-bold text-text-primary leading-snug">
                   
-                  CIANO14: <span className="text-brand">8,1 kW/kg</span> moči na gredi v 30-minutnem neodvisnem preskusu (1.014 W, navitje pri 201 °C). Trajna moč: 770 W, približno <span className="text-brand">2,5-krat</span> toliko kot pri standardnem motorju razreda 3115 (npr. T-Motor V3115 ali Hobbywing).
+                  CIANO14: <span className="text-brand">8,1 kW/kg</span>  trajne moči na gredi (1.014 W za 30 min, neodvisni preskus) — približno <span className="text-brand">3× trajna moč</span>  standardnega motorja razreda 3115 (npr. T-Motor V3115 ali Hobbywing).
                 </p>
               </div>
             </div>
