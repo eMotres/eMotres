@@ -17,7 +17,7 @@ export type FormValues = { name: string; email: string; subject?: string; messag
 /** The longest texts forms_service.py takes. */
 export const FORM_LIMITS = { name: 100, email: 200, subject: 200, message: 5000 } as const;
 
-type Field = keyof typeof FORM_LIMITS;
+export type Field = keyof typeof FORM_LIMITS;
 export type FieldErrors = Partial<Record<Field, 'missing' | 'too-long'>>;
 
 /** What the service would refuse, found before it is sent. Empty = fine. */
@@ -29,6 +29,11 @@ export function checkForm(values: FormValues): FieldErrors {
     else if (field === 'email' ? !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text) : !text && field !== 'subject') errors[field] = 'missing';
   }
   return errors;
+}
+
+/** The topmost field with a mistake, to put the cursor there. */
+export function firstWrong(errors: FieldErrors): Field | null {
+  return (Object.keys(FORM_LIMITS) as Field[]).find(field => errors[field]) ?? null;
 }
 
 /** The body of the request, field names as in forms-service/forms_service.py. */
@@ -56,16 +61,19 @@ export async function sendForm(form: 'contact' | 'quote', values: FormValues, tr
 /** Shared by both forms; each text about sending is followed by our e-mail address. */
 export const formText = {
   en: {
+    fields: { name: 'Name', email: 'E-mail', subject: 'Subject', message: 'Message' },
     tooLong: (max: number) => `At most ${max} characters`,
     'too-many': 'Several messages have come from your network in the last hour, so this one was not taken. Please email us directly at ',
     offline: 'Our server could not be reached. Please check your internet connection and try again, or email us directly at ',
   },
   sl: {
+    fields: { name: 'Ime', email: 'E-pošta', subject: 'Zadeva', message: 'Sporočilo' },
     tooLong: (max: number) => `Največ ${max} znakov`,
     'too-many': 'Iz vašega omrežja je v zadnji uri prišlo več sporočil, zato tega nismo sprejeli. Pišite nam neposredno na ',
     offline: 'Naš strežnik ni dosegljiv. Preverite internetno povezavo in poskusite znova ali nam pišite neposredno na ',
   },
   zh: {
+    fields: { name: '姓名', email: '电子邮箱', subject: '主题', message: '留言' },
     tooLong: (max: number) => `最多 ${max} 个字符`,
     'too-many': '过去一小时内，来自您所在网络的提交次数较多，本次未能受理。请直接发送邮件至 ',
     offline: '无法连接到我们的服务器。请检查网络连接后重试，或直接发送邮件至 ',

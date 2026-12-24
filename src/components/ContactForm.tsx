@@ -4,8 +4,11 @@ import { localePath } from '@/i18n/locales';
 
 import React, { useState } from 'react';
 import Link from 'next/link';
+import FormField from '@/components/FormField';
 import { trackLead } from '@/lib/gtag';
-import { FORM_LIMITS, TRAP_FIELD, checkForm, formText, sendForm, type SendResult } from '@/lib/forms';
+import {
+  TRAP_FIELD, checkForm, firstWrong, formText, sendForm, type FieldErrors, type SendResult,
+} from '@/lib/forms';
 import type { Locale } from '@/i18n/dictionaries';
 
 // User-visible copy. Backend-facing values (forms-service field names)
@@ -71,23 +74,18 @@ const ContactForm = ({ locale = 'en' }: { locale?: Locale }) => {
   const t = strings[locale];
   const [form, setForm] = useState({ name: '', email: '', subject: '', message: '' });
   const [trap, setTrap] = useState(''); // honeypot — must stay empty
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [errors, setErrors] = useState<FieldErrors>({});
   const [status, setStatus] = useState<'idle' | 'sending' | SendResult>('idle');
 
-  const validate = () => {
-    const found = checkForm(form);
-    const missing = { name: t.errName, email: t.errEmail, subject: '', message: t.errMessage };
-    const e: Record<string, string> = {};
-    for (const field of Object.keys(found) as (keyof typeof found)[]) {
-      e[field] = found[field] === 'too-long' ? formText[locale].tooLong(FORM_LIMITS[field]) : missing[field];
-    }
-    setErrors(e);
-    return Object.keys(e).length === 0;
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!validate()) return;
+    const found = checkForm(form);
+    setErrors(found);
+    const wrong = firstWrong(found);
+    if (wrong) {
+      e.currentTarget.querySelector<HTMLElement>(`[name="${wrong}"]`)?.focus();
+      return;
+    }
 
     setStatus('sending');
     const result = await sendForm('contact', form, trap, locale);
@@ -104,15 +102,15 @@ const ContactForm = ({ locale = 'en' }: { locale?: Locale }) => {
 
   if (status === 'sent') {
     return (
-      <div className="py-12 text-center">
+      <div role="status" className="py-12 text-center">
         <div className="w-14 h-14 rounded-full bg-green-100 flex items-center justify-center mx-auto mb-4">
-          <svg className="w-7 h-7 text-green-600" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+          <svg className="w-7 h-7 text-green-600" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" aria-hidden="true">
             <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
           </svg>
         </div>
         <h3 className="text-lg font-bold text-text-primary mb-2">{t.successTitle}</h3>
         <p className="text-text-secondary text-sm">{t.successBody}</p>
-        <button onClick={() => setStatus('idle')} className="mt-6 text-sm text-brand font-semibold hover:underline">
+        <button type="button" onClick={() => setStatus('idle')} className="mt-6 text-sm text-brand font-semibold hover:underline">
           {t.sendAnother}
         </button>
       </div>
@@ -134,47 +132,21 @@ const ContactForm = ({ locale = 'en' }: { locale?: Locale }) => {
         style={{ position: 'absolute', width: 1, height: 1, padding: 0, margin: -1, overflow: 'hidden', clip: 'rect(0,0,0,0)', whiteSpace: 'nowrap', border: 0 }}
       />
       <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-        <div>
-          <input
-            type="text"
-            placeholder={t.phName}
-            value={form.name}
-            onChange={e => setForm(f => ({ ...f, name: e.target.value }))}
-            className={inputClass}
-          />
-          {errors.name && <p className="mt-1 text-xs text-red-500">{errors.name}</p>}
-        </div>
-        <div>
-          <input
-            type="email"
-            placeholder={t.phEmail}
-            value={form.email}
-            onChange={e => setForm(f => ({ ...f, email: e.target.value }))}
-            className={inputClass}
-          />
-          {errors.email && <p className="mt-1 text-xs text-red-500">{errors.email}</p>}
-        </div>
+        <FormField field="name" placeholder={t.phName} missing={t.errName}
+          value={form.name} onChange={name => setForm(f => ({ ...f, name }))}
+          errors={errors} className={inputClass} locale={locale} />
+        <FormField field="email" placeholder={t.phEmail} missing={t.errEmail}
+          value={form.email} onChange={email => setForm(f => ({ ...f, email }))}
+          errors={errors} className={inputClass} locale={locale} />
       </div>
 
-      <input
-        type="text"
-        placeholder={t.phSubject}
-        value={form.subject}
-        onChange={e => setForm(f => ({ ...f, subject: e.target.value }))}
-        className={inputClass}
-      />
-      {errors.subject && <p className="mt-1 text-xs text-red-500">{errors.subject}</p>}
+      <FormField field="subject" placeholder={t.phSubject}
+        value={form.subject} onChange={subject => setForm(f => ({ ...f, subject }))}
+        errors={errors} className={inputClass} locale={locale} />
 
-      <div>
-        <textarea
-          rows={5}
-          placeholder={t.phMessage}
-          value={form.message}
-          onChange={e => setForm(f => ({ ...f, message: e.target.value }))}
-          className={`${inputClass} resize-none`}
-        />
-        {errors.message && <p className="mt-1 text-xs text-red-500">{errors.message}</p>}
-      </div>
+      <FormField field="message" rows={5} placeholder={t.phMessage} missing={t.errMessage}
+        value={form.message} onChange={message => setForm(f => ({ ...f, message }))}
+        errors={errors} className={`${inputClass} resize-none`} locale={locale} />
 
       <p className="text-sm text-text-secondary">
         {t.notice}{' '}
@@ -184,7 +156,7 @@ const ContactForm = ({ locale = 'en' }: { locale?: Locale }) => {
       </p>
 
       {(status === 'failed' || status === 'offline' || status === 'too-many') && (
-        <p className="text-sm text-red-500 bg-red-50 border border-red-200 rounded-lg px-4 py-3">
+        <p role="alert" className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-4 py-3">
           {status === 'failed' ? t.errorBefore : formText[locale][status]}
           <a href="mailto:sales@emotres.com" className="underline">sales@emotres.com</a>
           {t.errorAfter}
