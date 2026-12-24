@@ -1074,7 +1074,12 @@ def build_quote(data: dict, fresh_stock: bool = False) -> dict:
 
 def normalise_phone(raw: object) -> str:
     """International form (E.164), which is what the couriers accept."""
-    phone = re.sub(r"[\s().\-/]", "", str(raw or ""))
+    phone = str(raw or "")
+    # "+386 (0)40": that zero is dialled only inside the country. With it the
+    # number is one nobody can call. Italy alone keeps it.
+    if not re.match(r"\s*(\+|00)\s*39", phone):
+        phone = re.sub(r"\(\s*0\s*\)", "", phone, count=1)
+    phone = re.sub(r"[\s().\-/]", "", phone)
     if phone.startswith("00"):
         phone = "+" + phone[2:]
     if not PHONE_RE.match(phone):

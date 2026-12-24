@@ -324,7 +324,10 @@ export function serviceName(code: string | null, locale: Locale): string {
 
 /** The form a courier accepts, or null: +386 40 123 456 → +38640123456. */
 export function normalisePhone(raw: string): string | null {
-  const phone = raw.replace(/[\s().\-/]/g, '').replace(/^00/, '+');
+  // "+386 (0)40": that zero is dialled only inside the country. With it the
+  // number is one nobody can call. Italy alone keeps it.
+  const called = /^\s*(\+|00)\s*39/.test(raw) ? raw : raw.replace(/\(\s*0\s*\)/, '');
+  const phone = called.replace(/[\s().\-/]/g, '').replace(/^00/, '+');
   return /^\+[1-9]\d{6,14}$/.test(phone) ? phone : null;
 }
 

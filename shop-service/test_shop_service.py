@@ -2558,8 +2558,11 @@ class RevolutClient(unittest.TestCase):
 
 class PhoneForTheCourier(unittest.TestCase):
     def test_international_forms_are_normalised(self):
-        for raw in ("+386 40 123-456", "0038640123456", "+386 (40) 123.456"):
+        for raw in ("+386 40 123-456", "0038640123456", "+386 (40) 123.456",
+                    "+386 (0)40 123 456", "00386 (0) 40 123 456"):
             self.assertEqual(svc.normalise_phone(raw), "+38640123456")
+        # Italy keeps the zero also from abroad.
+        self.assertEqual(svc.normalise_phone("+39 (0)6 1234 5678"), "+390612345678")
 
     def test_missing_or_local_numbers_are_refused(self):
         for raw in (None, "", "040 123 456", "+0 12", "call me"):
