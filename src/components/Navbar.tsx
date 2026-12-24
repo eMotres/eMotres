@@ -94,7 +94,7 @@ const Navbar = () => {
           <button
             onClick={() => setIsOpen(!isOpen)}
             type="button"
-            aria-label={locale === 'sl' ? 'Odpri ali zapri meni' : 'Toggle menu'}
+            aria-label={t.menu}
             aria-expanded={isOpen}
             className="lg:hidden p-2 rounded-md text-text-secondary hover:text-text-primary hover:bg-surface-secondary transition-colors"
           >
