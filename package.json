@@ -7,7 +7,7 @@
     "build": "next build && node ops/flat-prefetch.mjs && node ops/html-lang.mjs",
     "start": "next start",
     "lint": "eslint",
-    "deploy": "next build && firebase deploy"
+    "deploy": "bash ops/deploy-site.sh"
   },
   "dependencies": {
     "clsx": "^2.1.1",

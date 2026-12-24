@@ -42,4 +42,7 @@ test('the build stops when a page has no language to correct', () => {
 test('the build of the site runs it', () => {
   const { scripts } = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'));
   assert.match(scripts.build, /next build && .*node ops\/html-lang\.mjs/);
+  // "deploy" called next build alone, and sent the result to a host nobody visits.
+  assert.equal(scripts.deploy, 'bash ops/deploy-site.sh');
+  assert.match(readFileSync(new URL('../../ops/deploy-site.sh', import.meta.url), 'utf8'), /^ {2}npm run build$/m);
 });
