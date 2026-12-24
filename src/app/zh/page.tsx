@@ -16,7 +16,7 @@ export const metadata: Metadata = {
     title: '高性能无人机与航空电机 | eMotres',
     description: 'eMotres CIANO 电机——专利 AeroStator Core™ 技术，市场领先的扭矩密度，专为无人机、UAV 与航空打造。',
     url: '/zh/',
-    images: [{ url: '/images/electric-motor.webp', width: 1200, height: 630, alt: 'eMotres AeroStator Core 电机' }],
+    images: [{ url: '/images/electric-motor.webp', width: 800, height: 719, alt: 'eMotres AeroStator Core 电机' }],
   },
 };
 

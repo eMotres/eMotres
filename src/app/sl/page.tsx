@@ -14,7 +14,7 @@ export const metadata: Metadata = {
     title: "Visokozmogljivi elektromotorji za drone in letalstvo | eMotres",
     description: "Motorji eMotres CIANO — patentirana tehnologija AeroStator Core™. Najvišja gostota navora na trgu, zasnovana za drone, UAV in letalstvo.",
     url: '/sl/',
-    images: [{ url: '/images/electric-motor.webp', width: 1200, height: 630, alt: "Elektromotor eMotres AeroStator Core" }],
+    images: [{ url: '/images/electric-motor.webp', width: 800, height: 719, alt: "Elektromotor eMotres AeroStator Core" }],
   },
 };
 

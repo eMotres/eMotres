@@ -20,9 +20,7 @@ export const metadata: Metadata = {
     type: 'website',
     locale: 'zh_CN',
     siteName: 'eMotres',
-    title: 'eMotres | 高性能电机',
-    description:
-      '基于专利 AeroStator Core™ 架构的高性能电机——市场领先的扭矩密度，适用于无人机、UAV 与航空应用。',
+    images: [{ url: '/images/electric-motor.webp', width: 800, height: 719, alt: 'eMotres AeroStator Core 电机' }],
   },
 };
 

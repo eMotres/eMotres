@@ -36,7 +36,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
       title: `${product.title} | eMotres`,
       description: product.description,
       url,
-      images: [{ url: product.imageUrl, width: 600, height: 600, alt: product.title }],
+      images: [{ url: product.imageUrl, alt: product.title }],
     },
   };
 }

@@ -38,9 +38,6 @@ export const metadata: Metadata = {
     "BLDC motor",
     "custom motor design",
   ],
-  alternates: {
-    canonical: "/",
-  },
   robots: {
     index: true,
     follow: true,
@@ -51,29 +48,23 @@ export const metadata: Metadata = {
   verification: {
     google: "KWXihWoJAhJoTlGBs23IgdtfKKiCalLeelzB4clynQ8",
   },
+  // Shared links. Title, description and address are those of the page: do not
+  // state them here, every page below would carry them (src/lib/shareData.test.ts).
   openGraph: {
     type: "website",
     locale: "en_US",
-    url: "/",
-    title: "eMotres | High-Performance Electric Motors",
-    description:
-      "High-performance electric motors built on the patented AeroStator Core™ architecture — the highest torque density on the market, for drones, UAVs and aviation.",
     siteName: "eMotres",
     images: [
       {
         url: "/images/electric-motor.webp",
-        width: 1200,
-        height: 630,
+        width: 800,
+        height: 719,
         alt: "eMotres AeroStator Core electric motor",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "eMotres | High-Performance Electric Motors",
-    description:
-      "High-performance electric motors built on the patented AeroStator Core™ architecture — the highest torque density on the market.",
-    images: ["/images/electric-motor.webp"],
   },
 };
 
