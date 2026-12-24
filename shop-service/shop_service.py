@@ -2409,7 +2409,14 @@ def run_outbox_once() -> int:
 
 def _push_and_record(conn: sqlite3.Connection, row: sqlite3.Row) -> int:
     """Push one claimed event and write down how it went. 1 when it succeeded."""
-    error = push_event(row)
+    try:
+        error = push_event(row)
+    except Exception as exc:
+        # Counted like any other failed attempt. Let through, it would end the
+        # sweep here, today and every time after, and no later order would
+        # reach the ERP or its buyer.
+        log.exception("outbox %s broke", row["event_key"])
+        error = f"{type(exc).__name__}: {exc}"
     if error is None:
         conn.execute("UPDATE outbox SET done_at = ?, last_error = NULL WHERE id = ?",
                      (now_iso(), row["id"]))

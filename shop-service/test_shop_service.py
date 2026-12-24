@@ -362,6 +362,35 @@ class Outbox(unittest.TestCase):
         self.assertGreater(row["next_try_at"], 0)
 
 
+class AnEventThatBreaks(unittest.TestCase):
+    def test_it_does_not_hold_up_the_other_orders(self):
+        """An error nobody expected used to end the sweep before the next event,
+        and the same event came first again in every later sweep."""
+        with svc.connect() as conn:
+            conn.execute("UPDATE outbox SET done_at = 'x' WHERE done_at IS NULL")
+        with fake_shipping():
+            bad = place({**cart(), "requestId": "req-breaks-001", "customer": CUSTOMER})
+            place({**cart(), "requestId": "req-breaks-002", "customer": CUSTOMER})
+        done = []
+
+        def push(row):
+            if bad["reference"] in row["payload"]:
+                raise TypeError("nobody expected this")
+            done.append(row["kind"])
+
+        with unittest.mock.patch.object(svc, "push_event", push), \
+                self.assertLogs(svc.log, "ERROR"):
+            svc.run_outbox_once()
+        self.assertEqual(sorted(done), ["order.confirmation", "order.created"])
+        with svc.connect() as conn:
+            waiting = conn.execute("SELECT * FROM outbox WHERE done_at IS NULL").fetchall()
+        self.assertEqual(len(waiting), 2, "a failed event must stay queued")
+        for row in waiting:
+            self.assertEqual(row["attempts"], 1)
+            self.assertGreater(row["next_try_at"], time.time())
+            self.assertIn("nobody expected this", row["last_error"])
+
+
 class SingleSignOn(unittest.TestCase):
     """
     The shop trusts AeroStator for who the buyer is, never the request body.
