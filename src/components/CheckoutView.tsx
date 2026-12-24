@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import type { Locale } from '@/i18n/dictionaries';
 import { useCart } from '@/lib/cart';
+import { checkoutStage } from '@/lib/checkout';
 import { rememberOrder } from '@/lib/orders';
 import { COUNTRIES } from '@/lib/countries';
 import { getProductBySku } from '@/lib/products';
@@ -342,6 +343,8 @@ export default function CheckoutView({ locale = 'en' }: { locale?: Locale }) {
       // Invalidate the external price immediately when its required inputs disappear.
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setQuote(null);
+      setQuoteError(null);
+      setPricing(false); // the answer that would have done it is no longer waited for
       return;
     }
     let cancelled = false;
@@ -374,9 +377,22 @@ export default function CheckoutView({ locale = 'en' }: { locale?: Locale }) {
     };
   }, [ready, lines, form.country, form.postcode, form.city, form.vatId, form.purpose, s.offline, locale]);
 
-  if (!ready) return <div className="min-h-[40vh]" aria-busy="true" />;
+  // The browser's Back button can restore this page with the order still "being placed".
+  useEffect(() => {
+    const wake = (e: PageTransitionEvent) => e.persisted && setPlacing(false);
+    window.addEventListener('pageshow', wake);
+    return () => window.removeEventListener('pageshow', wake);
+  }, []);
 
-  if (items.length === 0) {
+  const stage = checkoutStage(ready, items.length, placing);
+
+  if (stage === 'reading') return <div className="min-h-[40vh]" aria-busy="true" />;
+
+  if (stage === 'sending') {
+    return <p role="status" className="text-center text-text-secondary py-16">{s.placing}</p>;
+  }
+
+  if (stage === 'empty') {
     return (
       <div className="text-center py-16">
         <p className="text-text-secondary mb-6">{s.empty}</p>
@@ -447,6 +463,7 @@ export default function CheckoutView({ locale = 'en' }: { locale?: Locale }) {
       });
       rememberOrder(created.reference, created.accessToken);
       clear();
+      requestIdRef.current = ''; // whatever is put in the cart from here on is another order
       if (payBy === 'card' && cardPayments) {
         // Refused while a person still has to confirm the order. The order page
         // says so, and offers the card again once it can be used.
