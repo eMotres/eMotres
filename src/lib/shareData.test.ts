@@ -66,3 +66,16 @@ test('the size stated for a shared picture is the size of the picture', () => {
   }
   assert.ok(checked >= 4, `${checked} pictures checked`);
 });
+
+for (const locale of ['', 'sl/', 'zh/']) {
+  test(`${locale || 'en/'}shop: the path given to search engines is the path on the page`, () => {
+    const text = read(`${locale}shop/%5Bslug%5D/page.tsx`);
+    const stated = [...text.matchAll(/position: [12], name: '([^']+)', item: `\$\{SITE_URL\}([^`]+)`/g)]
+      .map(([, name, path]) => [name, path]);
+    const nav = text.slice(text.indexOf('{/* Breadcrumb */}'), text.indexOf('</nav>'));
+    const shown = [...nav.matchAll(/<Link href="([^"]+)"[^>]*>([^<]+)<\/Link>/g)]
+      .map(([, path, name]) => [name, path.replace(/\/?$/, '/')]);
+    assert.equal(stated.length, 2);
+    assert.deepEqual(stated, shown);
+  });
+}

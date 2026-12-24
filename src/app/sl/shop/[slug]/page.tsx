@@ -106,8 +106,8 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
     "@context": 'https://schema.org',
     "@type": 'BreadcrumbList',
     itemListElement: [
-      { "@type": 'ListItem', position: 1, name: 'Home', item: `${SITE_URL}/` },
-      { "@type": 'ListItem', position: 2, name: 'Shop', item: `${SITE_URL}/sl/shop/` },
+      { "@type": 'ListItem', position: 1, name: 'Domov', item: `${SITE_URL}/sl/` },
+      { "@type": 'ListItem', position: 2, name: 'Trgovina', item: `${SITE_URL}/sl/shop/` },
       { "@type": 'ListItem', position: 3, name: product.title, item: productUrl },
     ],
   };
