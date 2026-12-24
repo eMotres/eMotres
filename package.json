@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build && node ops/flat-prefetch.mjs",
+    "build": "next build && node ops/flat-prefetch.mjs && node ops/html-lang.mjs",
     "start": "next start",
     "lint": "eslint",
     "deploy": "next build && firebase deploy"

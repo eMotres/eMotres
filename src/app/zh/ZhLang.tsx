@@ -3,10 +3,9 @@
 import { useEffect } from 'react';
 
 /**
- * The root layout renders <html lang="en"> for the whole app. For the additive
- * /zh subtree we correct the document language client-side (and restore it on
- * leaving) — keeps the English pages byte-identical while giving /zh the right
- * lang for screen readers and JS-aware crawlers. hreflang tags carry the rest.
+ * The root layout renders <html lang="en"> for the whole app. ops/html-lang.mjs
+ * corrects the files of the /zh pages after the build; this corrects the
+ * document when a visitor changes the language without loading a new one.
  */
 export default function ZhLang() {
   useEffect(() => {
