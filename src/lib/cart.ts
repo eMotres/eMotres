@@ -75,6 +75,11 @@ export function cartCount(items: CartItem[]): number {
   return items.reduce((n, i) => n + i.quantity, 0);
 }
 
+/** False while a line has no price: the shop would refuse the whole order for it. */
+export function readyForCheckout(rows: { net: number | null }[]): boolean {
+  return rows.every(row => row.net !== null);
+}
+
 /** What was typed into a quantity field, or null while it is not a number yet. */
 export function typedQuantity(text: string, max: number): number | null {
   const typed = Math.trunc(Number(text));
