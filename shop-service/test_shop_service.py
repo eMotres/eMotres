@@ -2120,9 +2120,9 @@ class WhereAPostMayComeFrom(unittest.TestCase):
         cls.httpd.shutdown()
         cls.httpd.server_close()
 
-    def post(self, path, **headers):
+    def post(self, path, body=b"{}", **headers):
         conn = http.client.HTTPConnection("127.0.0.1", self.httpd.server_port, timeout=10)
-        conn.request("POST", "/api/shop" + path, b"{}", {
+        conn.request("POST", "/api/shop" + path, body, {
             "Content-Type": "application/json", **headers})
         answer = conn.getresponse()
         text = answer.read().decode()
@@ -2143,6 +2143,26 @@ class WhereAPostMayComeFrom(unittest.TestCase):
                 status, text = self.post(path, **allowed)
                 self.assertNotEqual(status, 403)
                 self.assertNotIn("application/json", text)
+
+    def test_a_body_of_the_wrong_shape_is_a_bad_request_not_our_error(self):
+        line = '{"destinationCountry": "SI", "lines": [{"sku": "CIANO14 40_12", "quantity": %s}]}'
+        for path, body in (
+            ("/quote", "[]"), ("/quote", "7"), ("/quote", "null"), ("/orders", '["x"]'),
+            ("/withdrawals", '"x"'), ("/orders/EM-1/pay", "[1]"),
+            ("/quote", line % "1e999"), ("/quote", line % "2.7"), ("/quote", line % "true"),
+            ("/quote", line % "NaN"),
+        ):
+            with self.subTest(path=path, body=body), \
+                    unittest.mock.patch.object(svc.log, "exception"):
+                self.assertEqual(self.post(path, body.encode())[0], 400)
+        with fake_shipping():       # a whole number is a number however it is written
+            self.assertEqual(self.post("/quote", (line % "2.0").encode())[0], 200)
+
+    def test_half_an_emoji_does_not_stop_an_order(self):
+        """A text cut in the middle of an emoji cannot be stored as it is."""
+        with unittest.mock.patch.object(svc, "create_order", return_value={}) as made:
+            self.assertEqual(self.post("/orders", b'{"note": "asap \\ud83d"}')[0], 201)
+        self.assertEqual(made.call_args.args[0], {"note": "asap ?"})
 
     def test_a_slow_mail_server_does_not_keep_the_buyer_waiting(self):
         """The order is recorded before anything is sent. nginx gives up after 30

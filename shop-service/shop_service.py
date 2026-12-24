@@ -862,10 +862,13 @@ def _validated_lines(raw_lines: object) -> list[tuple[dict, int]]:
         item = CATALOGUE.get(sku) if CATALOGUE else None
         if item is None:
             raise Invalid(f"unknown sku {sku!r}")
+        asked = entry.get("quantity", 1)
         try:
-            qty = int(entry.get("quantity", 1))
-        except (TypeError, ValueError):
+            qty = int(asked)
+        except (TypeError, ValueError, OverflowError):
             raise Invalid(f"quantity for {sku} is not a number") from None
+        if isinstance(asked, bool) or (isinstance(asked, float) and asked != qty):
+            raise Invalid(f"quantity for {sku} is not a whole number")
         if qty < 1 or qty > MAX_QTY_PER_LINE:
             raise Invalid(f"quantity for {sku} must be 1..{MAX_QTY_PER_LINE}")
         if item.get("priceNetEur") is None:
@@ -2553,9 +2556,14 @@ class ShopHandler(BaseHTTPRequestHandler):
         if length > MAX_BODY_BYTES:
             raise Invalid("body too large")
         try:
-            return json.loads(self.rfile.read(length))
+            body = json.loads(self.rfile.read(length))
         except ValueError:
             raise Invalid("body is not valid JSON") from None
+        if not isinstance(body, dict):
+            raise Invalid("the body has to be a JSON object")
+        # Half an emoji, from a text cut in the wrong place, fits neither the
+        # database nor a mail. Replace it instead of failing the whole order.
+        return json.loads(json.dumps(body, ensure_ascii=False).encode("utf-8", "replace"))
 
     def _read_form(self) -> dict:
         try:
