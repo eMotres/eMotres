@@ -2622,6 +2622,15 @@ class ShopHandler(BaseHTTPRequestHandler):
         self.end_headers()
 
     def do_GET(self) -> None:  # noqa: N802
+        try:
+            self._get()
+        except (BrokenPipeError, ConnectionResetError):
+            pass    # the visitor has left
+        except Exception:
+            log.exception("unhandled error on %s", self.path.partition("?")[0])
+            self._send(500, {"error": "internal error"})
+
+    def _get(self) -> None:
         path, _, query = self.path.partition("?")
         path = path.rstrip("/") or "/"
 

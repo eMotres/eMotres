@@ -2144,6 +2144,17 @@ class WhereAPostMayComeFrom(unittest.TestCase):
                 self.assertNotEqual(status, 403)
                 self.assertNotIn("application/json", text)
 
+    def test_a_page_that_fails_still_gets_an_answer(self):
+        """Without one the connection just closes, and nginx answers 502 instead."""
+        with unittest.mock.patch.object(svc, "stock_view", side_effect=OSError("disk")), \
+                self.assertLogs(svc.log, "ERROR"):
+            conn = http.client.HTTPConnection("127.0.0.1", self.httpd.server_port, timeout=10)
+            conn.request("GET", "/api/shop/stock")
+            answer = conn.getresponse()
+            self.assertEqual((answer.status, json.loads(answer.read())),
+                             (500, {"error": "internal error"}))
+            conn.close()
+
     def test_a_body_of_the_wrong_shape_is_a_bad_request_not_our_error(self):
         line = '{"destinationCountry": "SI", "lines": [{"sku": "CIANO14 40_12", "quantity": %s}]}'
         for path, body in (
