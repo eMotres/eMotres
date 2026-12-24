@@ -32,14 +32,14 @@ export default function RadialGoAxialPage() {
           <p className="text-xl text-text-secondary leading-relaxed mb-8">
             A technical comparison of radial motors with Grain Oriented (GO) steel cores against axial motor designs from YASA and Emrax — analyzing performance across multiple engineering dimensions.
           </p>
-          <img src="/images/motres-cooling-system.png" alt="Radial GO vs Axial motor comparison" className="w-full rounded-2xl shadow-lg" />
+          <img src="/images/motres-cooling-system.png" width={1000} height={600} alt="Radial GO vs Axial motor comparison" className="w-full rounded-2xl shadow-lg" />
         </header>
 
         <div className="prose prose-lg max-w-none text-text-primary">
 
           <div className="grid grid-cols-2 gap-4 mt-12 mb-8">
-            <img src="/images/soft-magnetic-composite.png" alt="Soft Magnetic Composite" className="rounded-xl w-full" />
-            <img src="/images/Grain-Oriented-Steel.jpg" alt="Grain Oriented Steel" className="rounded-xl w-full" />
+            <img src="/images/soft-magnetic-composite.png" width={617} height={617} alt="Soft Magnetic Composite" className="rounded-xl w-full" />
+            <img src="/images/Grain-Oriented-Steel.jpg" width={476} height={476} alt="Grain Oriented Steel" className="rounded-xl w-full" />
           </div>
           <h2 className="text-2xl font-bold mt-4 mb-4 text-text-primary">Core Material</h2>
           <p className="text-text-secondary leading-relaxed mb-6">
@@ -66,9 +66,9 @@ export default function RadialGoAxialPage() {
           </p>
 
           <div className="grid grid-cols-3 gap-4 mt-12 mb-4">
-            <img src="/images/Axial-magnet.png" alt="Axial magnet" className="rounded-xl w-full" />
-            <img src="/images/Radial-magnet.png" alt="Radial magnet" className="rounded-xl w-full" />
-            <img src="/images/Motres_magnets.png" alt="eMotres tangential magnets" className="rounded-xl w-full" />
+            <img src="/images/Axial-magnet.png" width={800} height={737} alt="Axial magnet" className="rounded-xl w-full" />
+            <img src="/images/Radial-magnet.png" width={800} height={737} alt="Radial magnet" className="rounded-xl w-full" />
+            <img src="/images/Motres_magnets.png" width={800} height={800} alt="eMotres tangential magnets" className="rounded-xl w-full" />
           </div>
           <h2 className="text-2xl font-bold mt-4 mb-4 text-text-primary">Magnetic Systems</h2>
           <p className="text-text-secondary leading-relaxed mb-6">
@@ -83,7 +83,7 @@ export default function RadialGoAxialPage() {
             </p>
           </div>
 
-          <img src="/images/axial_vs_radial.png" alt="Axial vs Radial efficiency comparison chart" className="w-full rounded-xl shadow-md mt-8 mb-4" />
+          <img src="/images/axial_vs_radial.png" width={821} height={712} alt="Axial vs Radial efficiency comparison chart" className="w-full rounded-xl shadow-md mt-8 mb-4" />
           <h2 className="text-2xl font-bold mt-8 mb-4 text-text-primary">Key Findings</h2>
           <p className="text-text-secondary leading-relaxed mb-6">
             The performance analysis demonstrates that properly designed radial GO motors achieve comparable or superior efficiency to axial configurations, challenging the common industry assumption of axial motor superiority.

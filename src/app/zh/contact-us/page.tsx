@@ -45,6 +45,7 @@ const ContactPage = () => {
                 <h3 className="text-xl font-bold mb-4">微信联系</h3>
                 <img
                   src="/images/wechat-qr.jpg"
+                  width={888} height={1221}
                   alt="微信二维码：xst_ish — 扫码添加好友"
                   loading="lazy"
                   className="w-full max-w-xs mx-auto rounded-xl"

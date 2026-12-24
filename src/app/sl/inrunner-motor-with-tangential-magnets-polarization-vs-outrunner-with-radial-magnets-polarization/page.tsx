@@ -38,7 +38,7 @@ export default function InrunnerVsOutrunnerPage() {
 
         <div className="text-text-primary">
 
-          <a href="/images/outranner-vs-inranner-1024x479.webp" target="_blank" rel="noopener"><img src="/images/outranner-vs-inranner-1024x479.webp" alt="Primerjava motorjev z zunanjim in notranjim rotorjem" className="w-full rounded-2xl shadow-lg mb-12" /></a>
+          <a href="/images/outranner-vs-inranner-1024x479.webp" target="_blank" rel="noopener"><img src="/images/outranner-vs-inranner-1024x479.webp" width={1154} height={540} alt="Primerjava motorjev z zunanjim in notranjim rotorjem" className="w-full rounded-2xl shadow-lg mb-12" /></a>
           <h2 className="text-2xl font-bold mt-4 mb-4 text-text-primary">Enačba navora pri sinhronskih motorjih</h2>
           <p className="text-text-secondary leading-relaxed mb-6">
             
@@ -62,7 +62,7 @@ export default function InrunnerVsOutrunnerPage() {
           </p>
 
           <h2 className="text-2xl font-bold mt-12 mb-4 text-text-primary">Magnetno polje v zračni reži — motor z zunanjim rotorjem</h2>
-          <a href="/images/air-gap-for-outrunner-motor-1024x466.webp" target="_blank" rel="noopener"><img src="/images/air-gap-for-outrunner-motor-1024x466.webp" alt="Zračna reža motorja z zunanjim rotorjem" className="w-full rounded-xl shadow-md mb-6" /></a>
+          <a href="/images/air-gap-for-outrunner-motor-1024x466.webp" target="_blank" rel="noopener"><img src="/images/air-gap-for-outrunner-motor-1024x466.webp" width={1280} height={582} alt="Zračna reža motorja z zunanjim rotorjem" className="w-full rounded-xl shadow-md mb-6" /></a>
           <p className="text-text-secondary leading-relaxed mb-6">
             
             Pri običajnem motorju z zunanjim rotorjem in radialnim magnetenjem je magnetno polje v zračni reži omejeno z geometrijo radialne razporeditve magnetov. Magneti so namagneteni pravokotno na površino rotorja, gostota magnetnega pretoka v zračni reži pa je omejena s kakovostnim razredom in prostornino magnetov.
@@ -73,7 +73,7 @@ export default function InrunnerVsOutrunnerPage() {
           </p>
 
           <h2 className="text-2xl font-bold mt-12 mb-4 text-text-primary">Magnetno polje v zračni reži — motor z notranjim rotorjem</h2>
-          <a href="/images/air-gap-for-inrunner-motor.webp" target="_blank" rel="noopener"><img src="/images/air-gap-for-inrunner-motor.webp" alt="Zračna reža motorja z notranjim rotorjem in tangencialnimi magneti" className="w-full rounded-xl shadow-md mb-6" /></a>
+          <a href="/images/air-gap-for-inrunner-motor.webp" target="_blank" rel="noopener"><img src="/images/air-gap-for-inrunner-motor.webp" width={1280} height={552} alt="Zračna reža motorja z notranjim rotorjem in tangencialnimi magneti" className="w-full rounded-xl shadow-md mb-6" /></a>
           <p className="text-text-secondary leading-relaxed mb-6">
             
             Zasnova z notranjim rotorjem in <strong>tangencialnim magnetenjem</strong>  ustvari bistveno drugačen magnetni krog. Magneti so namagneteni tangencialno (v smeri vrtenja), kar povzroči koncentracijo magnetnega pretoka med sosednjimi magneti.
@@ -92,7 +92,7 @@ export default function InrunnerVsOutrunnerPage() {
             Izboljšanje izhaja iz koncentracije magnetnega pretoka med tangencialno namagnetenimi magneti, podobne Halbachovi razporeditvi. Koncentrirano polje poveča B v enačbi navora in neposredno pomnoži izhodni navor, ne da bi povečalo velikost ali maso motorja.
           </p>
 
-          <a href="/images/Tangential-magnetic-polarization.webp" target="_blank" rel="noopener"><img src="/images/Tangential-magnetic-polarization.webp" alt="Tangencialno magnetenje" className="w-full rounded-xl shadow-md mt-8 mb-4" /></a>
+          <a href="/images/Tangential-magnetic-polarization.webp" target="_blank" rel="noopener"><img src="/images/Tangential-magnetic-polarization.webp" width={1280} height={649} alt="Tangencialno magnetenje" className="w-full rounded-xl shadow-md mt-8 mb-4" /></a>
           <h2 className="text-2xl font-bold mt-8 mb-4 text-text-primary">Rezultati simulacij</h2>
           <p className="text-text-secondary leading-relaxed mb-4">
             

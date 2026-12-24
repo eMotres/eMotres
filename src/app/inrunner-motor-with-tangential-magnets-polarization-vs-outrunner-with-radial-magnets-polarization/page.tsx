@@ -36,7 +36,7 @@ export default function InrunnerVsOutrunnerPage() {
 
         <div className="text-text-primary">
 
-          <a href="/images/outranner-vs-inranner-1024x479.webp" target="_blank" rel="noopener"><img src="/images/outranner-vs-inranner-1024x479.webp" alt="Outrunner vs Inrunner motor comparison" className="w-full rounded-2xl shadow-lg mb-12" /></a>
+          <a href="/images/outranner-vs-inranner-1024x479.webp" target="_blank" rel="noopener"><img src="/images/outranner-vs-inranner-1024x479.webp" width={1154} height={540} alt="Outrunner vs Inrunner motor comparison" className="w-full rounded-2xl shadow-lg mb-12" /></a>
           <h2 className="text-2xl font-bold mt-4 mb-4 text-text-primary">Torque Equation in Synchronous Motors</h2>
           <p className="text-text-secondary leading-relaxed mb-6">
             The torque in a synchronous motor or generator is directly proportional to the stator field strength, rotor field strength, and the sine of the angle between them — as well as the area of the gap between the stator and the rotor.
@@ -58,7 +58,7 @@ export default function InrunnerVsOutrunnerPage() {
           </p>
 
           <h2 className="text-2xl font-bold mt-12 mb-4 text-text-primary">Magnetic Field at Air Gap — Outrunner Motor</h2>
-          <a href="/images/air-gap-for-outrunner-motor-1024x466.webp" target="_blank" rel="noopener"><img src="/images/air-gap-for-outrunner-motor-1024x466.webp" alt="Air gap for outrunner motor" className="w-full rounded-xl shadow-md mb-6" /></a>
+          <a href="/images/air-gap-for-outrunner-motor-1024x466.webp" target="_blank" rel="noopener"><img src="/images/air-gap-for-outrunner-motor-1024x466.webp" width={1280} height={582} alt="Air gap for outrunner motor" className="w-full rounded-xl shadow-md mb-6" /></a>
           <p className="text-text-secondary leading-relaxed mb-6">
             In a conventional outrunner motor with radial magnet polarization, the magnetic field at the air gap is limited by the geometry of the radial magnet arrangement. The magnets are polarized perpendicular to the rotor surface, and the resulting flux density in the air gap is constrained by the magnet grade and volume.
           </p>
@@ -67,7 +67,7 @@ export default function InrunnerVsOutrunnerPage() {
           </p>
 
           <h2 className="text-2xl font-bold mt-12 mb-4 text-text-primary">Magnetic Field at Air Gap — Inrunner Motor</h2>
-          <a href="/images/air-gap-for-inrunner-motor.webp" target="_blank" rel="noopener"><img src="/images/air-gap-for-inrunner-motor.webp" alt="Air gap for inrunner motor with tangential magnets" className="w-full rounded-xl shadow-md mb-6" /></a>
+          <a href="/images/air-gap-for-inrunner-motor.webp" target="_blank" rel="noopener"><img src="/images/air-gap-for-inrunner-motor.webp" width={1280} height={552} alt="Air gap for inrunner motor with tangential magnets" className="w-full rounded-xl shadow-md mb-6" /></a>
           <p className="text-text-secondary leading-relaxed mb-6">
             The inrunner configuration with <strong>tangential magnet polarization</strong> achieves a fundamentally different magnetic circuit. Magnets are polarized tangentially (along the direction of rotation), creating a flux concentration effect between adjacent magnets.
           </p>
@@ -83,7 +83,7 @@ export default function InrunnerVsOutrunnerPage() {
             This improvement comes from the Halbach-like flux concentration between tangentially polarized magnets. The concentrated field effectively increases B in the torque equation, directly multiplying output torque without increasing motor size or weight.
           </p>
 
-          <a href="/images/Tangential-magnetic-polarization.webp" target="_blank" rel="noopener"><img src="/images/Tangential-magnetic-polarization.webp" alt="Tangential magnetic polarization" className="w-full rounded-xl shadow-md mt-8 mb-4" /></a>
+          <a href="/images/Tangential-magnetic-polarization.webp" target="_blank" rel="noopener"><img src="/images/Tangential-magnetic-polarization.webp" width={1280} height={649} alt="Tangential magnetic polarization" className="w-full rounded-xl shadow-md mt-8 mb-4" /></a>
           <h2 className="text-2xl font-bold mt-8 mb-4 text-text-primary">Simulation Results</h2>
           <p className="text-text-secondary leading-relaxed mb-4">
             Simulation data comparing two motors with identical specifications:

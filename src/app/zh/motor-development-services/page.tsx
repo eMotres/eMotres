@@ -28,9 +28,9 @@ const ServicePage = () => {
             <p><strong>机械仿真：</strong> 我们的团队使用 Fusion 360 进行机械仿真，确保电机在不同工况下的结构完整性和耐用性。</p>
             <p><strong>热仿真：</strong> 我们借助 Fusion 360 进行热仿真，以有效管理散热，确保长期的可靠性和性能。</p>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 my-12">
-              <Image src="/images/elect2.webp" alt="电磁仿真" width={500} height={300} className="rounded-lg shadow-md" />
-              <Image src="/images/mech2.webp" alt="机械仿真" width={500} height={300} className="rounded-lg shadow-md" />
-              <Image src="/images/therm1.webp" alt="热仿真" width={500} height={300} className="rounded-lg shadow-md" />
+              <Image src="/images/elect2.webp" alt="电磁仿真" width={500} height={311} className="rounded-lg shadow-md" />
+              <Image src="/images/mech2.webp" alt="机械仿真" width={500} height={516} className="rounded-lg shadow-md" />
+              <Image src="/images/therm1.webp" alt="热仿真" width={500} height={942} className="rounded-lg shadow-md" />
             </div>
             <h3>3. 详细图纸：</h3>
             <p>我们在 Fusion 360 方面的专长使我们能够创建精确的机械图纸，为电机设计提供准确的呈现，从而实现无缝生产。</p>
@@ -39,9 +39,9 @@ const ServicePage = () => {
             <h3>5. 量产：</h3>
             <p>设计经过验证后，我们支持向量产的过渡，确保每台电机都符合我们的高质量标准。</p>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 my-12">
-                <Image src="/images/motor4.webp" alt="电机 4" width={500} height={300} className="rounded-lg shadow-md" />
-                <Image src="/images/motor2.webp" alt="电机 2" width={500} height={300} className="rounded-lg shadow-md" />
-                <Image src="/images/motor1.webp" alt="电机 1" width={500} height={300} className="rounded-lg shadow-md" />
+                <Image src="/images/motor4.webp" alt="电机 4" width={500} height={452} className="rounded-lg shadow-md" />
+                <Image src="/images/motor2.webp" alt="电机 2" width={500} height={506} className="rounded-lg shadow-md" />
+                <Image src="/images/motor1.webp" alt="电机 1" width={500} height={480} className="rounded-lg shadow-md" />
             </div>
             <h3>合作伙伴关系：</h3>
             <p>我们以协作的方式为荣，在整个研发过程中与客户紧密合作，确保最终产品满足他们的具体需求。我们的团队致力于在电机研发生命周期的每个阶段提供创新的解决方案和卓越的服务。</p>

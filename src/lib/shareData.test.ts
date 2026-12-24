@@ -7,6 +7,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { pictureSize } from './pictureSize.ts';
 
 const app = new URL('../app/', import.meta.url);
 const read = (path: string) => readFileSync(new URL(path, app), 'utf8');
@@ -21,18 +22,6 @@ function block(text: string, key: string): string {
     if (text[i] === '}' && (depth -= 1) === 0) return text.slice(start, i + 1);
   }
   throw new Error(`${key} does not end`);
-}
-
-/** Width and height from the head of a PNG or WebP file. */
-function pictureSize(path: string): [number, number] {
-  const file = readFileSync(new URL(`../../public${path}`, import.meta.url));
-  if (file.toString('latin1', 1, 4) === 'PNG') return [file.readUInt32BE(16), file.readUInt32BE(20)];
-  assert.equal(file.toString('latin1', 8, 12), 'WEBP', path);
-  const kind = file.toString('latin1', 12, 16);
-  if (kind === 'VP8X') return [1 + file.readUIntLE(24, 3), 1 + file.readUIntLE(27, 3)];
-  if (kind === 'VP8 ') return [file.readUInt16LE(26) & 0x3fff, file.readUInt16LE(28) & 0x3fff];
-  const bits = file.readUInt32LE(21);
-  return [1 + (bits & 0x3fff), 1 + ((bits >> 14) & 0x3fff)];
 }
 
 for (const layout of ['layout.tsx', 'sl/layout.tsx', 'zh/layout.tsx']) {

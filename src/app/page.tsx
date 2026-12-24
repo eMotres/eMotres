@@ -156,6 +156,7 @@ export default function Home() {
             <div className="flex justify-center mb-8">
               <img
                 src="/aerostator-core.webp"
+                width={920} height={829}
                 alt="AeroStator Core — eMotres patented motor stator"
                 className="w-full max-w-xl object-contain select-none drop-shadow-xl"
               />

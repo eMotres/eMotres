@@ -28,9 +28,9 @@ const ServicePage = () => {
             <p><strong>Mechanical Simulation:</strong> Our team uses Fusion 360 for mechanical simulations, ensuring the structural integrity and durability of the motor under different operating conditions.</p>
             <p><strong>Thermal Simulation:</strong> With Fusion 360, we conduct thermal simulations to manage heat dissipation effectively, ensuring long-term reliability and performance.</p>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 my-12">
-              <Image src="/images/elect2.webp" alt="Electromagnetic Simulation" width={500} height={300} className="rounded-lg shadow-md" />
-              <Image src="/images/mech2.webp" alt="Mechanical Simulation" width={500} height={300} className="rounded-lg shadow-md" />
-              <Image src="/images/therm1.webp" alt="Thermal Simulation" width={500} height={300} className="rounded-lg shadow-md" />
+              <Image src="/images/elect2.webp" alt="Electromagnetic Simulation" width={500} height={311} className="rounded-lg shadow-md" />
+              <Image src="/images/mech2.webp" alt="Mechanical Simulation" width={500} height={516} className="rounded-lg shadow-md" />
+              <Image src="/images/therm1.webp" alt="Thermal Simulation" width={500} height={942} className="rounded-lg shadow-md" />
             </div>
             <h3>3. Detailed Drawings:</h3>
             <p>Our expertise in Fusion 360 enables us to create precise mechanical drawings, offering an accurate representation of the motor design for seamless production.</p>
@@ -39,9 +39,9 @@ const ServicePage = () => {
             <h3>5. Mass Production:</h3>
             <p>Once the design is validated, we support the transition to mass production, ensuring that every motor meets our high-quality standards.</p>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 my-12">
-                <Image src="/images/motor4.webp" alt="Motor 4" width={500} height={300} className="rounded-lg shadow-md" />
-                <Image src="/images/motor2.webp" alt="Motor 2" width={500} height={300} className="rounded-lg shadow-md" />
-                <Image src="/images/motor1.webp" alt="Motor 1" width={500} height={300} className="rounded-lg shadow-md" />
+                <Image src="/images/motor4.webp" alt="Motor 4" width={500} height={452} className="rounded-lg shadow-md" />
+                <Image src="/images/motor2.webp" alt="Motor 2" width={500} height={506} className="rounded-lg shadow-md" />
+                <Image src="/images/motor1.webp" alt="Motor 1" width={500} height={480} className="rounded-lg shadow-md" />
             </div>
             <h3>Collaborative Partnerships:</h3>
             <p>We pride ourselves on our collaborative approach, working closely with clients throughout the development process to ensure the final product meets their specific needs. Our team is committed to providing innovative solutions and exceptional service at every stage of the motor development lifecycle.</p>

@@ -33,14 +33,14 @@ export default function ZhRadialGoAxialPage() {
           <p className="text-xl text-text-secondary leading-relaxed mb-8">
             采用取向硅钢（GO 钢）铁芯的径向电机与 YASA、Emrax 轴向电机设计的技术对比——从多个工程维度分析性能表现。
           </p>
-          <img src="/images/motres-cooling-system.png" alt="径向 GO 钢电机与轴向电机对比" className="w-full rounded-2xl shadow-lg" />
+          <img src="/images/motres-cooling-system.png" width={1000} height={600} alt="径向 GO 钢电机与轴向电机对比" className="w-full rounded-2xl shadow-lg" />
         </header>
 
         <div className="prose prose-lg max-w-none text-text-primary">
 
           <div className="grid grid-cols-2 gap-4 mt-12 mb-8">
-            <img src="/images/soft-magnetic-composite.png" alt="软磁复合材料" className="rounded-xl w-full" />
-            <img src="/images/Grain-Oriented-Steel.jpg" alt="取向硅钢" className="rounded-xl w-full" />
+            <img src="/images/soft-magnetic-composite.png" width={617} height={617} alt="软磁复合材料" className="rounded-xl w-full" />
+            <img src="/images/Grain-Oriented-Steel.jpg" width={476} height={476} alt="取向硅钢" className="rounded-xl w-full" />
           </div>
           <h2 className="text-2xl font-bold mt-4 mb-4 text-text-primary">铁芯材料</h2>
           <p className="text-text-secondary leading-relaxed mb-6">
@@ -67,9 +67,9 @@ export default function ZhRadialGoAxialPage() {
           </p>
 
           <div className="grid grid-cols-3 gap-4 mt-12 mb-4">
-            <img src="/images/Axial-magnet.png" alt="轴向磁体" className="rounded-xl w-full" />
-            <img src="/images/Radial-magnet.png" alt="径向磁体" className="rounded-xl w-full" />
-            <img src="/images/Motres_magnets.png" alt="eMotres 切向磁体" className="rounded-xl w-full" />
+            <img src="/images/Axial-magnet.png" width={800} height={737} alt="轴向磁体" className="rounded-xl w-full" />
+            <img src="/images/Radial-magnet.png" width={800} height={737} alt="径向磁体" className="rounded-xl w-full" />
+            <img src="/images/Motres_magnets.png" width={800} height={800} alt="eMotres 切向磁体" className="rounded-xl w-full" />
           </div>
           <h2 className="text-2xl font-bold mt-4 mb-4 text-text-primary">磁系统</h2>
           <p className="text-text-secondary leading-relaxed mb-6">
@@ -84,7 +84,7 @@ export default function ZhRadialGoAxialPage() {
             </p>
           </div>
 
-          <img src="/images/axial_vs_radial.png" alt="轴向与径向效率对比图" className="w-full rounded-xl shadow-md mt-8 mb-4" />
+          <img src="/images/axial_vs_radial.png" width={821} height={712} alt="轴向与径向效率对比图" className="w-full rounded-xl shadow-md mt-8 mb-4" />
           <h2 className="text-2xl font-bold mt-8 mb-4 text-text-primary">主要发现</h2>
           <p className="text-text-secondary leading-relaxed mb-6">
             性能分析表明，设计得当的径向 GO 钢电机可以达到与轴向结构相当甚至更优的效率，这挑战了业界普遍认为轴向电机更优越的假设。

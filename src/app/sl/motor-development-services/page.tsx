@@ -28,9 +28,9 @@ const ServicePage = () => {
             <p><strong>Mehanska simulacija:</strong>  Naša ekipa za mehanske simulacije uporablja Fusion 360, s čimer zagotavlja konstrukcijsko celovitost in vzdržljivost motorja v različnih obratovalnih razmerah.</p>
             <p><strong>Toplotna simulacija:</strong>  S programom Fusion 360 izvajamo toplotne simulacije za učinkovito odvajanje toplote ter zagotavljanje dolgoročne zanesljivosti in zmogljivosti.</p>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 my-12">
-              <Image src="/images/elect2.webp" alt="Elektromagnetna simulacija" width={500} height={300} className="rounded-lg shadow-md" />
-              <Image src="/images/mech2.webp" alt="Mehanska simulacija" width={500} height={300} className="rounded-lg shadow-md" />
-              <Image src="/images/therm1.webp" alt="Toplotna simulacija" width={500} height={300} className="rounded-lg shadow-md" />
+              <Image src="/images/elect2.webp" alt="Elektromagnetna simulacija" width={500} height={311} className="rounded-lg shadow-md" />
+              <Image src="/images/mech2.webp" alt="Mehanska simulacija" width={500} height={516} className="rounded-lg shadow-md" />
+              <Image src="/images/therm1.webp" alt="Toplotna simulacija" width={500} height={942} className="rounded-lg shadow-md" />
             </div>
             <h3>3. Podrobne risbe:</h3>
             <p>Naše strokovno znanje v programu Fusion 360 nam omogoča izdelavo natančnih tehničnih risb, ki zvesto prikazujejo zasnovo motorja za nemoteno proizvodnjo.</p>
@@ -39,9 +39,9 @@ const ServicePage = () => {
             <h3>5. Serijska proizvodnja:</h3>
             <p>Po validaciji zasnove podpiramo prehod v serijsko proizvodnjo in zagotavljamo, da vsak motor izpolnjuje naše visoke standarde kakovosti.</p>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 my-12">
-                <Image src="/images/motor4.webp" alt="Motor 4" width={500} height={300} className="rounded-lg shadow-md" />
-                <Image src="/images/motor2.webp" alt="Motor 2" width={500} height={300} className="rounded-lg shadow-md" />
-                <Image src="/images/motor1.webp" alt="Motor 1" width={500} height={300} className="rounded-lg shadow-md" />
+                <Image src="/images/motor4.webp" alt="Motor 4" width={500} height={452} className="rounded-lg shadow-md" />
+                <Image src="/images/motor2.webp" alt="Motor 2" width={500} height={506} className="rounded-lg shadow-md" />
+                <Image src="/images/motor1.webp" alt="Motor 1" width={500} height={480} className="rounded-lg shadow-md" />
             </div>
             <h3>Partnersko sodelovanje:</h3>
             <p>Ponosni smo na sodelovalni pristop: s strankami tesno sodelujemo skozi celoten razvoj, da končni izdelek izpolni njihove posebne potrebe. Naša ekipa je predana inovativnim rešitvam in odličnim storitvam na vsaki stopnji razvojnega cikla motorja.</p>

@@ -34,14 +34,14 @@ export default function RadialGoAxialPage() {
             
             Tehnična primerjava radialnih motorjev z jedri iz orientirane elektropločevine (GO) in aksialnih motorjev proizvajalcev YASA in Emrax — analiza zmogljivosti z več inženirskih vidikov.
           </p>
-          <img src="/images/motres-cooling-system.png" alt="Primerjava radialnega motorja GO in aksialnega motorja" className="w-full rounded-2xl shadow-lg" />
+          <img src="/images/motres-cooling-system.png" width={1000} height={600} alt="Primerjava radialnega motorja GO in aksialnega motorja" className="w-full rounded-2xl shadow-lg" />
         </header>
 
         <div className="prose prose-lg max-w-none text-text-primary">
 
           <div className="grid grid-cols-2 gap-4 mt-12 mb-8">
-            <img src="/images/soft-magnetic-composite.png" alt="Mehkomagnetni kompozit" className="rounded-xl w-full" />
-            <img src="/images/Grain-Oriented-Steel.jpg" alt="Orientirana elektropločevina" className="rounded-xl w-full" />
+            <img src="/images/soft-magnetic-composite.png" width={617} height={617} alt="Mehkomagnetni kompozit" className="rounded-xl w-full" />
+            <img src="/images/Grain-Oriented-Steel.jpg" width={476} height={476} alt="Orientirana elektropločevina" className="rounded-xl w-full" />
           </div>
           <h2 className="text-2xl font-bold mt-4 mb-4 text-text-primary">Material jedra</h2>
           <p className="text-text-secondary leading-relaxed mb-6">
@@ -72,9 +72,9 @@ export default function RadialGoAxialPage() {
           </p>
 
           <div className="grid grid-cols-3 gap-4 mt-12 mb-4">
-            <img src="/images/Axial-magnet.png" alt="Aksialni magnet" className="rounded-xl w-full" />
-            <img src="/images/Radial-magnet.png" alt="Radialni magnet" className="rounded-xl w-full" />
-            <img src="/images/Motres_magnets.png" alt="Tangencialni magneti eMotres" className="rounded-xl w-full" />
+            <img src="/images/Axial-magnet.png" width={800} height={737} alt="Aksialni magnet" className="rounded-xl w-full" />
+            <img src="/images/Radial-magnet.png" width={800} height={737} alt="Radialni magnet" className="rounded-xl w-full" />
+            <img src="/images/Motres_magnets.png" width={800} height={800} alt="Tangencialni magneti eMotres" className="rounded-xl w-full" />
           </div>
           <h2 className="text-2xl font-bold mt-4 mb-4 text-text-primary">Magnetni sistemi</h2>
           <p className="text-text-secondary leading-relaxed mb-6">
@@ -92,7 +92,7 @@ export default function RadialGoAxialPage() {
             </p>
           </div>
 
-          <img src="/images/axial_vs_radial.png" alt="Graf primerjave izkoristka aksialnega in radialnega motorja" className="w-full rounded-xl shadow-md mt-8 mb-4" />
+          <img src="/images/axial_vs_radial.png" width={821} height={712} alt="Graf primerjave izkoristka aksialnega in radialnega motorja" className="w-full rounded-xl shadow-md mt-8 mb-4" />
           <h2 className="text-2xl font-bold mt-8 mb-4 text-text-primary">Ključne ugotovitve</h2>
           <p className="text-text-secondary leading-relaxed mb-6">
             

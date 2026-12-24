@@ -37,7 +37,7 @@ export default function ZhInrunnerVsOutrunnerPage() {
 
         <div className="text-text-primary">
 
-          <a href="/images/outranner-vs-inranner-1024x479.webp" target="_blank" rel="noopener"><img src="/images/outranner-vs-inranner-1024x479.webp" alt="外转子与内转子电机对比" className="w-full rounded-2xl shadow-lg mb-12" /></a>
+          <a href="/images/outranner-vs-inranner-1024x479.webp" target="_blank" rel="noopener"><img src="/images/outranner-vs-inranner-1024x479.webp" width={1154} height={540} alt="外转子与内转子电机对比" className="w-full rounded-2xl shadow-lg mb-12" /></a>
           <h2 className="text-2xl font-bold mt-4 mb-4 text-text-primary">同步电机中的扭矩方程</h2>
           <p className="text-text-secondary leading-relaxed mb-6">
             同步电机或发电机的扭矩与定子磁场强度、转子磁场强度以及两者夹角的正弦值成正比——同时也与定子和转子之间的气隙面积成正比。
@@ -59,7 +59,7 @@ export default function ZhInrunnerVsOutrunnerPage() {
           </p>
 
           <h2 className="text-2xl font-bold mt-12 mb-4 text-text-primary">气隙磁场——外转子电机</h2>
-          <a href="/images/air-gap-for-outrunner-motor-1024x466.webp" target="_blank" rel="noopener"><img src="/images/air-gap-for-outrunner-motor-1024x466.webp" alt="外转子电机的气隙" className="w-full rounded-xl shadow-md mb-6" /></a>
+          <a href="/images/air-gap-for-outrunner-motor-1024x466.webp" target="_blank" rel="noopener"><img src="/images/air-gap-for-outrunner-motor-1024x466.webp" width={1280} height={582} alt="外转子电机的气隙" className="w-full rounded-xl shadow-md mb-6" /></a>
           <p className="text-text-secondary leading-relaxed mb-6">
             在采用径向磁化的传统外转子电机中，气隙处的磁场受限于径向磁体排布的几何结构。磁体沿垂直于转子表面的方向极化，气隙中由此产生的磁通密度受磁体牌号和体积的制约。
           </p>
@@ -68,7 +68,7 @@ export default function ZhInrunnerVsOutrunnerPage() {
           </p>
 
           <h2 className="text-2xl font-bold mt-12 mb-4 text-text-primary">气隙磁场——内转子电机</h2>
-          <a href="/images/air-gap-for-inrunner-motor.webp" target="_blank" rel="noopener"><img src="/images/air-gap-for-inrunner-motor.webp" alt="采用切向磁体的内转子电机气隙" className="w-full rounded-xl shadow-md mb-6" /></a>
+          <a href="/images/air-gap-for-inrunner-motor.webp" target="_blank" rel="noopener"><img src="/images/air-gap-for-inrunner-motor.webp" width={1280} height={552} alt="采用切向磁体的内转子电机气隙" className="w-full rounded-xl shadow-md mb-6" /></a>
           <p className="text-text-secondary leading-relaxed mb-6">
             采用<strong>切向磁化</strong>的内转子结构实现了一种截然不同的磁路。磁体沿切向（即旋转方向）极化，在相邻磁体之间形成磁通汇聚效应。
           </p>
@@ -84,7 +84,7 @@ export default function ZhInrunnerVsOutrunnerPage() {
             这一提升源自切向极化磁体之间类似 Halbach 阵列的磁通汇聚效应。汇聚后的磁场有效提高了扭矩方程中的 B 值，在不增加电机尺寸或重量的前提下直接倍增输出扭矩。
           </p>
 
-          <a href="/images/Tangential-magnetic-polarization.webp" target="_blank" rel="noopener"><img src="/images/Tangential-magnetic-polarization.webp" alt="切向磁化" className="w-full rounded-xl shadow-md mt-8 mb-4" /></a>
+          <a href="/images/Tangential-magnetic-polarization.webp" target="_blank" rel="noopener"><img src="/images/Tangential-magnetic-polarization.webp" width={1280} height={649} alt="切向磁化" className="w-full rounded-xl shadow-md mt-8 mb-4" /></a>
           <h2 className="text-2xl font-bold mt-8 mb-4 text-text-primary">仿真结果</h2>
           <p className="text-text-secondary leading-relaxed mb-4">
             两台规格完全相同的电机的仿真数据对比：
