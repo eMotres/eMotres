@@ -226,7 +226,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                     Request a Quote
                   </Link>
                   <Link
-                    href="/contact"
+                    href="/contact-us"
                     className="flex-1 text-center bg-surface-secondary text-text-primary font-bold py-4 px-8 rounded-xl hover:bg-surface-tertiary transition-colors border border-surface-tertiary"
                   >
                     Contact Us
