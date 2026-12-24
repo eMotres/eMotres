@@ -25,8 +25,11 @@ export function niceScale(min: number, max: number, maxTicks = 8) {
  * in 47–84 % uses the full height instead of the top third of a 0–90 axis.
  */
 export function yAxisFor(values: number[], maxTicks = 8) {
-  const dMin = Math.min(...values);
   const dMax = Math.max(...values);
+  const measured = Math.min(...values);
+  // A meter showing -2 W at idle, on a chart up to 1,800 W, is a zero with an
+  // offset. Taken at its word it cost half the chart: an axis from -1,000 W.
+  const dMin = measured < 0 && -measured <= 0.02 * dMax ? 0 : measured;
   const pad = (dMax - dMin || Math.abs(dMax) || 1) * 0.08;
   // Never let the padding push the floor below zero for physically non-negative
   // quantities (torque, power, current) — a "-200 W" tick is nonsense. Series
