@@ -43,8 +43,12 @@ ALLOWED_ORIGINS = {
 
 MAX_BODY_BYTES = 32768
 
+# Accepted forms per client address and window.
 RATE_LIMIT = int(os.environ.get("RATE_LIMIT", "5"))
 RATE_WINDOW = int(os.environ.get("RATE_WINDOW", "3600"))
+# Everything an address sends, refused forms included. It only stops a flood,
+# so it is far above what a person correcting a form ever needs.
+ATTEMPT_LIMIT = int(os.environ.get("ATTEMPT_LIMIT", "60"))
 
 LEADS_PATH = os.environ.get("LEADS_PATH", "/srv/motres/forms/leads.jsonl")
 
@@ -131,6 +135,7 @@ class RateLimiter:
 
 
 rate_limiter = RateLimiter(RATE_LIMIT, RATE_WINDOW)
+attempt_limiter = RateLimiter(ATTEMPT_LIMIT, RATE_WINDOW)
 
 # --------------------------------------------------------------------------
 # Lead storage — append-only JSONL, flushed + fsynced before we ever try to
@@ -378,7 +383,7 @@ class FormsHandler(BaseHTTPRequestHandler):
 
         raw = self.rfile.read(length) if length > 0 else b""
 
-        if not rate_limiter.check_and_record(ip):
+        if not attempt_limiter.check_and_record(ip):
             self._send_json(429, {"ok": False, "error": "rate_limited"})
             return
 
@@ -404,6 +409,12 @@ class FormsHandler(BaseHTTPRequestHandler):
         error = validate(data)
         if error:
             self._send_json(400, {"ok": False, "error": error})
+            return
+
+        # Counted here, not on arrival: a visitor who corrects the form a few
+        # times must still have his allowance when it is finally right.
+        if not rate_limiter.check_and_record(ip):
+            self._send_json(429, {"ok": False, "error": "rate_limited"})
             return
 
         locale = data.get("locale") or "en"

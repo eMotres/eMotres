@@ -73,8 +73,16 @@ curl -i -X POST https://aerostator.com/forms/submit \
 
 A valid submission returns `{"ok":true}`. A validation problem returns
 `{"ok":false,"error":"<what exactly is wrong>"}` with HTTP 400. More than
-`RATE_LIMIT` submissions from the same IP within `RATE_WINDOW` seconds
-returns HTTP 429 `{"ok":false,"error":"rate_limited"}`.
+`RATE_LIMIT` accepted submissions from the same IP within `RATE_WINDOW`
+seconds returns HTTP 429 `{"ok":false,"error":"rate_limited"}`. Refused ones
+do not count towards that limit; they have their own, much higher
+`ATTEMPT_LIMIT`, which only stops a flood.
+
+## Tests
+
+```bash
+python3 -m unittest discover -s forms-service -v
+```
 
 ## Reading leads
 
