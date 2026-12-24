@@ -336,7 +336,7 @@ export default function OrderStatusView({ locale = 'en' }: { locale?: Locale }) 
 
   if (error) {
     return (
-      <div className="rounded-xl border border-amber-200 bg-amber-50 text-amber-900 p-5">
+      <div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 text-amber-900 p-5">
         <p>{error}</p>
       </div>
     );

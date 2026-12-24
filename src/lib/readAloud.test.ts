@@ -39,3 +39,16 @@ test('no English names on Chinese and Slovenian pages', () => {
   }
   assert.deepEqual(english, []);
 });
+
+test('an error that appears on the page is read out', () => {
+  let shown = 0;
+  for (const view of ['CheckoutView', 'OrderStatusView', 'WithdrawView', 'ContactForm', 'QuoteForm']) {
+    const text = read(`components/${view}.tsx`);
+    // Where the page prints an error: {error}, {quoteError}, {placeError}
+    for (const { index } of text.matchAll(/>\s*\{(?:error|\w+Error)\}\s*</g)) {
+      shown += 1;
+      assert.match(text.slice(Math.max(0, index - 260), index + 1), /role="alert"/, `${view}: ${text.slice(index, index + 30).trim()}`);
+    }
+  }
+  assert.ok(shown >= 4, `${shown} errors found`);
+});

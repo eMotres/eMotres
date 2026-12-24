@@ -668,7 +668,7 @@ export default function CheckoutView({ locale = 'en' }: { locale?: Locale }) {
         {pricing && <p className="text-sm text-text-secondary">{s.pricing}</p>}
 
         {quoteError && !pricing && (
-          <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-3">
+          <p role="alert" className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-3">
             {quoteError}
           </p>
         )}
@@ -740,7 +740,7 @@ export default function CheckoutView({ locale = 'en' }: { locale?: Locale }) {
         </label>
 
         {placeError && (
-          <p className="mt-4 text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg p-3">
+          <p role="alert" className="mt-4 text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg p-3">
             {placeError}
           </p>
         )}
