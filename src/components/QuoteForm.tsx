@@ -5,7 +5,7 @@ import { localePath } from '@/i18n/locales';
 import { useState } from 'react';
 import Link from 'next/link';
 import { trackLead } from '@/lib/gtag';
-import { FORMS_ENDPOINT } from '@/lib/forms';
+import { FORMS_ENDPOINT, TRAP_FIELD, formBody } from '@/lib/forms';
 import type { Locale } from '@/i18n/dictionaries';
 
 // User-visible copy only. The forms-service field names stay English.
@@ -63,7 +63,7 @@ const strings = {
 const QuoteForm = ({ locale = 'en' }: { locale?: Locale }) => {
   const t = strings[locale];
   const [form, setForm] = useState({ name: '', email: '', message: '' });
-  const [company, setCompany] = useState(''); // honeypot — must stay empty
+  const [trap, setTrap] = useState(''); // honeypot — must stay empty
   const [errors, setErrors] = useState<Partial<Record<string, string>>>({});
   const [status, setStatus] = useState<'idle' | 'sending' | 'success' | 'error'>('idle');
 
@@ -86,20 +86,13 @@ const QuoteForm = ({ locale = 'en' }: { locale?: Locale }) => {
       const res = await fetch(FORMS_ENDPOINT, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          form: 'quote',
-          name: form.name,
-          email: form.email,
-          message: form.message,
-          locale,
-          company,
-        }),
+        body: JSON.stringify(formBody('quote', form, trap, locale)),
       });
 
       if (res.ok) {
         setStatus('success');
         setForm({ name: '', email: '', message: '' });
-        setCompany('');
+        setTrap('');
         trackLead('get-a-quote');
       } else {
         setStatus('error');
@@ -135,9 +128,9 @@ const QuoteForm = ({ locale = 'en' }: { locale?: Locale }) => {
           that auto-fill every field get silently dropped server-side. */}
       <input
         type="text"
-        name="company"
-        value={company}
-        onChange={e => setCompany(e.target.value)}
+        name={TRAP_FIELD}
+        value={trap}
+        onChange={e => setTrap(e.target.value)}
         tabIndex={-1}
         autoComplete="off"
         aria-hidden="true"

@@ -5,7 +5,7 @@ import { localePath } from '@/i18n/locales';
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { trackLead } from '@/lib/gtag';
-import { FORMS_ENDPOINT } from '@/lib/forms';
+import { FORMS_ENDPOINT, TRAP_FIELD, formBody } from '@/lib/forms';
 import type { Locale } from '@/i18n/dictionaries';
 
 // User-visible copy. Backend-facing values (forms-service field names)
@@ -70,7 +70,7 @@ const strings = {
 const ContactForm = ({ locale = 'en' }: { locale?: Locale }) => {
   const t = strings[locale];
   const [form, setForm] = useState({ name: '', email: '', subject: '', message: '' });
-  const [company, setCompany] = useState(''); // honeypot — must stay empty
+  const [trap, setTrap] = useState(''); // honeypot — must stay empty
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [status, setStatus] = useState<'idle' | 'sending' | 'success' | 'error'>('idle');
 
@@ -93,21 +93,13 @@ const ContactForm = ({ locale = 'en' }: { locale?: Locale }) => {
       const res = await fetch(FORMS_ENDPOINT, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          form: 'contact',
-          name: form.name,
-          email: form.email,
-          subject: form.subject,
-          message: form.message,
-          locale,
-          company,
-        }),
+        body: JSON.stringify(formBody('contact', form, trap, locale)),
       });
 
       if (res.ok) {
         setStatus('success');
         setForm({ name: '', email: '', subject: '', message: '' });
-        setCompany('');
+        setTrap('');
         trackLead('contact');
       } else {
         setStatus('error');
@@ -143,9 +135,9 @@ const ContactForm = ({ locale = 'en' }: { locale?: Locale }) => {
           that auto-fill every field get silently dropped server-side. */}
       <input
         type="text"
-        name="company"
-        value={company}
-        onChange={e => setCompany(e.target.value)}
+        name={TRAP_FIELD}
+        value={trap}
+        onChange={e => setTrap(e.target.value)}
         tabIndex={-1}
         autoComplete="off"
         aria-hidden="true"
