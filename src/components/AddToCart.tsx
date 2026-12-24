@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import type { Product } from '@/lib/products';
 import type { Locale } from '@/i18n/dictionaries';
+import QuantityInput from '@/components/QuantityInput';
 import { MAX_QUANTITY, useCart } from '@/lib/cart';
 import { catalogPrices } from '@/lib/pricing';
 import { useStock } from '@/lib/stock';
@@ -90,13 +91,11 @@ export default function AddToCart({
           <label className="text-sm text-text-secondary" htmlFor={`qty-${product.slug}`}>
             {s.quantity}
           </label>
-          <input
+          <QuantityInput
             id={`qty-${product.slug}`}
-            type="number"
-            min={1}
             max={most}
             value={quantity}
-            onChange={e => setQuantity(Math.max(1, Math.min(most, Number(e.target.value) || 1)))}
+            onChange={setQuantity}
             className="w-20 rounded-lg border border-surface-tertiary bg-surface-primary px-3 py-2 text-text-primary"
           />
           {inCart > 0 && (

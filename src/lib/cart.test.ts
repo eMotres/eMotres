@@ -1,7 +1,9 @@
 import { beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { MAX_QUANTITY, addToCart, clearCart, readCart, removeFromCart, setCartQuantity } from './cart.ts';
+import {
+  MAX_QUANTITY, addToCart, clearCart, readCart, removeFromCart, setCartQuantity, typedQuantity,
+} from './cart.ts';
 import { readPlacedOrders, rememberOrder, tokenFor } from './orders.ts';
 
 /** A browser with a working store, a full one, or one that lets nobody near it. */
@@ -61,6 +63,19 @@ test('the cart takes no more of one motor than the shop accepts', () => {
     const view = readFileSync(new URL(`../components/${file}.tsx`, import.meta.url), 'utf8');
     assert.match(view, /MAX_QUANTITY/, file);
     assert.doesNotMatch(view, /\b(50|99)\b/, file);
+  }
+});
+
+test('a number can be deleted and typed anew', () => {
+  assert.equal(typedQuantity('5', 50), 5);
+  assert.equal(typedQuantity('75', 50), 50);
+  assert.equal(typedQuantity('2.7', 50), 2);
+  // Not yet a number. Taken for 1, "delete the 1, type 5" made it 15.
+  for (const text of ['', '0', '-', '-3', 'x']) assert.equal(typedQuantity(text, 50), null, text);
+  for (const file of ['CartView', 'AddToCart']) {
+    const view = readFileSync(new URL(`../components/${file}.tsx`, import.meta.url), 'utf8');
+    assert.match(view, /<QuantityInput/, file);
+    assert.doesNotMatch(view, /Number\(e\.target\.value\) \|\| 1/, file);
   }
 });
 

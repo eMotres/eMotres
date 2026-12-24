@@ -75,6 +75,12 @@ export function cartCount(items: CartItem[]): number {
   return items.reduce((n, i) => n + i.quantity, 0);
 }
 
+/** What was typed into a quantity field, or null while it is not a number yet. */
+export function typedQuantity(text: string, max: number): number | null {
+  const typed = Math.trunc(Number(text));
+  return typed >= 1 ? Math.min(max, typed) : null;
+}
+
 export function addToCart(sku: string, quantity = 1): void {
   const next = readCart();
   const found = next.find(i => i.sku === sku);
