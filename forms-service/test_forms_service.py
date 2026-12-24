@@ -258,5 +258,19 @@ class Repeats(ServiceTest):
         self.assertEqual(len(self.leads()), 4)
 
 
+class Trap(ServiceTest):
+    """The hidden field only a robot fills in."""
+
+    def test_a_form_with_the_hidden_field_filled_in_is_dropped(self) -> None:
+        for field in ("leave_empty", "company"):  # "company": pages opened before the field was renamed
+            with self.subTest(field=field):
+                self.assertEqual(self.post({**GOOD, field: "buy now"}), (200, {"ok": True}))
+        self.assertEqual(self.leads(), [])
+
+    def test_an_empty_hidden_field_is_no_obstacle(self) -> None:
+        self.assertEqual(self.post({**GOOD, "leave_empty": "", "company": " "})[0], 200)
+        self.assertEqual(len(self.leads()), 1)
+
+
 if __name__ == "__main__":
     unittest.main()

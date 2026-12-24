@@ -70,7 +70,7 @@ curl -i https://aerostator.com/forms/health
 curl -i -X POST https://aerostator.com/forms/submit \
   -H 'Content-Type: application/json' \
   -H 'Origin: https://emotres.com' \
-  -d '{"form":"contact","name":"Jane Doe","email":"jane@example.com","subject":"Test","message":"Hello","locale":"en","company":""}'
+  -d '{"form":"contact","name":"Jane Doe","email":"jane@example.com","subject":"Test","message":"Hello","locale":"en","leave_empty":""}'
 ```
 
 A valid submission returns `{"ok":true}`. A validation problem returns

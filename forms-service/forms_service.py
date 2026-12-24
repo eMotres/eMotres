@@ -79,6 +79,10 @@ else:
 EMAIL_RE = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
 VALID_FORMS = {"contact", "quote"}
 VALID_LOCALES = {"en", "sl", "zh"}
+# Hidden fields that a person never sees. The site sends "leave_empty". It used
+# to send "company", a name that browsers fill in by themselves, so that a real
+# enquiry could look like a robot's; still read for pages opened before that.
+TRAP_FIELDS = ("leave_empty", "company")
 
 # --------------------------------------------------------------------------
 # Logging — stdout only (journald captures it under systemd). Never log
@@ -540,8 +544,7 @@ class FormsHandler(BaseHTTPRequestHandler):
         # Honeypot — checked before real validation so a bot filling it in
         # (usually along with garbage in the other fields) is dropped
         # silently without needing valid name/email/message.
-        company = data.get("company")
-        if isinstance(company, str) and company.strip():
+        if any(isinstance(data.get(f), str) and data[f].strip() for f in TRAP_FIELDS):
             log.info("spam dropped (honeypot filled) ip=%s", ip)
             self._send_json(200, {"ok": True})
             return
