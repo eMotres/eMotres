@@ -1510,6 +1510,14 @@ class CompaniesOnly(unittest.TestCase):
         self.assertEqual(self.events(made["reference"]), ["order.created", "order.confirmation"])
         self.assertIsNone(svc.staff_order(made["reference"], ""))
 
+    def test_the_papers_carry_the_vat_number_that_was_checked(self):
+        """The number VIES was asked about is the reason for the 0 %. It must be
+        the one printed on the proforma and handed to the ERP."""
+        for own in ({"vatId": "DE999999999"}, {}):
+            made, order = self.buy(self.body(**own))
+            self.assertEqual(order["customer"]["vatId"], "DE123456789")
+            self.assertIn("DE123456789", svc.documents.proforma_html(order))
+
     def test_who_has_to_wait(self):
         for country, purpose, reasons in (
             ("SI", "integration", []), ("DE", "integration", ["packaging"]),

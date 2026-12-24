@@ -1178,9 +1178,13 @@ def create_order(data: dict, identity: dict | None = None) -> dict:
 
     # The VAT id lives with the rest of the customer's details in the order
     # body, but the quote reads it from the top level. Carry it across rather
-    # than let a business be charged VAT because of where the field sat.
-    if not str(data.get("vatId", "")).strip() and customer.get("vatId"):
-        data = {**data, "vatId": customer["vatId"]}
+    # than let a business be charged VAT because of where the field sat. The
+    # number that is checked is also the one on the papers and in the ERP.
+    vat_id = str(data.get("vatId") or "").strip() or str(customer.get("vatId") or "").strip()
+    data = {**data, "vatId": vat_id}
+    customer.pop("vatId", None)
+    if vat_id:
+        customer["vatId"] = vat_id
 
     with connect() as conn:
         placed = conn.execute(
