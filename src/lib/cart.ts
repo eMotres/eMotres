@@ -8,7 +8,7 @@
 
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useMemo, useSyncExternalStore } from 'react';
 
 const KEY = 'emotres.cart.v1';
 const EVENT = 'emotres:cart';
@@ -36,14 +36,34 @@ function parse(raw: string | null): CartItem[] {
   }
 }
 
+// Set only when the browser stores nothing for us (site data blocked, or full).
+// The cart then lasts until the page is reloaded. The header reads the cart on
+// every page, so an error here would take the whole site down.
+let unsaved: string | null = null;
+
+function readRaw(): string {
+  if (unsaved !== null) return unsaved;
+  try {
+    return window.localStorage.getItem(KEY) ?? '';
+  } catch {
+    return '';
+  }
+}
+
 export function readCart(): CartItem[] {
   if (typeof window === 'undefined') return [];
-  return parse(window.localStorage.getItem(KEY));
+  return parse(readRaw());
 }
 
 function writeCart(items: CartItem[]): void {
   if (typeof window === 'undefined') return;
-  window.localStorage.setItem(KEY, JSON.stringify(items));
+  const raw = JSON.stringify(items);
+  unsaved = null;
+  try {
+    window.localStorage.setItem(KEY, raw);
+  } catch {
+    unsaved = raw;
+  }
   // Same-tab listeners: the storage event only fires in OTHER tabs.
   window.dispatchEvent(new CustomEvent(EVENT));
 }
@@ -52,50 +72,56 @@ export function cartCount(items: CartItem[]): number {
   return items.reduce((n, i) => n + i.quantity, 0);
 }
 
+export function addToCart(sku: string, quantity = 1): void {
+  const next = readCart();
+  const found = next.find(i => i.sku === sku);
+  if (found) found.quantity = Math.min(99, found.quantity + quantity);
+  else next.push({ sku, quantity: Math.max(1, Math.min(99, quantity)) });
+  writeCart(next);
+}
+
+export function setCartQuantity(sku: string, quantity: number): void {
+  const next = readCart()
+    .map(i => (i.sku === sku ? { ...i, quantity: Math.max(0, Math.min(99, Math.trunc(quantity))) } : i))
+    .filter(i => i.quantity > 0);
+  writeCart(next);
+}
+
+export function removeFromCart(sku: string): void {
+  writeCart(readCart().filter(i => i.sku !== sku));
+}
+
+export function clearCart(): void {
+  writeCart([]);
+}
+
+function subscribe(listener: () => void): () => void {
+  window.addEventListener(EVENT, listener);
+  window.addEventListener('storage', listener); // changed in another tab
+  return () => {
+    window.removeEventListener(EVENT, listener);
+    window.removeEventListener('storage', listener);
+  };
+}
+
 /**
  * Cart state, shared by every component that mounts this hook: writes go
- * through localStorage and come back as an event, so the navbar badge and the
+ * through the store and come back as an event, so the navbar badge and the
  * cart page can never show different contents.
+ *
+ * `ready` is false in the static HTML, where nobody's cart is known. An unread
+ * cart and an empty one look the same and mean opposite things.
  */
 export function useCart() {
-  const [items, setItems] = useState<CartItem[]>([]);
-  // Nothing is read during render: a static export is prerendered on a machine
-  // with no localStorage, and reading it in the initial state would make the
-  // server and client markup disagree.
-  const [ready, setReady] = useState(false);
-
-  useEffect(() => {
-    const sync = () => setItems(readCart());
-    sync();
-    setReady(true);
-    window.addEventListener(EVENT, sync);
-    window.addEventListener('storage', sync);
-    return () => {
-      window.removeEventListener(EVENT, sync);
-      window.removeEventListener('storage', sync);
-    };
-  }, []);
-
-  const add = useCallback((sku: string, quantity = 1) => {
-    const next = readCart();
-    const found = next.find(i => i.sku === sku);
-    if (found) found.quantity = Math.min(99, found.quantity + quantity);
-    else next.push({ sku, quantity: Math.max(1, Math.min(99, quantity)) });
-    writeCart(next);
-  }, []);
-
-  const setQuantity = useCallback((sku: string, quantity: number) => {
-    const next = readCart()
-      .map(i => (i.sku === sku ? { ...i, quantity: Math.max(0, Math.min(99, Math.trunc(quantity))) } : i))
-      .filter(i => i.quantity > 0);
-    writeCart(next);
-  }, []);
-
-  const remove = useCallback((sku: string) => {
-    writeCart(readCart().filter(i => i.sku !== sku));
-  }, []);
-
-  const clear = useCallback(() => writeCart([]), []);
-
-  return { items, ready, count: cartCount(items), add, setQuantity, remove, clear };
+  const raw = useSyncExternalStore(subscribe, readRaw, () => null);
+  const items = useMemo(() => parse(raw), [raw]);
+  return {
+    items,
+    ready: raw !== null,
+    count: cartCount(items),
+    add: addToCart,
+    setQuantity: setCartQuantity,
+    remove: removeFromCart,
+    clear: clearCart,
+  };
 }
