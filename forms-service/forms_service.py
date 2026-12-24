@@ -138,6 +138,34 @@ class RateLimiter:
 rate_limiter = RateLimiter(RATE_LIMIT, RATE_WINDOW)
 attempt_limiter = RateLimiter(ATTEMPT_LIMIT, RATE_WINDOW)
 
+
+class RecentLeads:
+    """Knows the leads of the last hour, so that the same form sent again,
+    because its answer got lost on the way, does not become a second lead."""
+
+    WINDOW = 3600
+
+    def __init__(self) -> None:
+        self._taken: dict[tuple[str, ...], float] = {}
+        self._lock = threading.Lock()
+
+    @staticmethod
+    def _key(record: dict) -> tuple[str, ...]:
+        return (record["form"], record["email"].lower(), record["name"], record["subject"], record["message"])
+
+    def known(self, record: dict) -> bool:
+        with self._lock:
+            return self._taken.get(self._key(record), 0.0) > time.time() - self.WINDOW
+
+    def remember(self, record: dict) -> None:
+        now = time.time()
+        with self._lock:
+            self._taken = {k: t for k, t in self._taken.items() if t > now - self.WINDOW}
+            self._taken[self._key(record)] = now
+
+
+recent_leads = RecentLeads()
+
 # --------------------------------------------------------------------------
 # Lead storage — append-only JSONL, flushed + fsynced before we ever try to
 # send mail, so a mail outage can never lose a lead.
@@ -523,12 +551,6 @@ class FormsHandler(BaseHTTPRequestHandler):
             self._send_json(400, {"ok": False, "error": error})
             return
 
-        # Counted here, not on arrival: a visitor who corrects the form a few
-        # times must still have his allowance when it is finally right.
-        if not rate_limiter.check_and_record(ip):
-            self._send_json(429, {"ok": False, "error": "rate_limited"})
-            return
-
         locale = data.get("locale") or "en"
         record = {
             "id": str(uuid.uuid4()),
@@ -544,6 +566,17 @@ class FormsHandler(BaseHTTPRequestHandler):
             "referer": self.headers.get("Referer", ""),
         }
 
+        if recent_leads.known(record):
+            log.info("the same form again, already taken form=%s ip=%s", record["form"], ip)
+            self._send_json(200, {"ok": True})
+            return
+
+        # Counted here, not on arrival: a visitor who corrects the form a few
+        # times must still have his allowance when it is finally right.
+        if not rate_limiter.check_and_record(ip):
+            self._send_json(429, {"ok": False, "error": "rate_limited"})
+            return
+
         try:
             append_jsonl(record)
         except OSError as e:
@@ -553,8 +586,10 @@ class FormsHandler(BaseHTTPRequestHandler):
             if MAIL_MODE == "none":
                 raise
             send_mail(record)
+            recent_leads.remember(record)
             self._send_json(200, {"ok": True})
             return
+        recent_leads.remember(record)
         log.info("lead stored id=%s form=%s ip=%s", record["id"], record["form"], ip)
 
         if MAIL_MODE != "none":

@@ -78,7 +78,9 @@ A valid submission returns `{"ok":true}`. A validation problem returns
 `RATE_LIMIT` accepted submissions from the same IP within `RATE_WINDOW`
 seconds returns HTTP 429 `{"ok":false,"error":"rate_limited"}`. Refused ones
 do not count towards that limit; they have their own, much higher
-`ATTEMPT_LIMIT`, which only stops a flood.
+`ATTEMPT_LIMIT`, which only stops a flood. The same form sent again within an
+hour (the visitor saw no answer and pressed the button again) is answered
+`{"ok":true}` and is not stored twice.
 
 ## Tests
 

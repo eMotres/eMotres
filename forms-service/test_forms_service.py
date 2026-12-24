@@ -46,6 +46,8 @@ class ServiceTest(unittest.TestCase):
         self.leads_path = os.path.join(folder.name, "leads.jsonl")
         self.patch("LEADS_PATH", self.leads_path)
         self.patch("rate_limiter", fs.RateLimiter(5, 3600))
+        self.patch("attempt_limiter", fs.RateLimiter(60, 3600))
+        self.patch("recent_leads", fs.RecentLeads())
 
         server = ThreadingHTTPServer(("127.0.0.1", 0), fs.FormsHandler)
         server.daemon_threads = True
@@ -231,6 +233,29 @@ class MailTrouble(ServiceTest):
         self.post(GOOD)
         fs.mail_queue.run_due(time.time())
         self.assertEqual(self.sent, ["Hello"])
+
+
+class Repeats(ServiceTest):
+    def test_the_same_form_sent_twice_is_one_lead(self) -> None:
+        # The first answer got lost on the way, so the visitor pressed the button again.
+        answers = [self.post(GOOD), self.post(GOOD), self.post({**GOOD, "message": " Hello "})]
+        self.assertEqual(answers, [(200, {"ok": True})] * 3)
+        self.assertEqual(len(self.leads()), 1)
+
+    def test_a_repeat_does_not_use_up_the_allowance(self) -> None:
+        for _ in range(6):
+            self.post(GOOD)
+        self.assertEqual(self.post({**GOOD, "message": "Another question"})[0], 200)
+        self.assertEqual([r["message"] for r in self.leads()], ["Hello", "Another question"])
+
+    def test_the_same_words_are_a_new_lead_from_somebody_else_or_another_day(self) -> None:
+        self.post(GOOD)
+        self.post({**GOOD, "email": "john@example.com"})
+        self.post({**GOOD, "form": "quote"})
+        self.assertEqual(len(self.leads()), 3)
+        with mock.patch.object(fs.time, "time", return_value=time.time() + 24 * 3600):
+            self.post(GOOD)
+        self.assertEqual(len(self.leads()), 4)
 
 
 if __name__ == "__main__":
