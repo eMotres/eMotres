@@ -52,3 +52,11 @@ test('an error that appears on the page is read out', () => {
   }
   assert.ok(shown >= 4, `${shown} errors found`);
 });
+
+test('the answers of the FAQ are in the page, open or closed', () => {
+  // Left out until somebody clicked, they were in no file: not for a search
+  // engine, not for "find in page". <details> also says that it can be opened.
+  const text = read('components/FaqItem.tsx');
+  assert.match(text, /<details[\s\S]*<summary[\s\S]*\{question\}[\s\S]*<\/summary>[\s\S]*\{answer\}[\s\S]*<\/details>/);
+  assert.doesNotMatch(text, /&& |useState|'use client'/);
+});

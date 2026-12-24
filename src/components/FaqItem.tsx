@@ -1,35 +1,25 @@
-'use client';
-
-import React, { useState } from 'react';
-
 interface FaqItemProps {
   question: string;
   answer: string;
 }
 
-const FaqItem: React.FC<FaqItemProps> = ({ question, answer }) => {
-  const [isOpen, setIsOpen] = useState(false);
-
+/** Opens without JavaScript, and the browser says "collapsed" or "expanded". */
+export default function FaqItem({ question, answer }: FaqItemProps) {
   return (
-    <div className="border-b border-border">
-      <button
-        className="w-full py-6 flex justify-between items-center text-left text-lg font-medium text-text-primary"
-        onClick={() => setIsOpen(!isOpen)}
-      >
+    <details className="group border-b border-border">
+      <summary className="w-full py-6 flex justify-between items-center text-left text-lg font-medium text-text-primary cursor-pointer list-none [&::-webkit-details-marker]:hidden">
         <span>{question}</span>
         <svg
-          className={`w-6 h-6 shrink-0 ml-4 text-text-secondary transform transition-transform ${isOpen ? 'rotate-180' : ''}`}
+          className="w-6 h-6 shrink-0 ml-4 text-text-secondary transition-transform group-open:rotate-180"
           fill="none"
           stroke="currentColor"
           viewBox="0 0 24 24"
-          xmlns="http://www.w3.org/2000/svg"
+          aria-hidden="true"
         >
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7"></path>
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" />
         </svg>
-      </button>
-      {isOpen && <div className="-mt-2 pb-6 text-text-secondary leading-relaxed">{answer}</div>}
-    </div>
+      </summary>
+      <div className="-mt-2 pb-6 text-text-secondary leading-relaxed">{answer}</div>
+    </details>
   );
-};
-
-export default FaqItem;
+}
