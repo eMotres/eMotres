@@ -5,7 +5,7 @@ import { localePath } from '@/i18n/locales';
 import { useState } from 'react';
 import Link from 'next/link';
 import { trackLead } from '@/lib/gtag';
-import { FORMS_ENDPOINT, TRAP_FIELD, formBody } from '@/lib/forms';
+import { FORM_LIMITS, TRAP_FIELD, checkForm, formText, sendForm, type SendResult } from '@/lib/forms';
 import type { Locale } from '@/i18n/dictionaries';
 
 // User-visible copy only. The forms-service field names stay English.
@@ -65,13 +65,15 @@ const QuoteForm = ({ locale = 'en' }: { locale?: Locale }) => {
   const [form, setForm] = useState({ name: '', email: '', message: '' });
   const [trap, setTrap] = useState(''); // honeypot — must stay empty
   const [errors, setErrors] = useState<Partial<Record<string, string>>>({});
-  const [status, setStatus] = useState<'idle' | 'sending' | 'success' | 'error'>('idle');
+  const [status, setStatus] = useState<'idle' | 'sending' | SendResult>('idle');
 
   const validate = () => {
+    const found = checkForm(form);
+    const missing = { name: t.errName, email: t.errEmail, subject: '', message: t.errMessage };
     const e: Record<string, string> = {};
-    if (!form.name.trim()) e.name = t.errName;
-    if (!form.email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) e.email = t.errEmail;
-    if (!form.message.trim()) e.message = t.errMessage;
+    for (const field of Object.keys(found) as (keyof typeof found)[]) {
+      e[field] = found[field] === 'too-long' ? formText[locale].tooLong(FORM_LIMITS[field]) : missing[field];
+    }
     setErrors(e);
     return Object.keys(e).length === 0;
   };
@@ -81,31 +83,19 @@ const QuoteForm = ({ locale = 'en' }: { locale?: Locale }) => {
     if (!validate()) return;
 
     setStatus('sending');
-
-    try {
-      const res = await fetch(FORMS_ENDPOINT, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(formBody('quote', form, trap, locale)),
-      });
-
-      if (res.ok) {
-        setStatus('success');
-        setForm({ name: '', email: '', message: '' });
-        setTrap('');
-        trackLead('get-a-quote');
-      } else {
-        setStatus('error');
-      }
-    } catch {
-      setStatus('error');
+    const result = await sendForm('quote', form, trap, locale);
+    if (result === 'sent') {
+      setForm({ name: '', email: '', message: '' });
+      setTrap('');
+      trackLead('get-a-quote');
     }
+    setStatus(result);
   };
 
   const inputClass =
     'block w-full py-4 px-4 bg-surface-secondary placeholder-text-secondary border border-surface-tertiary rounded-xl transition-colors focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent';
 
-  if (status === 'success') {
+  if (status === 'sent') {
     return (
       <div className="py-10 text-center">
         <div className="w-14 h-14 rounded-full bg-green-100 flex items-center justify-center mx-auto mb-4">
@@ -176,9 +166,9 @@ const QuoteForm = ({ locale = 'en' }: { locale?: Locale }) => {
         </Link>
       </p>
 
-      {status === 'error' && (
+      {(status === 'failed' || status === 'offline' || status === 'too-many') && (
         <p className="text-sm text-red-500 bg-red-50 border border-red-200 rounded-lg px-4 py-3">
-          {t.errorBefore}
+          {status === 'failed' ? t.errorBefore : formText[locale][status]}
           <a href="mailto:sales@emotres.com" className="underline font-semibold">sales@emotres.com</a>
         </p>
       )}

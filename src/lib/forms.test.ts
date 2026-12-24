@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { TRAP_FIELD, formBody } from './forms.ts';
+import { FORM_LIMITS, TRAP_FIELD, checkForm, formBody, sendForm } from './forms.ts';
 
 const component = (name: string) => readFileSync(new URL(`../components/${name}.tsx`, import.meta.url), 'utf8');
 
@@ -17,6 +17,47 @@ test('the hidden robot field has a name no browser fills in, and both sides know
     assert.match(component(name), /name=\{TRAP_FIELD\}/, name);
     assert.doesNotMatch(component(name), /name="company"/, name);
   }
+});
+
+const good = { name: 'Jane', email: 'jane@example.com', subject: 'Motor', message: 'Hello' };
+
+/** Runs sendForm against a server that answers the given way. */
+async function answered(how: number | 'no connection') {
+  const real = globalThis.fetch;
+  globalThis.fetch = (async () => {
+    if (how === 'no connection') throw new TypeError('Failed to fetch');
+    return new Response('{}', { status: how });
+  }) as typeof fetch;
+  try {
+    return await sendForm('contact', good, '', 'en');
+  } finally {
+    globalThis.fetch = real;
+  }
+}
+
+test('the visitor learns what went wrong, not only that something did', async () => {
+  assert.equal(await answered(200), 'sent');
+  // Five accepted forms an hour from one address: "try again" would be the wrong advice.
+  assert.equal(await answered(429), 'too-many');
+  assert.equal(await answered('no connection'), 'offline');
+  assert.equal(await answered(500), 'failed');
+  assert.equal(await answered(502), 'failed');
+});
+
+test('the limits of the service are checked before sending, and are the same on both sides', () => {
+  const service = readFileSync(new URL('../../forms-service/forms_service.py', import.meta.url), 'utf8');
+  assert.match(service, new RegExp(`len\\(name\\.strip\\(\\)\\) <= ${FORM_LIMITS.name}\\b`));
+  assert.match(service, new RegExp(`len\\(email\\) > ${FORM_LIMITS.email}\\b`));
+  assert.match(service, new RegExp(`len\\(subject\\) > ${FORM_LIMITS.subject}\\b`));
+  assert.match(service, new RegExp(`len\\(message\\.strip\\(\\)\\) <= ${FORM_LIMITS.message}\\b`));
+
+  assert.deepEqual(checkForm(good), {});
+  assert.deepEqual(checkForm({ name: ' ', email: 'jane@example', message: '' }), { name: 'missing', email: 'missing', message: 'missing' });
+  assert.deepEqual(checkForm({ ...good, message: 'x'.repeat(5000) }), {});
+  assert.deepEqual(checkForm({ ...good, message: 'x'.repeat(5001) }), { message: 'too-long' });
+  assert.deepEqual(checkForm({ ...good, name: 'x'.repeat(101), subject: 'x'.repeat(201) }), { name: 'too-long', subject: 'too-long' });
+  // A space typed after the address is not a mistake.
+  assert.deepEqual(checkForm({ ...good, email: ' jane@example.com ' }), {});
 });
 
 test('what is sent carries the fields the service expects', () => {
