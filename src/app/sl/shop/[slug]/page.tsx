@@ -150,7 +150,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
           {/* Info */}
           <div className="flex flex-col">
             <div className="flex items-center gap-3 mb-3">
-              <span className="text-xs font-semibold uppercase tracking-wider text-brand bg-blue-50 px-3 py-1 rounded-full">
+              <span className="text-xs font-semibold uppercase tracking-wider text-brand bg-tint px-3 py-1 rounded-full">
                 {product.category === 'Air-cooled' ? 'Zračno hlajen' : 'Tekočinsko hlajen'}
               </span>
               <span className="text-xs text-text-secondary bg-surface-secondary px-3 py-1 rounded-full">
@@ -184,7 +184,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
             </div>
 
             {product.keyClaim && (
-              <div className="flex items-center gap-3 bg-blue-50 border border-blue-200 rounded-xl px-4 py-3.5 mb-6">
+              <div className="flex items-center gap-3 bg-tint border border-tint-border rounded-xl px-4 py-3.5 mb-6">
                 <svg className="w-6 h-6 text-brand shrink-0" fill="currentColor" viewBox="0 0 24 24">
                   <path d="M13 2L3 14h7l-1 8 10-12h-7l1-8z" />
                 </svg>

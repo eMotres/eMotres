@@ -25,7 +25,7 @@ export default function InrunnerVsOutrunnerPage() {
         </nav>
 
         <header className="mb-12">
-          <span className="text-xs font-semibold uppercase tracking-wider text-brand bg-blue-50 px-3 py-1 rounded-full">Tehnologija</span>
+          <span className="text-xs font-semibold uppercase tracking-wider text-brand bg-tint px-3 py-1 rounded-full">Tehnologija</span>
           <h1 className="text-4xl md:text-5xl font-extrabold text-text-primary mt-4 mb-6 leading-tight">
             
             Motor z notranjim rotorjem in tangencialnim magnetenjem v primerjavi z motorjem z zunanjim rotorjem in radialnim magnetenjem
@@ -79,9 +79,9 @@ export default function InrunnerVsOutrunnerPage() {
             Zasnova z notranjim rotorjem in <strong>tangencialnim magnetenjem</strong>  ustvari bistveno drugačen magnetni krog. Magneti so namagneteni tangencialno (v smeri vrtenja), kar povzroči koncentracijo magnetnega pretoka med sosednjimi magneti.
           </p>
 
-          <div className="bg-blue-50 border border-blue-200 rounded-xl p-6 mb-8">
-            <p className="text-blue-900 font-semibold mb-2">Ključna prednost:</p>
-            <p className="text-blue-800">
+          <div className="bg-tint border border-tint-border rounded-xl p-6 mb-8">
+            <p className="text-blue-900 dark:text-text-primary font-semibold mb-2">Ključna prednost:</p>
+            <p className="text-blue-800 dark:text-text-primary">
               
               Tangencialna razporeditev magnetov pri motorjih z notranjim rotorjem lahko poveča jakost magnetnega polja do <strong>1,5×</strong>  v primerjavi s standardno radialno razporeditvijo magnetov — pri motorjih enake velikosti, mase in gostote toka.
             </p>

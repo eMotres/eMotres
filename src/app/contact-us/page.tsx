@@ -15,7 +15,7 @@ export const metadata: Metadata = {
 const ContactPage = () => {
   return (
     <main>
-      <div className="bg-gray-100 py-12">
+      <div className="bg-surface-page py-12">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
           <h1 className="text-4xl font-extrabold text-center mb-12">Get in Touch with Us</h1>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-12">

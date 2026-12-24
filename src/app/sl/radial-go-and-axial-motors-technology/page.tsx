@@ -25,7 +25,7 @@ export default function RadialGoAxialPage() {
         </nav>
 
         <header className="mb-12">
-          <span className="text-xs font-semibold uppercase tracking-wider text-brand bg-blue-50 px-3 py-1 rounded-full">Tehnologija</span>
+          <span className="text-xs font-semibold uppercase tracking-wider text-brand bg-tint px-3 py-1 rounded-full">Tehnologija</span>
           <h1 className="text-4xl md:text-5xl font-extrabold text-text-primary mt-4 mb-6 leading-tight">
             
             Tehnologija radialnih motorjev GO in aksialnih motorjev
@@ -85,8 +85,8 @@ export default function RadialGoAxialPage() {
             
             Radialna zasnova z notranjim rotorjem uporablja <strong>tangencialno namagnetene magnete</strong>  — patentirano konstrukcijo, uporabljeno v motorjih eMotres. Ta zasnova ustvari močnejše magnetno polje in hkrati odpravi potrebo po segmentaciji magnetov, s čimer poenostavi proizvodnjo in izboljša zanesljivost.
           </p>
-          <div className="bg-blue-50 border border-blue-200 rounded-xl p-6 mb-8">
-            <p className="text-blue-900 font-medium">
+          <div className="bg-tint border border-tint-border rounded-xl p-6 mb-8">
+            <p className="text-blue-900 dark:text-text-primary font-medium">
               
               Tangencialno magnetenje poveča jakost magnetnega polja do <strong>1,5×</strong>  v primerjavi s standardno radialno zasnovo — neposredno poveča izhodni navor pri enaki velikosti in masi motorja.
             </p>

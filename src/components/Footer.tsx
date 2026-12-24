@@ -100,7 +100,7 @@ const Footer = () => {
           </div>
         </div>
 
-        <div className="mt-12 pt-8 border-t border-gray-800 text-center text-gray-500 text-sm">
+        <div className="mt-12 pt-8 border-t border-gray-800 text-center text-gray-400 text-sm">
           <p>
             {locale === 'zh'
               ? `版权所有 © ${year} eMotres。${t.rights}`

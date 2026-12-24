@@ -26,7 +26,7 @@ export default function ZhRadialGoAxialPage() {
         </nav>
 
         <header className="mb-12">
-          <span className="text-xs font-semibold uppercase tracking-wider text-brand bg-blue-50 px-3 py-1 rounded-full">技术</span>
+          <span className="text-xs font-semibold uppercase tracking-wider text-brand bg-tint px-3 py-1 rounded-full">技术</span>
           <h1 className="text-4xl md:text-5xl font-extrabold text-text-primary mt-4 mb-6 leading-tight">
             径向 GO 钢电机与轴向电机技术
           </h1>
@@ -78,8 +78,8 @@ export default function ZhRadialGoAxialPage() {
           <p className="text-text-secondary leading-relaxed mb-6">
             径向内转子方案采用<strong>切向极化磁体</strong>——这是 eMotres 电机所使用的专利结构。该结构在产生更高磁场的同时，无需对磁体进行分段，从而降低了制造复杂度并提升了可靠性。
           </p>
-          <div className="bg-blue-50 border border-blue-200 rounded-xl p-6 mb-8">
-            <p className="text-blue-900 font-medium">
+          <div className="bg-tint border border-tint-border rounded-xl p-6 mb-8">
+            <p className="text-blue-900 dark:text-text-primary font-medium">
               切向磁化可使磁场强度相比标准径向结构提升最高达 <strong>1.5×</strong>——在电机尺寸和重量相同的条件下直接提高输出扭矩。
             </p>
           </div>

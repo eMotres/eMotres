@@ -124,7 +124,7 @@ export default function CartView({ locale = 'en' }: { locale?: Locale }) {
                 {locale === 'zh' ? productTitleZh(product.slug, product.title) : locale === 'sl' ? productTitleSl(product.slug, product.title) : product.title}
               </Link>
             ) : (
-              <p className="font-semibold text-amber-800">{s.unknown}</p>
+              <p className="font-semibold text-amber-800 dark:text-amber-400">{s.unknown}</p>
             )}
             <p className="text-xs text-text-secondary mt-0.5">{item.sku}</p>
 

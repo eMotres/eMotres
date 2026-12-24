@@ -187,7 +187,7 @@ export default function TechnologyPage() {
       {/* Hero */}
       <section className="px-4 sm:px-6 lg:px-8 pt-16 pb-10">
         <div className="max-w-5xl mx-auto text-center">
-          <span className="text-xs font-semibold uppercase tracking-widest text-brand bg-blue-50 px-3 py-1 rounded-full">
+          <span className="text-xs font-semibold uppercase tracking-widest text-brand bg-tint px-3 py-1 rounded-full">
             AeroStator Core™ Technology
           </span>
           <h1 className="text-4xl md:text-5xl font-extrabold text-text-primary mt-5 mb-5">
@@ -243,7 +243,7 @@ export default function TechnologyPage() {
                     </div>
                     <h3 className="text-xl font-bold text-text-primary">{tech.title}</h3>
                     {tech.status && (
-                      <span className="text-[10px] font-bold uppercase tracking-wider bg-blue-50 text-brand px-2.5 py-1 rounded-full">
+                      <span className="text-[10px] font-bold uppercase tracking-wider bg-tint text-brand px-2.5 py-1 rounded-full">
                         {tech.status}
                       </span>
                     )}
@@ -343,7 +343,7 @@ export default function TechnologyPage() {
           <span className="text-xs font-semibold uppercase tracking-widest text-brand">Naming</span>
           <h2 className="text-3xl font-extrabold text-text-primary mt-3 mb-2">Model naming</h2>
           <p className="text-text-secondary mb-6">Every eMotres model name is read left to right: one letter per feature from the table (e.g. CIANO), optional letters, the number of poles, then stator diameter_stator length.</p>
-          <div className="overflow-x-auto rounded-xl border border-border bg-white">
+          <div className="overflow-x-auto rounded-xl border border-border bg-surface-primary">
             <table className="w-full text-sm text-left">
               <thead>
                 <tr className="bg-surface-tertiary text-text-primary">
@@ -412,7 +412,7 @@ export default function TechnologyPage() {
               <div className="space-y-3">
                 {patents.granted.map((p) => (
                   <div key={p.number} className="flex items-start gap-3 bg-surface-secondary rounded-xl border border-border px-4 py-3">
-                    <span className="flex-shrink-0 text-[11px] font-bold text-brand bg-blue-50 rounded-md px-2 py-1 w-12 text-center">
+                    <span className="flex-shrink-0 text-[11px] font-bold text-brand bg-tint rounded-md px-2 py-1 w-12 text-center">
                       {p.office}
                     </span>
                     <div>

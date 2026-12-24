@@ -15,7 +15,7 @@ export const metadata: Metadata = {
 const ContactPage = () => {
   return (
     <main>
-      <div className="bg-gray-100 py-12">
+      <div className="bg-surface-page py-12">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
           <h1 className="text-4xl font-extrabold text-center mb-12">与我们联系</h1>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-12">
@@ -41,7 +41,7 @@ const ContactPage = () => {
                   <p>微信：xst_ish</p>
                 </div>
               </div>
-              <div className="mt-8 bg-white rounded-2xl border border-gray-200 p-6 text-center max-w-sm">
+              <div className="mt-8 bg-surface-primary rounded-2xl border border-border p-6 text-center max-w-sm">
                 <h3 className="text-xl font-bold mb-4">微信联系</h3>
                 <img
                   src="/images/wechat-qr.jpg"
@@ -49,7 +49,7 @@ const ContactPage = () => {
                   loading="lazy"
                   className="w-full max-w-xs mx-auto rounded-xl"
                 />
-                <p className="mt-4 text-gray-500">扫二维码，添加我为朋友</p>
+                <p className="mt-4 text-text-secondary">扫二维码，添加我为朋友</p>
               </div>
             </div>
           </div>

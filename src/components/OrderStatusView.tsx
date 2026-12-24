@@ -336,8 +336,8 @@ export default function OrderStatusView({ locale = 'en' }: { locale?: Locale }) 
 
   if (error) {
     return (
-      <div className="rounded-xl border border-amber-200 bg-amber-50 p-5">
-        <p className="text-amber-900">{error}</p>
+      <div className="rounded-xl border border-amber-200 bg-amber-50 text-amber-900 p-5">
+        <p>{error}</p>
       </div>
     );
   }
@@ -359,10 +359,10 @@ export default function OrderStatusView({ locale = 'en' }: { locale?: Locale }) 
   return (
     <div className="space-y-6">
       {notice && (
-        <div className="rounded-xl border border-amber-300 bg-amber-50 p-5">
-          <p className="font-bold text-amber-900">{company ? s.noticeTitleCompany : s.noticeTitle}</p>
-          <p className="text-sm text-amber-900 mt-1">{company && order.confirmedAt ? s.noticeBodyAsked : s.noticeBody}</p>
-          <p className="text-sm text-amber-900 mt-1">
+        <div className="rounded-xl border border-amber-300 bg-amber-50 text-amber-900 p-5">
+          <p className="font-bold">{company ? s.noticeTitleCompany : s.noticeTitle}</p>
+          <p className="text-sm mt-1">{company && order.confirmedAt ? s.noticeBodyAsked : s.noticeBody}</p>
+          <p className="text-sm mt-1">
             {s.noticeReceived}: {order.withdrawal!.submittedAt.replace('T', ' ').slice(0, 19)} UTC
           </p>
         </div>
@@ -373,10 +373,10 @@ export default function OrderStatusView({ locale = 'en' }: { locale?: Locale }) 
         className={
           ended
             ? 'rounded-xl border border-surface-tertiary bg-surface-secondary p-5'
-            : 'rounded-xl border border-green-200 bg-green-50 p-5'
+            : 'rounded-xl border border-green-200 bg-green-50 text-green-900 p-5'
         }
       >
-        <p className={ended ? 'font-bold text-text-primary' : 'font-bold text-green-900'}>
+        <p className={ended ? 'font-bold text-text-primary' : 'font-bold'}>
           {declined
             ? s.thanksDeclined
             : ended
@@ -395,7 +395,7 @@ export default function OrderStatusView({ locale = 'en' }: { locale?: Locale }) 
         </p>
         {/* Once the parcel has left, "nothing has been charged" is no longer true. */}
         {(ended || !onItsWay) && (
-          <p className={ended ? 'text-sm text-text-secondary mt-1' : 'text-sm text-green-900 mt-1'}>
+          <p className={ended ? 'text-sm text-text-secondary mt-1' : 'text-sm mt-1'}>
             {declined
               ? s.nextDeclined
               : ended
@@ -423,7 +423,7 @@ export default function OrderStatusView({ locale = 'en' }: { locale?: Locale }) 
             >
               {paying ? s.opening : `${s.payCard} — ${locale === 'sl' ? formatEur(order.grossCents, locale) : order.grossDisplay}`}
             </button>
-            <p className="text-xs text-green-900 mt-2">{s.cardNote}</p>
+            <p className="text-xs mt-2">{s.cardNote}</p>
             {payError && <p role="alert" className="text-sm text-red-700 mt-2">{s.payFailed}</p>}
           </div>
         )}

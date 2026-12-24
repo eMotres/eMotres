@@ -523,7 +523,7 @@ export default function CheckoutView({ locale = 'en' }: { locale?: Locale }) {
                 value={form.vatId} onChange={e => set('vatId', e.target.value)} />
               <p className="text-xs text-text-secondary mt-1">{inEu ? s.vatIdNote : s.vatIdNoteOther}</p>
               {quote?.vatIdCheck?.status === 'valid' && (
-                <p className="text-xs mt-1 text-green-700">
+                <p className="text-xs mt-1 text-green-700 dark:text-green-400">
                   {s.vatValid}{quote.vatIdCheck.name ? `: ${quote.vatIdCheck.name}` : ''}
                 </p>
               )}
@@ -706,15 +706,15 @@ export default function CheckoutView({ locale = 'en' }: { locale?: Locale }) {
         )}
 
         {quote && !quote.payable && (
-          <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-4">
-            <p className="font-semibold text-amber-900 text-sm mb-2">{s.blockedTitle}</p>
-            <ul className="list-disc pl-5 space-y-1 text-sm text-amber-900">
+          <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-4 text-amber-900">
+            <p className="font-semibold text-sm mb-2">{s.blockedTitle}</p>
+            <ul className="list-disc pl-5 space-y-1 text-sm">
               {quote.blockers.map(b => (
                 <li key={b}>{blockerText[b] ?? b}</li>
               ))}
             </ul>
-            <p className="text-sm text-amber-900 mt-2">{s.blockedHelp}</p>
-            <Link href={`${prefix}/get-a-quote/`} className="inline-block mt-3 font-semibold text-brand hover:underline">
+            <p className="text-sm mt-2">{s.blockedHelp}</p>
+            <Link href={`${prefix}/get-a-quote/`} className="inline-block mt-3 font-semibold text-blue-700 hover:underline">
               {s.quoteInstead} →
             </Link>
           </div>

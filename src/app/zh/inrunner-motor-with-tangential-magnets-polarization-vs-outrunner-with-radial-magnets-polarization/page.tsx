@@ -26,7 +26,7 @@ export default function ZhInrunnerVsOutrunnerPage() {
         </nav>
 
         <header className="mb-12">
-          <span className="text-xs font-semibold uppercase tracking-wider text-brand bg-blue-50 px-3 py-1 rounded-full">技术</span>
+          <span className="text-xs font-semibold uppercase tracking-wider text-brand bg-tint px-3 py-1 rounded-full">技术</span>
           <h1 className="text-4xl md:text-5xl font-extrabold text-text-primary mt-4 mb-6 leading-tight">
             切向极化磁体内转子电机 vs 径向极化磁体外转子电机
           </h1>
@@ -73,9 +73,9 @@ export default function ZhInrunnerVsOutrunnerPage() {
             采用<strong>切向磁化</strong>的内转子结构实现了一种截然不同的磁路。磁体沿切向（即旋转方向）极化，在相邻磁体之间形成磁通汇聚效应。
           </p>
 
-          <div className="bg-blue-50 border border-blue-200 rounded-xl p-6 mb-8">
-            <p className="text-blue-900 font-semibold mb-2">核心优势：</p>
-            <p className="text-blue-800">
+          <div className="bg-tint border border-tint-border rounded-xl p-6 mb-8">
+            <p className="text-blue-900 dark:text-text-primary font-semibold mb-2">核心优势：</p>
+            <p className="text-blue-800 dark:text-text-primary">
               在尺寸、重量和电流密度相同的条件下，用于内转子电机的切向磁体阵列结构可使磁场强度相比标准径向磁体结构提升最高达 <strong>1.5×</strong>。
             </p>
           </div>

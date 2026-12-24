@@ -10,6 +10,11 @@
   --color-surface-primary: #ffffff;
   --color-surface-secondary: #f7f6f3;
   --color-surface-tertiary: #edecea;
+  --color-surface-page: #f3f4f6; /* the grey page behind a form */
+
+  /* Blue boxes and labels */
+  --color-tint: #eff6ff;
+  --color-tint-border: #bedbff;
 
   /* Text */
   --color-text-primary: #0d0d0d;
@@ -20,14 +25,20 @@
   --color-border: #e2e0dc;
 }
 
+/* The dark scheme changes the named colours only. A ground with a fixed light
+   colour keeps it, and the text on it turns white: use the names, or fix the
+   colour of the text as well (src/lib/theme.test.ts). */
 @media (prefers-color-scheme: dark) {
   :root {
     --color-brand: #3b82f6;
-    --color-brand-dark: #2563eb;
+    --color-brand-dark: #1d4ed8;
     --color-brand-light: #93c5fd;
     --color-surface-primary: #0a0a0a;
     --color-surface-secondary: #141414;
     --color-surface-tertiary: #1f1f1f;
+    --color-surface-page: #0a0a0a;
+    --color-tint: #111d33;
+    --color-tint-border: #1e3a5f;
     --color-text-primary: #f5f5f5;
     --color-text-secondary: #888888;
     --color-text-inverted: #0a0a0a;
@@ -45,4 +56,14 @@ body {
 
 @layer utilities {
   .text-balance { text-wrap: balance; }
+
+  @media (prefers-color-scheme: dark) {
+    /* The brand blue is lighter here so that it can be read as text. White on
+       it cannot (3.7:1): buttons keep the blue of the light scheme (5.2:1). */
+    .bg-brand { background-color: #2563eb; }
+
+    /* Product pictures are grey metal on white, multiplied into their tile. On
+       a black tile that leaves a black motor: the tile stays light. */
+    :has(> .mix-blend-multiply) { background-color: #f7f6f3; }
+  }
 }

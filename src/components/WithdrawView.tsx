@@ -180,9 +180,9 @@ export default function WithdrawView({ locale = 'en' }: { locale?: Locale }) {
     const when = receipt.submittedAt.replace('T', ' ').slice(0, 19) + ' UTC';
     return (
       <div className="space-y-6">
-        <div className="rounded-lg border border-green-300 bg-green-50 p-5">
-          <h2 className="font-bold text-text-primary">{s.doneTitle}</h2>
-          <p className="text-sm text-text-secondary mt-2">{s.doneLead}</p>
+        <div role="status" className="rounded-lg border border-green-300 bg-green-50 text-green-900 p-5">
+          <h2 className="font-bold">{s.doneTitle}</h2>
+          <p className="text-sm mt-2">{s.doneLead}</p>
         </div>
 
         <dl className="text-sm">
@@ -215,9 +215,9 @@ export default function WithdrawView({ locale = 'en' }: { locale?: Locale }) {
   return (
     <div className="space-y-8">
       {error && (
-        <div className="rounded-lg border border-red-300 bg-red-50 p-4">
-          <p className="font-semibold text-text-primary text-sm">{s.errorTitle}</p>
-          <p className="text-sm text-text-secondary mt-1">{error}</p>
+        <div role="alert" className="rounded-lg border border-red-300 bg-red-50 text-red-900 p-4">
+          <p className="font-semibold text-sm">{s.errorTitle}</p>
+          <p className="text-sm mt-1">{error}</p>
         </div>
       )}
 
