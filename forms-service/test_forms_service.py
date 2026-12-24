@@ -14,6 +14,7 @@ import os
 import sys
 import tempfile
 import threading
+import time
 import unittest
 from http.server import ThreadingHTTPServer
 from unittest import mock
@@ -136,6 +137,100 @@ class DiskTrouble(ServiceTest):
         self.patch("MAIL_MODE", "noauth")
         self.patch("send_mail", mock.Mock(side_effect=OSError("relay is down")))
         self.assertEqual(self.post(GOOD)[0], 500)
+
+
+class MailTrouble(ServiceTest):
+    """The visitor's answer must not wait for the mail server, and a mail that
+    could not be sent must be sent later."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.patch("MAIL_MODE", "noauth")
+        self.sent: list[str] = []
+        self.relay_is_down = False
+        self.patch("send_mail", self.send)
+        self.patch("mail_queue", fs.MailQueue(os.path.join(self.folder, "mail-queue")))
+
+    def send(self, record: dict) -> None:
+        if self.relay_is_down:
+            raise OSError("relay is down")
+        self.sent.append(record["message"])
+
+    def errors(self) -> list[str]:
+        return [r["error"] for r in self.leads() if r.get("type") == "mail_error"]
+
+    def waiting(self) -> list[str]:
+        folder = os.path.join(self.folder, "mail-queue")
+        return sorted(os.listdir(folder)) if os.path.isdir(folder) else []
+
+    def test_the_answer_does_not_wait_for_a_slow_mail_server(self) -> None:
+        release = threading.Event()
+        self.patch("send_mail", lambda record: release.wait(8))
+        self.addCleanup(release.set)
+        fs.mail_queue.start()
+        began = time.monotonic()
+        self.assertEqual(self.post(GOOD), (200, {"ok": True}))
+        self.assertLess(time.monotonic() - began, 3)
+
+    def test_the_mail_goes_out_by_itself(self) -> None:
+        fs.mail_queue.start()
+        self.post(GOOD)
+        for _ in range(100):
+            if self.sent and not self.waiting():
+                break
+            time.sleep(0.05)
+        self.assertEqual((self.sent, self.waiting(), self.errors()), (["Hello"], [], []))
+
+    def test_a_failed_mail_is_tried_again_until_it_goes(self) -> None:
+        self.relay_is_down = True
+        self.post(GOOD)
+        now = time.time()
+        next_try = fs.mail_queue.run_due(now)
+        self.assertEqual((self.sent, len(self.waiting())), ([], 1))
+        self.assertEqual(self.errors(), ["relay is down"])  # visible in the leads file, as before
+        self.relay_is_down = False
+        fs.mail_queue.run_due(now + 1)  # too early, nothing happens
+        self.assertEqual(self.sent, [])
+        fs.mail_queue.run_due(next_try)
+        self.assertEqual((self.sent, self.waiting()), (["Hello"], []))
+
+    def test_a_restart_does_not_forget_a_waiting_mail(self) -> None:
+        self.relay_is_down = True
+        self.post(GOOD)
+        fs.mail_queue.run_due(time.time())
+        self.relay_is_down = False
+        after_restart = fs.MailQueue(os.path.join(self.folder, "mail-queue"))
+        after_restart.load()
+        after_restart.run_due(time.time())
+        self.assertEqual((self.sent, self.waiting()), (["Hello"], []))
+
+    def test_it_gives_up_after_days_and_says_so_in_the_leads_file(self) -> None:
+        self.relay_is_down = True
+        self.post(GOOD)
+        began = now = time.time()
+        tries = 0
+        while now is not None and tries < 50:
+            now = fs.mail_queue.run_due(now)
+            tries += 1
+        self.assertIsNone(now)
+        self.assertGreater(sum(fs.RETRY_AFTER), 24 * 3600)
+        self.assertEqual(tries, len(fs.RETRY_AFTER) + 1)
+        self.assertEqual(self.waiting(), [])
+        self.assertEqual(len(self.errors()), 2)
+        self.assertIn("gave up", self.errors()[-1])
+        self.assertLess(began, time.time())
+
+    def test_one_mail_that_cannot_be_sent_does_not_hold_the_others(self) -> None:
+        def send(record: dict) -> None:
+            if record["message"] == "bad":
+                raise ValueError("cannot be serialised")
+            self.sent.append(record["message"])
+
+        self.patch("send_mail", send)
+        self.post({**GOOD, "message": "bad"})
+        self.post(GOOD)
+        fs.mail_queue.run_due(time.time())
+        self.assertEqual(self.sent, ["Hello"])
 
 
 if __name__ == "__main__":

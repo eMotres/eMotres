@@ -5,8 +5,9 @@ forms_service.py — self-hosted replacement for Formspree.
 Serves POST /forms/submit, OPTIONS /forms/submit (CORS preflight) and
 GET /forms/health for the emotres.com marketing site (a static Next.js
 export with no server of its own). Every submission is written to a local
-JSONL file FIRST (so a mail outage can never lose a lead), then an email
-notification is attempted.
+JSONL file FIRST (so a mail outage can never lose a lead), then the visitor
+is answered, and the email notification is sent in the background and tried
+again for about two days if the mail server does not take it.
 
 Python standard library only — no pip dependencies. See README.md for
 install/operate instructions and forms.env.example for configuration.
@@ -271,6 +272,111 @@ def send_mail(record: dict) -> None:
 # --------------------------------------------------------------------------
 
 
+# Seconds until the next try, after the first failed one, the second, and so on.
+RETRY_AFTER = (60, 300, 1800, 7200, 21600, 43200, 86400)
+
+
+class MailQueue:
+    """Sends the notification mails behind the answer to the visitor.
+
+    Every waiting mail is also a small file, so that a restart does not forget
+    it. The file goes away when the mail is sent or given up; the lead itself
+    is in the leads file either way.
+    """
+
+    def __init__(self, folder: str):
+        self.folder = folder
+        # lead id -> (when it is due, failed tries so far, the lead)
+        self._waiting: dict[str, tuple[float, int, dict]] = {}
+        self._changed = threading.Condition()
+
+    def _path(self, lead_id: str) -> str:
+        return os.path.join(self.folder, f"{lead_id}.json")
+
+    def add(self, record: dict) -> None:
+        try:
+            os.makedirs(self.folder, exist_ok=True)
+            with open(self._path(record["id"]), "w", encoding="utf-8") as f:
+                json.dump(record, f, ensure_ascii=False)
+        except OSError as e:
+            log.error("mail for lead id=%s waits in memory only: %s", record["id"], e)
+        with self._changed:
+            self._waiting[record["id"]] = (time.time(), 0, record)
+            self._changed.notify()
+
+    def load(self) -> None:
+        """Take up the mails a previous run could not send any more."""
+        if not os.path.isdir(self.folder):
+            return
+        for name in sorted(os.listdir(self.folder)):
+            if not name.endswith(".json"):
+                continue
+            try:
+                with open(os.path.join(self.folder, name), encoding="utf-8") as f:
+                    record = json.load(f)
+                self._waiting[record["id"]] = (time.time(), 0, record)
+            except (OSError, ValueError, KeyError, TypeError) as e:
+                log.error("cannot read the waiting mail %s: %s", name, e)
+
+    def run_due(self, now: float) -> float | None:
+        """Try every mail that is due. Returns when the next one is, None when none waits."""
+        with self._changed:
+            due = [(i, tries, rec) for i, (when, tries, rec) in self._waiting.items() if when <= now]
+        for lead_id, tries, record in due:
+            self._try(lead_id, tries, record, now)
+        return self._next_due()
+
+    def _next_due(self) -> float | None:
+        with self._changed:
+            return min((when for when, _, _ in self._waiting.values()), default=None)
+
+    def _try(self, lead_id: str, tries: int, record: dict, now: float) -> None:
+        try:
+            send_mail(record)
+        except Exception as e:  # noqa: BLE001 - one bad mail must not hold the others
+            log.error("mail send failed id=%s try=%s error=%s", lead_id, tries + 1, e)
+            if tries < len(RETRY_AFTER):
+                if tries == 0:
+                    self._note_error(lead_id, str(e))
+                with self._changed:
+                    self._waiting[lead_id] = (now + RETRY_AFTER[tries], tries + 1, record)
+                return
+            self._note_error(lead_id, f"gave up after {tries + 1} tries: {e}")
+        with self._changed:
+            self._waiting.pop(lead_id, None)
+        try:
+            os.remove(self._path(lead_id))
+        except FileNotFoundError:
+            pass
+        except OSError as e:
+            log.error("cannot remove the sent mail id=%s from the queue: %s", lead_id, e)
+
+    def _note_error(self, lead_id: str, error: str) -> None:
+        try:
+            append_jsonl({"type": "mail_error", "id": lead_id, "error": error})
+        except Exception:
+            log.exception("failed to record mail_error for id=%s", lead_id)
+
+    def _run(self) -> None:
+        while True:
+            try:
+                self.run_due(time.time())
+            except Exception:
+                log.exception("mail queue")
+                time.sleep(60)
+            with self._changed:
+                due = self._next_due()  # the lock is re-entrant, and a mail may have come in meanwhile
+                pause = None if due is None else due - time.time()
+                if pause is None or pause > 0:
+                    self._changed.wait(pause)
+
+    def start(self) -> None:
+        threading.Thread(target=self._run, name="mail", daemon=True).start()
+
+
+mail_queue = MailQueue(os.path.join(os.path.dirname(LEADS_PATH) or ".", "mail-queue"))
+
+
 class FormsHandler(BaseHTTPRequestHandler):
     server_version = "motres-forms/1.0"
     protocol_version = "HTTP/1.1"  # every response sets Content-Length
@@ -451,19 +557,8 @@ class FormsHandler(BaseHTTPRequestHandler):
             return
         log.info("lead stored id=%s form=%s ip=%s", record["id"], record["form"], ip)
 
-        if MAIL_MODE == "none":
-            self._send_json(200, {"ok": True})
-            return
-
-        try:
-            send_mail(record)
-        except Exception as e:  # noqa: BLE001 - must never fail the request
-            log.error("mail send failed id=%s error=%s", record["id"], e)
-            try:
-                append_jsonl({"type": "mail_error", "id": record["id"], "error": str(e)})
-            except Exception:
-                log.exception("failed to record mail_error for id=%s", record["id"])
-
+        if MAIL_MODE != "none":
+            mail_queue.add(record)
         self._send_json(200, {"ok": True})
 
 
@@ -474,6 +569,9 @@ class FormsHandler(BaseHTTPRequestHandler):
 
 def main() -> None:
     _ensure_leads_dir()
+    if MAIL_MODE != "none":
+        mail_queue.load()
+        mail_queue.start()
     server: BaseServer = ThreadingHTTPServer(("127.0.0.1", PORT), FormsHandler)
     log.info("forms_service listening on 127.0.0.1:%s (leads: %s)", PORT, LEADS_PATH)
     try:

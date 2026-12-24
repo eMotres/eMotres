@@ -54,11 +54,13 @@ variables). Pick one:
 | `noauth`  | `SMTP_NOAUTH=1`, this server's IP allowlisted in the Workspace admin console's SMTP relay settings | No — nothing secret is stored. |
 | `none`    | leave all three unset                              | No — mail is just disabled; leads are still stored. |
 
-If mail isn't configured (`none`), or if sending fails in `auth`/`noauth`
-mode, the lead is still safely on disk (storage always happens before mail
-is attempted) — the form itself never breaks, and a
-`{"type":"mail_error",...}` line gets appended to the leads file so failures
-are visible without needing email to see them.
+The visitor is answered as soon as the lead is on disk; the mail is sent right
+after that by a background thread, so a slow mail server never shows up as an
+error in the form. If the mail server does not take a mail, it is tried again
+after 1 minute, 5 minutes, 30 minutes, 2, 6, 12 and 24 hours. Waiting mails are
+small files in `mail-queue/` next to the leads file, so a restart keeps them.
+The first failure and the final "gave up" are each appended to the leads file as
+a `{"type":"mail_error",...}` line, so they are visible without needing email.
 
 ## Test with curl
 
