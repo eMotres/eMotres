@@ -437,6 +437,14 @@ export const categoryZh: Record<Product['category'], string> = {
 };
 
 /** The Chinese product title (falls back to the English one). */
+/** Row label of the efficiency; the English record says which one it is. */
+export function efficiencyLabelZh(label: string | undefined): string {
+  if (label?.includes('simulation')) return '效率（电机，仿真）';
+  if (label?.includes('motor + controller')) return '效率（电机 + 控制器，实测）';
+  if (label?.includes('motor alone')) return '效率（电机单体）';
+  return '效率';
+}
+
 export function productTitleZh(slug: string, fallback: string): string {
   return productsZh[slug]?.title ?? fallback;
 }

@@ -6,7 +6,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import type { Locale } from '@/i18n/dictionaries';
 import QuantityInput from '@/components/QuantityInput';
-import { MAX_QUANTITY, useCart } from '@/lib/cart';
+import { MAX_QUANTITY, readyForCheckout, useCart } from '@/lib/cart';
 import { getProductBySku } from '@/lib/products';
 import { productTitleSl } from '@/lib/products.sl';
 import { productTitleZh } from '@/lib/products.zh';
@@ -25,6 +25,8 @@ const t = {
     checkout: 'Continue to checkout',
     unknown: 'This product is no longer listed',
     unknownNote: 'It has been removed from the catalogue since you added it. Remove it to continue.',
+    quoteOnlyNote: 'This motor is not sold online now. Remove it to continue, and ask us for a quote.',
+    removeFirst: 'Remove the motor that cannot be ordered online to continue.',
     leadTime: 'Lead time',
   },
   sl: {
@@ -39,6 +41,8 @@ const t = {
   "checkout": "Nadaljujte na zaključek nakupa",
   "unknown": "Ta izdelek ni več v ponudbi",
   "unknownNote": "Odkar ste ga dodali, je bil odstranjen iz kataloga. Za nadaljevanje ga odstranite.",
+  "quoteOnlyNote": "Tega motorja trenutno ne prodajamo prek spleta. Za nadaljevanje ga odstranite in nas prosite za ponudbo.",
+  "removeFirst": "Za nadaljevanje odstranite motor, ki ga ni mogoče naročiti prek spleta.",
   "leadTime": "Dobavni rok"
 },
   zh: {
@@ -53,6 +57,8 @@ const t = {
     checkout: '继续结账',
     unknown: '该产品已不在目录中',
     unknownNote: '自您加入购物车后，它已从目录中移除。请移除该项以继续。',
+    quoteOnlyNote: '该电机目前不在线销售。请移除该项以继续，并向我们询价。',
+    removeFirst: '请先移除无法在线订购的电机，然后继续。',
     leadTime: '交期',
   },
 } as const;
@@ -122,17 +128,9 @@ export default function CartView({ locale = 'en' }: { locale?: Locale }) {
             )}
             <p className="text-xs text-text-secondary mt-0.5">{item.sku}</p>
 
-            {product ? (
-              <>
-                {net !== null && (
-                  <p className="text-sm text-text-secondary mt-1">
-                    {formatEur(net, locale)} {s.each}
-                  </p>
-                )}
-              </>
-            ) : (
-              <p className="text-sm text-text-secondary mt-1">{s.unknownNote}</p>
-            )}
+            <p className="text-sm text-text-secondary mt-1">
+              {net !== null ? `${formatEur(net, locale)} ${s.each}` : product ? s.quoteOnlyNote : s.unknownNote}
+            </p>
 
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mt-3">
               <label className="text-sm text-text-secondary" htmlFor={`cart-qty-${item.sku}`}>
@@ -169,12 +167,16 @@ export default function CartView({ locale = 'en' }: { locale?: Locale }) {
           <span className="text-xl font-extrabold text-text-primary">{formatEur(subtotalNet, locale)}</span>
         </div>
         <p className="text-xs text-text-secondary mt-2">{s.indicative}</p>
-        <Link
-          href={`${prefix}/checkout/`}
-          className="mt-4 block text-center bg-brand text-white font-bold py-3 px-8 rounded-xl hover:bg-brand-dark transition-colors"
-        >
-          {s.checkout}
-        </Link>
+        {readyForCheckout(rows) ? (
+          <Link
+            href={`${prefix}/checkout/`}
+            className="mt-4 block text-center bg-brand text-white font-bold py-3 px-8 rounded-xl hover:bg-brand-dark transition-colors"
+          >
+            {s.checkout}
+          </Link>
+        ) : (
+          <p className="mt-4 text-sm font-semibold text-text-primary">{s.removeFirst}</p>
+        )}
       </div>
     </div>
   );

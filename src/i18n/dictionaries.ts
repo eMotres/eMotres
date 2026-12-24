@@ -15,6 +15,7 @@ export const ui = {
     },
     contact: 'Contact',
     quote: 'Get a Quote',
+    menu: 'Open or close the menu',
     footer: {
       company: 'Company',
       support: 'Support',
@@ -47,6 +48,7 @@ export const ui = {
   },
   "contact": "Kontakt",
   "quote": "Pridobite ponudbo",
+  "menu": "Odpri ali zapri meni",
   "footer": {
     "company": "Podjetje",
     "support": "Podpora",
@@ -77,6 +79,7 @@ export const ui = {
     },
     contact: '联系我们',
     quote: '获取报价',
+    menu: '打开或关闭菜单',
     footer: {
       company: '公司',
       support: '支持',

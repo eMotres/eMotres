@@ -17,10 +17,11 @@ test('what the service answers to a withdrawal is said in the language of the pa
   assert.equal(messages.length, 6);
   for (const message of messages) {
     assert.equal(shopText.withdrawalErrorText(message, 'en'), message);
-    assert.equal(shopText.withdrawalErrorText(message, 'zh'), message); // the Chinese wording waits for its approval
+    assert.match(shopText.withdrawalErrorText(message, 'zh') ?? '', /[一-龥]{4}/, message);
     assert.notEqual(shopText.withdrawalErrorText(message, 'sl') ?? message, message);
   }
   // Anything else is a fault of ours: the page then says where to write.
+  assert.equal(shopText.withdrawalErrorText('internal error', 'zh'), null);
   assert.equal(shopText.withdrawalErrorText('internal error', 'sl'), null);
 });
 

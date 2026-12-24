@@ -40,21 +40,25 @@ export function shopErrorText(message: string, locale: Locale): string {
 /** Translate the service's known declaration template; keep customer text verbatim.
  * Unknown templates remain verbatim: never invent the contents of a legal receipt.
  */
-const WITHDRAWAL_ERRORS: Record<string, string> = {
-  'an order reference is required': 'Vnesite številko naročila.',
-  'a name is required': 'Vnesite ime.',
-  'a valid email is required': 'Vnesite veljaven e-poštni naslov.',
-  'the withdrawal has to be confirmed': 'Odstop od pogodbe morate potrditi.',
-  'we could not match this to the order — use the link in your order confirmation, or write to sales@emotres.com':
-    'Podatkov nismo mogli povezati z naročilom — uporabite povezavo v potrditvi naročila ali pišite na sales@emotres.com',
-  'we have already recorded a withdrawal of this order several times — use the link in your order confirmation, or write to sales@emotres.com':
-    'Odstop od tega naročila smo že večkrat evidentirali — uporabite povezavo v potrditvi naročila ali pišite na sales@emotres.com',
+const WITHDRAWAL_ERRORS: Record<string, { sl: string; zh: string }> = {
+  'an order reference is required': { sl: 'Vnesite številko naročila.', zh: '请输入订单编号。' },
+  'a name is required': { sl: 'Vnesite ime.', zh: '请输入您的姓名。' },
+  'a valid email is required': { sl: 'Vnesite veljaven e-poštni naslov.', zh: '请输入有效的电子邮箱。' },
+  'the withdrawal has to be confirmed': { sl: 'Odstop od pogodbe morate potrditi.', zh: '撤约需要您确认。' },
+  'we could not match this to the order — use the link in your order confirmation, or write to sales@emotres.com': {
+    sl: 'Podatkov nismo mogli povezati z naročilom — uporabite povezavo v potrditvi naročila ali pišite na sales@emotres.com',
+    zh: '您填写的信息与订单不符 —— 请使用订单确认中的链接，或发送邮件至 sales@emotres.com',
+  },
+  'we have already recorded a withdrawal of this order several times — use the link in your order confirmation, or write to sales@emotres.com': {
+    sl: 'Odstop od tega naročila smo že večkrat evidentirali — uporabite povezavo v potrditvi naročila ali pišite na sales@emotres.com',
+    zh: '该订单的撤约我们已多次记录 —— 请使用订单确认中的链接，或发送邮件至 sales@emotres.com',
+  },
 };
 
 /** What the service said to a withdrawal; null when it is nothing the visitor can put right. */
 export function withdrawalErrorText(message: string, locale: Locale): string | null {
-  if (locale !== 'sl') return message;
-  return WITHDRAWAL_ERRORS[message] ?? null;
+  if (locale === 'en') return message;
+  return WITHDRAWAL_ERRORS[message]?.[locale] ?? null;
 }
 
 export function withdrawalStatement(statement: string, locale: Locale): string {

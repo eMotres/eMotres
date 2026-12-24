@@ -249,7 +249,7 @@ export default function Home() {
                 <a
                   href={`/sl/shop/${motor.slug}/`}
                   className="absolute inset-0 z-10"
-                  aria-label={`View ${motor.name} specifications`}
+                  aria-label={`Oglejte si specifikacije motorja ${motor.name}`}
                 />
 
                 {/* Image area */}

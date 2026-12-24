@@ -6,7 +6,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import type { Locale } from '@/i18n/dictionaries';
 import { useCart } from '@/lib/cart';
-import { checkoutStage } from '@/lib/checkout';
+import { checkoutStage, missingDetails, type CheckoutForm } from '@/lib/checkout';
+import { quoteHref } from '@/lib/forms';
 import { rememberOrder } from '@/lib/orders';
 import { COUNTRIES } from '@/lib/countries';
 import { getProductBySku } from '@/lib/products';
@@ -75,6 +76,8 @@ const t = {
     paymentNote: 'Nothing is charged on this page.',
     vatValid: 'VAT number verified',
     required: 'Fill in all the fields marked with *.',
+    missing: 'Missing or not complete',
+    tickBox: 'the box to tick above',
     companiesOnly: 'We sell to companies only. Buying as a private person? Write to sales@emotres.com.',
     vatIdNoteOther: 'If you have one.',
     regNo: 'Company registration number',
@@ -148,6 +151,8 @@ const t = {
     paymentNote: 'Na tej strani ne zaračunamo ničesar.',
     vatValid: 'Identifikacijska številka za DDV je potrjena',
     required: 'Izpolnite vsa polja, označena z *.',
+    missing: 'Manjka ali ni popolno',
+    tickBox: 'potrditveno polje zgoraj',
     companiesOnly: 'Prodajamo samo podjetjem. Kupujete kot fizična oseba? Pišite na sales@emotres.com.',
     vatIdNoteOther: 'Če jo imate.',
     regNo: 'Matična številka podjetja',
@@ -221,6 +226,8 @@ const t = {
     paymentNote: '本页面不收取款项。',
     vatValid: '增值税号已核验',
     required: '请填写所有带 * 的栏目。',
+    missing: '尚未填写或不完整',
+    tickBox: '上方的勾选框',
     companiesOnly: '我们仅面向企业销售。如以个人身份购买，请发邮件至 sales@emotres.com。',
     vatIdNoteOther: '如有，请填写。',
     regNo: '公司注册号',
@@ -251,25 +258,7 @@ const t = {
   },
 } as const;
 
-interface FormState {
-  email: string;
-  name: string;
-  company: string;
-  vatId: string;
-  registrationNumber: string;
-  purpose: Purpose | '';
-  application: string;
-  declared: boolean;
-  phone: string;
-  line1: string;
-  line2: string;
-  postcode: string;
-  city: string;
-  country: string;
-  note: string;
-}
-
-const EMPTY: FormState = {
+const EMPTY: CheckoutForm = {
   email: '',
   name: '',
   company: '',
@@ -301,7 +290,7 @@ export default function CheckoutView({ locale = 'en' }: { locale?: Locale }) {
   const prefix = localePath('', locale);
   const { items, ready, clear } = useCart();
 
-  const [form, setForm] = useState<FormState>(EMPTY);
+  const [form, setForm] = useState<CheckoutForm>(EMPTY);
   const [quote, setQuote] = useState<Quote | null>(null);
   const [pricing, setPricing] = useState(false);
   const [quoteError, setQuoteError] = useState<string | null>(null);
@@ -316,7 +305,7 @@ export default function CheckoutView({ locale = 'en' }: { locale?: Locale }) {
   const requestIdRef = useRef<string>('');
 
   const set = useCallback(
-    <K extends keyof FormState>(key: K, value: FormState[K]) =>
+    <K extends keyof CheckoutForm>(key: K, value: CheckoutForm[K]) =>
       setForm(f => ({ ...f, [key]: value })),
     [],
   );
@@ -386,6 +375,15 @@ export default function CheckoutView({ locale = 'en' }: { locale?: Locale }) {
 
   const stage = checkoutStage(ready, items.length, placing);
 
+  // The catalogue the service ships with is English. The site knows the name of
+  // the same motor in the language of the page.
+  const titleOf = (sku: string, english?: string) => {
+    const product = getProductBySku(sku);
+    if (product && locale === 'zh') return productTitleZh(product.slug, product.title);
+    if (product && locale === 'sl') return productTitleSl(product.slug, product.title);
+    return english ?? product?.title ?? sku;
+  };
+
   if (stage === 'reading') return <div className="min-h-[40vh]" aria-busy="true" />;
 
   if (stage === 'sending') {
@@ -406,23 +404,11 @@ export default function CheckoutView({ locale = 'en' }: { locale?: Locale }) {
     );
   }
 
-  const detailsComplete =
-    /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(form.email) &&
-    form.name.trim().length > 1 &&
-    normalisePhone(form.phone) !== null &&
-    form.line1.trim().length > 2 &&
-    form.postcode.trim().length > 0 &&
-    form.city.trim().length > 0 &&
-    form.country.length === 2 &&
-    form.company.trim().length > 1 &&
-    (inEu ? form.vatId.trim().length > 3 : form.registrationNumber.trim().length > 2) &&
-    form.purpose !== '' &&
-    (!quote?.needsConfirmation.length || form.application.trim().length > 2) &&
-    form.declared;
+  const held = !!quote?.needsConfirmation.length;
+  const missing = missingDetails(form, { inEu, held });
 
   // Not while a new price is on its way: the button binds to the total shown.
-  const canPlace = !!quote?.payable && detailsComplete && !placing && !pricing;
-  const held = !!quote?.needsConfirmation.length;
+  const canPlace = !!quote?.payable && missing.length === 0 && !placing && !pricing;
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -497,6 +483,22 @@ export default function CheckoutView({ locale = 'en' }: { locale?: Locale }) {
     'not-open': s.blockClosed,
     'companies-only': s.blockCompanies,
     'country-not-served': s.blockCountry,
+  };
+
+  const fieldName: Partial<Record<keyof CheckoutForm, string>> = {
+    company: s.company,
+    vatId: s.vatId,
+    registrationNumber: s.regNo,
+    name: s.name,
+    phone: s.phone,
+    email: s.email,
+    purpose: s.purposeHeading,
+    application: s.application.replace(/[?？]$/, ''),
+    line1: s.line1,
+    postcode: s.postcode,
+    city: s.city,
+    country: s.country,
+    declared: s.tickBox,
   };
 
   const field =
@@ -650,14 +652,7 @@ export default function CheckoutView({ locale = 'en' }: { locale?: Locale }) {
         <ul className="space-y-3 mb-4">
           {items.map(i => {
             const line = quote?.lines.find(l => l.sku === i.sku);
-            // The catalogue the service ships with is English. The site knows
-            // the Chinese text for the same product, so the summary uses that
-            // rather than showing an English title on a Chinese page.
-            const product = getProductBySku(i.sku);
-            const title =
-              locale === 'zh' && product
-                ? productTitleZh(product.slug, product.title)
-                : locale === 'sl' && product ? productTitleSl(product.slug, product.title) : line?.title ?? product?.title ?? i.sku;
+            const title = titleOf(i.sku, line?.title);
             return (
               <li key={i.sku} className="flex justify-between gap-3 text-sm">
                 <span className="text-text-secondary">
@@ -722,7 +717,7 @@ export default function CheckoutView({ locale = 'en' }: { locale?: Locale }) {
               ))}
             </ul>
             <p className="text-sm mt-2">{s.blockedHelp}</p>
-            <Link href={`${prefix}/get-a-quote/`} className="inline-block mt-3 font-semibold text-blue-700 hover:underline">
+            <Link href={quoteHref(`${prefix}/get-a-quote/`, quote.lines.map(l => ({ title: titleOf(l.sku, l.title), quantity: l.quantity })))} className="inline-block mt-3 font-semibold text-blue-700 hover:underline">
               {s.quoteInstead} →
             </Link>
           </div>
@@ -760,8 +755,13 @@ export default function CheckoutView({ locale = 'en' }: { locale?: Locale }) {
         >
           {placing ? (held ? s.requesting : s.placing) : held ? s.request : s.place}
         </button>
-        {!detailsComplete && (
-          <p className="text-xs text-text-secondary mt-2">{s.required}</p>
+        {missing.length > 0 && (
+          <p className="text-xs text-text-secondary mt-2">
+            {s.required}{locale === 'zh' ? '' : ' '}
+            {s.missing}{locale === 'zh' ? '：' : ': '}
+            {missing.map(field => fieldName[field] ?? field).join(locale === 'zh' ? '、' : ', ')}
+            {locale === 'zh' ? '。' : '.'}
+          </p>
         )}
         {signInAvailable && (
           <p className="text-xs text-text-secondary mt-2">

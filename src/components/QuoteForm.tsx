@@ -2,10 +2,13 @@
 import { localePath } from '@/i18n/locales';
 
 
-import { useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
+import FormField from '@/components/FormField';
 import { trackLead } from '@/lib/gtag';
-import { FORMS_ENDPOINT, TRAP_FIELD, formBody } from '@/lib/forms';
+import {
+  TRAP_FIELD, checkForm, firstWrong, formText, motorsWanted, sendForm, type FieldErrors, type SendResult,
+} from '@/lib/forms';
 import type { Locale } from '@/i18n/dictionaries';
 
 // User-visible copy only. The forms-service field names stay English.
@@ -60,62 +63,53 @@ const strings = {
   },
 } as const;
 
+const never = () => () => {};
+
 const QuoteForm = ({ locale = 'en' }: { locale?: Locale }) => {
   const t = strings[locale];
-  const [form, setForm] = useState({ name: '', email: '', message: '' });
+  const [typed, setForm] = useState<{ name: string; email: string; message: string | null }>({ name: '', email: '', message: null });
+  // From the checkout: the message begins with the motors in the cart, until
+  // the visitor changes it. The file of the page does not know its address.
+  const search = useSyncExternalStore(never, () => window.location.search, () => '');
+  const form = { ...typed, message: typed.message ?? motorsWanted(search) };
   const [trap, setTrap] = useState(''); // honeypot — must stay empty
-  const [errors, setErrors] = useState<Partial<Record<string, string>>>({});
-  const [status, setStatus] = useState<'idle' | 'sending' | 'success' | 'error'>('idle');
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const [status, setStatus] = useState<'idle' | 'sending' | SendResult>('idle');
 
-  const validate = () => {
-    const e: Record<string, string> = {};
-    if (!form.name.trim()) e.name = t.errName;
-    if (!form.email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) e.email = t.errEmail;
-    if (!form.message.trim()) e.message = t.errMessage;
-    setErrors(e);
-    return Object.keys(e).length === 0;
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!validate()) return;
+    const found = checkForm(form);
+    setErrors(found);
+    const wrong = firstWrong(found);
+    if (wrong) {
+      e.currentTarget.querySelector<HTMLElement>(`[name="${wrong}"]`)?.focus();
+      return;
+    }
 
     setStatus('sending');
-
-    try {
-      const res = await fetch(FORMS_ENDPOINT, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(formBody('quote', form, trap, locale)),
-      });
-
-      if (res.ok) {
-        setStatus('success');
-        setForm({ name: '', email: '', message: '' });
-        setTrap('');
-        trackLead('get-a-quote');
-      } else {
-        setStatus('error');
-      }
-    } catch {
-      setStatus('error');
+    const result = await sendForm('quote', form, trap, locale);
+    if (result === 'sent') {
+      setForm({ name: '', email: '', message: '' });
+      setTrap('');
+      trackLead('get-a-quote');
     }
+    setStatus(result);
   };
 
   const inputClass =
     'block w-full py-4 px-4 bg-surface-secondary placeholder-text-secondary border border-surface-tertiary rounded-xl transition-colors focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent';
 
-  if (status === 'success') {
+  if (status === 'sent') {
     return (
       <div role="status" className="py-10 text-center">
         <div className="w-14 h-14 rounded-full bg-green-100 text-green-600 flex items-center justify-center mx-auto mb-4">
-          <svg className="w-7 h-7" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+          <svg className="w-7 h-7" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" aria-hidden="true">
             <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
           </svg>
         </div>
         <h3 className="text-lg font-bold text-text-primary mb-2">{t.successTitle}</h3>
         <p className="text-text-secondary text-sm">{t.successBody}</p>
-        <button onClick={() => setStatus('idle')} className="mt-5 text-sm text-brand font-semibold hover:underline">
+        <button type="button" onClick={() => setStatus('idle')} className="mt-5 text-sm text-brand font-semibold hover:underline">
           {t.sendAnother}
         </button>
       </div>
@@ -136,38 +130,17 @@ const QuoteForm = ({ locale = 'en' }: { locale?: Locale }) => {
         aria-hidden="true"
         style={{ position: 'absolute', width: 1, height: 1, padding: 0, margin: -1, overflow: 'hidden', clip: 'rect(0,0,0,0)', whiteSpace: 'nowrap', border: 0 }}
       />
-      <div>
-        <input
-          type="text"
-          placeholder={t.phName}
-          value={form.name}
-          onChange={e => setForm(f => ({ ...f, name: e.target.value }))}
-          className={inputClass}
-        />
-        {errors.name && <p className="mt-1 text-sm text-red-700 dark:text-red-400">{errors.name}</p>}
-      </div>
+      <FormField field="name" placeholder={t.phName} missing={t.errName}
+        value={form.name} onChange={name => setForm(f => ({ ...f, name }))}
+        errors={errors} className={inputClass} locale={locale} />
 
-      <div>
-        <input
-          type="email"
-          placeholder={t.phEmail}
-          value={form.email}
-          onChange={e => setForm(f => ({ ...f, email: e.target.value }))}
-          className={inputClass}
-        />
-        {errors.email && <p className="mt-1 text-sm text-red-700 dark:text-red-400">{errors.email}</p>}
-      </div>
+      <FormField field="email" placeholder={t.phEmail} missing={t.errEmail}
+        value={form.email} onChange={email => setForm(f => ({ ...f, email }))}
+        errors={errors} className={inputClass} locale={locale} />
 
-      <div>
-        <textarea
-          rows={4}
-          placeholder={t.phMessage}
-          value={form.message}
-          onChange={e => setForm(f => ({ ...f, message: e.target.value }))}
-          className={`${inputClass} resize-none`}
-        />
-        {errors.message && <p className="mt-1 text-sm text-red-700 dark:text-red-400">{errors.message}</p>}
-      </div>
+      <FormField field="message" rows={4} placeholder={t.phMessage} missing={t.errMessage}
+        value={form.message} onChange={message => setForm(f => ({ ...f, message }))}
+        errors={errors} className={`${inputClass} resize-none`} locale={locale} />
 
       <p className="text-sm text-text-secondary">
         {t.notice}{' '}
@@ -176,9 +149,9 @@ const QuoteForm = ({ locale = 'en' }: { locale?: Locale }) => {
         </Link>
       </p>
 
-      {status === 'error' && (
+      {(status === 'failed' || status === 'offline' || status === 'too-many') && (
         <p role="alert" className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-4 py-3">
-          {t.errorBefore}
+          {status === 'failed' ? t.errorBefore : formText[locale][status]}
           <a href="mailto:sales@emotres.com" className="underline font-semibold">sales@emotres.com</a>
         </p>
       )}
