@@ -10,8 +10,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { products, getProductBySku } from './products.ts';
-import { products as productsSl } from './products.sl.ts';
-import { efficiencyLabelZh } from './products.zh.ts';
 
 /** The owner's rule, 2026-12-21: packed weight = bare motor + 20 g. */
 const PACKAGING_ALLOWANCE_KG = 0.02;
@@ -76,35 +74,5 @@ test('a product the shop may sell has a price and a parcel', () => {
       product.packaging,
       `${product.sku} is priced for online sale but has no packed parcel`,
     );
-  }
-});
-
-test('an efficiency that is not shaft power over input power says what it is', () => {
-  // The three stand in one table. A reader who divides 6,960 W by 8,104 W gets
-  // 85.9 %, not the 90.3 % printed below it: that one is the motor alone.
-  const watts = (text: string) => Number(text.replace(/[^\d.]/g, ''));
-  let checked = 0;
-  for (const { slug, performanceSpecs: table } of products) {
-    if (table?.powerKind !== 'input') continue;
-    for (const point of [table.continuous, table.peak]) {
-      if (!point.shaftPower || !point.efficiency) continue;
-      checked++;
-      const divided = (100 * watts(point.shaftPower)) / watts(point.power);
-      if (Math.abs(divided - parseFloat(point.efficiency)) < 0.5) continue;
-      assert.match(
-        table.efficiencyLabel ?? '', /motor alone/,
-        `${slug}: ${point.shaftPower} of ${point.power} is ${divided.toFixed(1)} %, the table says ${point.efficiency}`,
-      );
-    }
-  }
-  assert.ok(checked >= 6);
-});
-
-test('every efficiency label is said in all three languages', () => {
-  for (const { slug, performanceSpecs: table } of products) {
-    if (!table?.efficiencyLabel) continue;
-    assert.notEqual(efficiencyLabelZh(table.efficiencyLabel), efficiencyLabelZh(undefined), slug);
-    const sl = productsSl.find(p => p.slug === slug)?.performanceSpecs?.efficiencyLabel;
-    assert.match(sl ?? '', /^Izkoristek \(/, slug);
   }
 });

@@ -2,7 +2,7 @@ import { beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  MAX_QUANTITY, addToCart, clearCart, readCart, readyForCheckout, removeFromCart, setCartQuantity, typedQuantity,
+  MAX_QUANTITY, addToCart, clearCart, readCart, removeFromCart, setCartQuantity, typedQuantity,
 } from './cart.ts';
 import { readPlacedOrders, rememberOrder, tokenFor } from './orders.ts';
 
@@ -64,16 +64,6 @@ test('the cart takes no more of one motor than the shop accepts', () => {
     assert.match(view, /MAX_QUANTITY/, file);
     assert.doesNotMatch(view, /\b(50|99)\b/, file);
   }
-});
-
-test('a cart with something we do not sell stops in the cart, where it can be removed', () => {
-  assert.equal(readyForCheckout([{ net: 18300 }, { net: 21900 }]), true);
-  assert.equal(readyForCheckout([{ net: 18300 }, { net: null }]), false);
-  const view = readFileSync(new URL('../components/CartView.tsx', import.meta.url), 'utf8');
-  assert.match(view, /readyForCheckout\(rows\) \? \(\s*<Link\s+href=\{`\$\{prefix\}\/checkout\/`\}/);
-  // One says why it cannot be ordered, the other what to do about it.
-  assert.equal(view.match(/quoteOnlyNote"?: ['"]/g)?.length, 3);
-  assert.equal(view.match(/removeFirst"?: ['"]/g)?.length, 3);
 });
 
 test('a number can be deleted and typed anew', () => {

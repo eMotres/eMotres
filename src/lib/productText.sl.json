@@ -69,7 +69,6 @@
   "Propeller applications.": "Pogoni s propelerjem.",
   "DC current": "Enosmerni tok",
   "Efficiency (motor + controller, measured)": "Izkoristek (motor + krmilnik, izmerjeno)",
-  "Efficiency (motor alone)": "Izkoristek (sam motor)",
   "Measured on the propeller bench with an FOC controller at 48 V (10x4.5 propeller). Power is electrical input (DC current x bus voltage); shaft power = torque x speed. Steps are a few seconds each and the stand logged no winding temperature, so the continuous point is the owner’s choice of a point the motor runs at, not an endurance result.": "Izmerjeno na propelerjskem preskuševališču s krmilnikom FOC pri 48 V (propeler 10x4,5). Moč je električna vhodna moč (enosmerni tok x napetost vodila); moč na gredi = navor x vrtilna hitrost. Posamezni koraki trajajo nekaj sekund, preskuševališče pa ni beležilo temperature navitja, zato je trajna delovna točka lastnikova izbira točke, pri kateri motor obratuje, ne rezultat vzdržljivostnega preskusa.",
   "BLDC controller (trapezoidal), 24 V": "Krmilnik BLDC (trapezni), 24 V",
   "BLDC · 10x4.5 · 24 V": "BLDC · 10x4,5 · 24 V",

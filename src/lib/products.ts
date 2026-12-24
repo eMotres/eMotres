@@ -556,9 +556,6 @@ export const products: Product[] = [
       { label: 'Warranty', value: '1 year' },
     ],
     performanceSpecs: {
-      // Not shaft power over input power like the rows above it: that is the
-      // drive with its controller, 85.9 % and 85.2 %.
-      efficiencyLabel: 'Efficiency (motor alone)',
       powerKind: 'input',
       continuous: {
         power: '8,104 W',

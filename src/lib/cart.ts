@@ -9,7 +9,6 @@
 'use client';
 
 import { useMemo, useSyncExternalStore } from 'react';
-import type { Locale } from '@/i18n/locales';
 
 const KEY = 'emotres.cart.v1';
 const EVENT = 'emotres:cart';
@@ -74,19 +73,6 @@ function writeCart(items: CartItem[]): void {
 
 export function cartCount(items: CartItem[]): number {
   return items.reduce((n, i) => n + i.quantity, 0);
-}
-
-const CART = { en: 'Cart', sl: 'Košarica', zh: '购物车' } as const;
-
-/** The cart link as a screen reader says it, which sees neither icon nor badge. */
-export function cartLabel(locale: Locale, count: number): string {
-  if (count === 0) return CART[locale];
-  return locale === 'zh' ? `${CART.zh}（${count}）` : `${CART[locale]} (${count})`;
-}
-
-/** False while a line has no price: the shop would refuse the whole order for it. */
-export function readyForCheckout(rows: { net: number | null }[]): boolean {
-  return rows.every(row => row.net !== null);
 }
 
 /** What was typed into a quantity field, or null while it is not a number yet. */
