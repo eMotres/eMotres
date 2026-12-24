@@ -7,6 +7,7 @@ import Link from 'next/link';
 import type { Locale } from '@/i18n/dictionaries';
 import { useCart } from '@/lib/cart';
 import { checkoutStage, missingDetails, type CheckoutForm } from '@/lib/checkout';
+import { quoteHref } from '@/lib/forms';
 import { rememberOrder } from '@/lib/orders';
 import { COUNTRIES } from '@/lib/countries';
 import { getProductBySku } from '@/lib/products';
@@ -374,6 +375,15 @@ export default function CheckoutView({ locale = 'en' }: { locale?: Locale }) {
 
   const stage = checkoutStage(ready, items.length, placing);
 
+  // The catalogue the service ships with is English. The site knows the name of
+  // the same motor in the language of the page.
+  const titleOf = (sku: string, english?: string) => {
+    const product = getProductBySku(sku);
+    if (product && locale === 'zh') return productTitleZh(product.slug, product.title);
+    if (product && locale === 'sl') return productTitleSl(product.slug, product.title);
+    return english ?? product?.title ?? sku;
+  };
+
   if (stage === 'reading') return <div className="min-h-[40vh]" aria-busy="true" />;
 
   if (stage === 'sending') {
@@ -642,14 +652,7 @@ export default function CheckoutView({ locale = 'en' }: { locale?: Locale }) {
         <ul className="space-y-3 mb-4">
           {items.map(i => {
             const line = quote?.lines.find(l => l.sku === i.sku);
-            // The catalogue the service ships with is English. The site knows
-            // the Chinese text for the same product, so the summary uses that
-            // rather than showing an English title on a Chinese page.
-            const product = getProductBySku(i.sku);
-            const title =
-              locale === 'zh' && product
-                ? productTitleZh(product.slug, product.title)
-                : locale === 'sl' && product ? productTitleSl(product.slug, product.title) : line?.title ?? product?.title ?? i.sku;
+            const title = titleOf(i.sku, line?.title);
             return (
               <li key={i.sku} className="flex justify-between gap-3 text-sm">
                 <span className="text-text-secondary">
@@ -714,7 +717,7 @@ export default function CheckoutView({ locale = 'en' }: { locale?: Locale }) {
               ))}
             </ul>
             <p className="text-sm mt-2">{s.blockedHelp}</p>
-            <Link href={`${prefix}/get-a-quote/`} className="inline-block mt-3 font-semibold text-blue-700 hover:underline">
+            <Link href={quoteHref(`${prefix}/get-a-quote/`, quote.lines.map(l => ({ title: titleOf(l.sku, l.title), quantity: l.quantity })))} className="inline-block mt-3 font-semibold text-blue-700 hover:underline">
               {s.quoteInstead} →
             </Link>
           </div>

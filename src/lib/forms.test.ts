@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { localeConfig } from '../i18n/locales.ts';
+import * as forms from './forms.ts';
 import { FORM_LIMITS, TRAP_FIELD, checkForm, firstWrong, formBody, formText, sendForm } from './forms.ts';
 
 const component = (name: string) => readFileSync(new URL(`../components/${name}.tsx`, import.meta.url), 'utf8');
@@ -89,4 +90,17 @@ test('what is sent carries the fields the service expects', () => {
   const values = { name: 'Jane', email: 'jane@example.com', subject: 'Motor', message: 'Hello' };
   assert.deepEqual(formBody('contact', values, '', 'zh'), { form: 'contact', ...values, locale: 'zh', [TRAP_FIELD]: '' });
   assert.equal(formBody('quote', values, 'filled by a robot', 'en')[TRAP_FIELD], 'filled by a robot');
+});
+
+test('"Request a quote instead" takes the cart along', () => {
+  const href = forms.quoteHref('/sl/get-a-quote/', [{ title: 'CIANO14 40_12', quantity: 2 }, { title: 'CIANO28 150_30 & more', quantity: 1 }]);
+  assert.match(href, /^\/sl\/get-a-quote\/\?motors=/);
+  const search = href.slice(href.indexOf('?'));
+  assert.equal(forms.motorsWanted(search), 'CIANO14 40_12 × 2, CIANO28 150_30 & more × 1\n');
+  // Opened any other way, the form is empty as before.
+  assert.equal(forms.motorsWanted(''), '');
+  assert.equal(forms.motorsWanted('?motors='), '');
+  assert.ok(forms.motorsWanted(`?motors=${'x'.repeat(9999)}`).length < FORM_LIMITS.message / 2);
+  assert.match(component('CheckoutView'), /href=\{quoteHref\(/);
+  assert.match(component('QuoteForm'), /motorsWanted\(/);
 });

@@ -2,12 +2,12 @@
 import { localePath } from '@/i18n/locales';
 
 
-import { useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import FormField from '@/components/FormField';
 import { trackLead } from '@/lib/gtag';
 import {
-  TRAP_FIELD, checkForm, firstWrong, formText, sendForm, type FieldErrors, type SendResult,
+  TRAP_FIELD, checkForm, firstWrong, formText, motorsWanted, sendForm, type FieldErrors, type SendResult,
 } from '@/lib/forms';
 import type { Locale } from '@/i18n/dictionaries';
 
@@ -63,9 +63,15 @@ const strings = {
   },
 } as const;
 
+const never = () => () => {};
+
 const QuoteForm = ({ locale = 'en' }: { locale?: Locale }) => {
   const t = strings[locale];
-  const [form, setForm] = useState({ name: '', email: '', message: '' });
+  const [typed, setForm] = useState<{ name: string; email: string; message: string | null }>({ name: '', email: '', message: null });
+  // From the checkout: the message begins with the motors in the cart, until
+  // the visitor changes it. The file of the page does not know its address.
+  const search = useSyncExternalStore(never, () => window.location.search, () => '');
+  const form = { ...typed, message: typed.message ?? motorsWanted(search) };
   const [trap, setTrap] = useState(''); // honeypot — must stay empty
   const [errors, setErrors] = useState<FieldErrors>({});
   const [status, setStatus] = useState<'idle' | 'sending' | SendResult>('idle');

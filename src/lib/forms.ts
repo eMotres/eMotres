@@ -79,3 +79,16 @@ export const formText = {
     offline: '无法连接到我们的服务器。请检查网络连接后重试，或直接发送邮件至 ',
   },
 } as const;
+
+/**
+ * "Request a quote instead" at the checkout. What was in the cart stands in
+ * the address, and the quote form begins its message with it.
+ */
+export function quoteHref(path: string, lines: { title: string; quantity: number }[]): string {
+  return `${path}?motors=${encodeURIComponent(lines.map(l => `${l.title} × ${l.quantity}`).join(', '))}`;
+}
+
+export function motorsWanted(search: string): string {
+  const motors = (new URLSearchParams(search).get('motors') ?? '').replace(/\s+/g, ' ').trim().slice(0, 500);
+  return motors && `${motors}\n`;
+}
