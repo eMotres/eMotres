@@ -28,6 +28,10 @@ export function languageHref(pathname: string, locale: Locale): string {
   const path = sourcePath(pathname).replace(/\/?$/, '/');
   return localePath(PATHS_WITHOUT_LANGUAGE_TWINS.some(item => item === path) ? '/' : path, locale);
 }
+/** The part of the address that says which order is shown. Another language shows the same one. */
+export function languageQuery(pathname: string, search: string): string {
+  return ['/order/', '/withdraw/'].includes(sourcePath(pathname).replace(/\/?$/, '/')) ? search : '';
+}
 export function languageAlternates(path: string): Record<string, string> {
   return Object.fromEntries(localeConfig.map(locale => [locale.hreflang, localePath(path, locale.code)]));
 }

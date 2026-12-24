@@ -1,5 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import * as i18n from '../i18n/locales.ts';
 import { localeConfig, localeFromPathname, localePath, languageHref, languageAlternates } from '../i18n/locales.ts';
 import { catalogPrices, formatEur } from './pricing.ts';
 
@@ -21,6 +23,16 @@ test('chooser retains page twins and sends legacy aliases and 404 to each locale
     assert.equal(languageHref('/zh/_not-found/', locale.code), `${locale.prefix}/`);
   }
   assert.deepEqual(languageAlternates('/sl/faq/'), { sl: '/sl/faq/', en: '/faq/', 'zh-CN': '/zh/faq/' });
+});
+
+test('another language shows the same order', () => {
+  // The link in the confirmation is all a buyer has on another device.
+  const query = '?ref=EM-261221-6A68AA&token=abc';
+  for (const page of ['/order/', '/zh/order', '/sl/withdraw/']) assert.equal(i18n.languageQuery(page, query), query);
+  for (const page of ['/', '/shop/ciano-40-12/', '/zh/get-a-quote/', '/order-confirmed/']) assert.equal(i18n.languageQuery(page, query), '');
+  // Such an address must be opened as a new document: see openedWithOrderKey in gtag.ts.
+  const chooser = readFileSync(new URL('../components/LanguageSwitcher.tsx', import.meta.url), 'utf8');
+  assert.match(chooser, /query \? <a href=\{href \+ query\}/);
 });
 
 test('Slovenian EUR display changes punctuation, never arithmetic or English/Chinese prices', () => {
