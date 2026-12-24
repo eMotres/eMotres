@@ -117,5 +117,26 @@ class OddInput(ServiceTest):
         self.assertEqual(self.leads(), [])
 
 
+class DiskTrouble(ServiceTest):
+    def setUp(self) -> None:
+        super().setUp()
+        blocker = os.path.join(self.folder, "blocker")
+        open(blocker, "w").close()
+        self.patch("LEADS_PATH", os.path.join(blocker, "leads.jsonl"))  # a file where the folder should be
+        self.mails: list[dict] = []
+
+    def test_a_lead_that_cannot_be_stored_is_still_mailed(self) -> None:
+        self.patch("MAIL_MODE", "noauth")
+        self.patch("send_mail", self.mails.append)
+        self.assertEqual(self.post(GOOD), (200, {"ok": True}))
+        self.assertEqual([m["message"] for m in self.mails], ["Hello"])
+
+    def test_the_visitor_is_told_when_it_was_neither_stored_nor_mailed(self) -> None:
+        self.assertEqual(self.post(GOOD)[0], 500)  # mail is not set up
+        self.patch("MAIL_MODE", "noauth")
+        self.patch("send_mail", mock.Mock(side_effect=OSError("relay is down")))
+        self.assertEqual(self.post(GOOD)[0], 500)
+
+
 if __name__ == "__main__":
     unittest.main()

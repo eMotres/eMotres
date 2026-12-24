@@ -438,7 +438,17 @@ class FormsHandler(BaseHTTPRequestHandler):
             "referer": self.headers.get("Referer", ""),
         }
 
-        append_jsonl(record)
+        try:
+            append_jsonl(record)
+        except OSError as e:
+            # A full or read-only disk. The mail can still carry the lead; only
+            # when that fails as well is the visitor told that it did not work.
+            log.error("lead NOT stored id=%s error=%s", record["id"], e)
+            if MAIL_MODE == "none":
+                raise
+            send_mail(record)
+            self._send_json(200, {"ok": True})
+            return
         log.info("lead stored id=%s form=%s ip=%s", record["id"], record["form"], ip)
 
         if MAIL_MODE == "none":
