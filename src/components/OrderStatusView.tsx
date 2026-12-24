@@ -255,7 +255,7 @@ export default function OrderStatusView({ locale = 'en' }: { locale?: Locale }) 
       .catch((err: unknown) => {
         if (cancelled) return;
         setOrder(null);
-        setError(err instanceof ShopApiError && err.status === 0 ? s.offline : s.notFound);
+        setError(err instanceof ShopApiError && err.status === 404 ? s.notFound : s.offline);
       })
       .finally(() => !cancelled && setLoading(false));
     return () => {
