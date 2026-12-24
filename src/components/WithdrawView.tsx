@@ -29,7 +29,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import type { Locale } from '@/i18n/dictionaries';
 import { submitWithdrawal, ShopApiError, type WithdrawalReceipt } from '@/lib/shopApi';
-import { withdrawalStatement } from '@/lib/shopText';
+import { withdrawalErrorText, withdrawalStatement } from '@/lib/shopText';
 import { tokenFor } from '@/lib/orders';
 
 const t = {
@@ -161,15 +161,7 @@ export default function WithdrawView({ locale = 'en' }: { locale?: Locale }) {
       setStep('done');
     } catch (err) {
       const e = err as ShopApiError;
-      const errors: Record<string, string> = {
-        'an order reference is required': 'Vnesite številko naročila.',
-        'a name is required': 'Vnesite ime.',
-        'a valid email is required': 'Vnesite veljaven e-poštni naslov.',
-        'the withdrawal has to be confirmed': 'Odstop od pogodbe morate potrditi.',
-        'we could not match this to the order — use the link in your order confirmation, or write to sales@emotres.com': 'Podatkov nismo mogli povezati z naročilom — uporabite povezavo v potrditvi naročila ali pišite na sales@emotres.com',
-        'we have already recorded a withdrawal of this order several times — use the link in your order confirmation, or write to sales@emotres.com': 'Odstop od tega naročila smo že večkrat evidentirali — uporabite povezavo v potrditvi naročila ali pišite na sales@emotres.com',
-      };
-      setError(e.status === 0 ? s.offline : locale === 'sl' ? (errors[e.message] ?? s.offline) : e.message);
+      setError((e.status === 0 ? null : withdrawalErrorText(e.message, locale)) ?? s.offline);
       setStep('form');
     } finally {
       setBusy(false);
@@ -224,40 +216,46 @@ export default function WithdrawView({ locale = 'en' }: { locale?: Locale }) {
       {step === 'form' && (
         <div className="space-y-4">
           <div>
-            <label className="block text-sm font-semibold text-text-primary mb-1">
+            <label htmlFor="wd-reference" className="block text-sm font-semibold text-text-primary mb-1">
               {s.reference}
             </label>
             <input
+              id="wd-reference"
+              aria-describedby="wd-reference-hint"
               className={field}
               value={reference}
               onChange={e => setReference(e.target.value)}
               autoComplete="off"
             />
-            <p className="text-xs text-text-secondary mt-1">{s.referenceHint}</p>
+            <p id="wd-reference-hint" className="text-xs text-text-secondary mt-1">{s.referenceHint}</p>
           </div>
           <div>
-            <label className="block text-sm font-semibold text-text-primary mb-1">
+            <label htmlFor="wd-name" className="block text-sm font-semibold text-text-primary mb-1">
               {s.name}
             </label>
-            <input className={field} value={name} onChange={e => setName(e.target.value)} />
+            <input id="wd-name" autoComplete="name" className={field} value={name} onChange={e => setName(e.target.value)} />
           </div>
           <div>
-            <label className="block text-sm font-semibold text-text-primary mb-1">
+            <label htmlFor="wd-email" className="block text-sm font-semibold text-text-primary mb-1">
               {s.email}
             </label>
             <input
+              id="wd-email"
+              aria-describedby="wd-email-hint"
+              autoComplete="email"
               className={field}
               type="email"
               value={email}
               onChange={e => setEmail(e.target.value)}
             />
-            <p className="text-xs text-text-secondary mt-1">{s.emailHint}</p>
+            <p id="wd-email-hint" className="text-xs text-text-secondary mt-1">{s.emailHint}</p>
           </div>
           <div>
-            <label className="block text-sm font-semibold text-text-primary mb-1">
+            <label htmlFor="wd-note" className="block text-sm font-semibold text-text-primary mb-1">
               {s.note}
             </label>
             <textarea
+              id="wd-note"
               className={field}
               rows={3}
               value={note}
