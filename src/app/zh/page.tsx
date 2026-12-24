@@ -47,22 +47,22 @@ const technologies = [
   {
     label: '一流的风冷与液冷',
     desc: '线圈正上方的开口让冷却风或液体以最短热路径从绕组直达散热器——中间没有厚轭部阻隔。散热表面积是标准定子的 2 倍。',
-    img: '/images/tech-cooling.png',
+    img: '/images/tech-cooling.webp',
   },
   {
     label: '切向磁化',
     desc: '磁通聚集超越标准 Halbach 阵列——无需胶粘，易于重新充磁。',
-    img: '/images/tech-tangential.png',
+    img: '/images/tech-tangential.webp',
   },
   {
     label: '扁平铜线',
     desc: '约 75% 的槽满率。更低电阻、更高电流密度、更少发热。',
-    img: '/images/tech-wire.png',
+    img: '/images/tech-wire.webp',
   },
   {
     label: '单层绕组',
     desc: '线圈数量是标准设计的一半——绕线时间更短、生产成本更低、可靠性更高。',
-    img: '/images/tech-simplicity.png',
+    img: '/images/tech-simplicity.webp',
   },
 ];
 
@@ -94,7 +94,7 @@ const cianoMotors: {
     price: priceOf('ciano-40-12'),
     priceTag: '样品',
     highlight: '约为 3115 级电机持续功率的 3 倍',
-    imageUrl: '/ciano14-40-12-v2.png',
+    imageUrl: '/ciano14-40-12-v2.webp',
   },
   {
     slug: 'ciano-40-20',
@@ -110,7 +110,7 @@ const cianoMotors: {
     price: priceOf('ciano-40-20'),
     priceTag: '样品',
     highlight: '持续工作点系统效率 88.3 %（电机 + 控制器）',
-    imageUrl: '/ciano14-40-20.png',
+    imageUrl: '/ciano14-40-20.webp',
   },
   {
     slug: 'ciano-150-30',
@@ -124,7 +124,7 @@ const cianoMotors: {
     ],
     protection: '开放式结构',
     price: priceOf('ciano-150-30'),
-    imageUrl: '/ciano28-150-30.png',
+    imageUrl: '/ciano28-150-30.webp',
   },
 ];
 
@@ -159,7 +159,7 @@ export default function HomeZh() {
 
             <div className="flex justify-center mb-8">
               <img
-                src="/aerostator-core.png"
+                src="/aerostator-core.webp"
                 alt="AeroStator Core — eMotres 专利电机定子"
                 className="w-full max-w-xl object-contain select-none drop-shadow-xl"
               />

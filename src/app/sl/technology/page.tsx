@@ -36,7 +36,7 @@ const technologies: Tech[] = [
   {
     title: "Tangencialno magnetenje",
     tagline: "Koncentracija magnetnega pretoka, ki presega standardne Halbachove razporeditve — brez lepila, preprosto ponovno magnetenje.",
-    img: '/images/tech-tangential.png',
+    img: '/images/tech-tangential.webp',
     points: [
       {
         h: "1,5× močnejše magnetno polje",
@@ -55,7 +55,7 @@ const technologies: Tech[] = [
   {
     title: "Pravokotna bakrena žica",
     tagline: "Faktor polnjenja utora ~75 % v primerjavi s ~35 % pri okrogli žici — manjša upornost, večja gostota toka, manj toplote.",
-    img: '/images/tech-wire.png',
+    img: '/images/tech-wire.webp',
     points: [
       {
         h: "Faktor polnjenja ~75 % v primerjavi s ~35 % pri okrogli žici",
@@ -74,7 +74,7 @@ const technologies: Tech[] = [
   {
     title: "Visokoučinkovit hladilni sistem",
     tagline: "Izrezi v jarmu omogočajo najkrajšo možno hladilno pot od navitja do okolice — z zrakom ali tekočino.",
-    img: '/images/tech-cooling.png',
+    img: '/images/tech-cooling.webp',
     points: [
       {
         h: "Najkrajša toplotna pot",
@@ -93,7 +93,7 @@ const technologies: Tech[] = [
   {
     title: "Enoslojno navitje",
     tagline: "2× manj tuljav kot pri standardnih zasnovah — krajši čas navijanja, nižji stroški, večja zanesljivost.",
-    img: '/images/tech-simplicity.png',
+    img: '/images/tech-simplicity.webp',
     points: [
       {
         h: "2× manj tuljav kot pri standardni zasnovi",

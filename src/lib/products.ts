@@ -185,7 +185,7 @@ export const products: Product[] = [
     // same box for both 40-series motors. Up to four go in one bubble mailer
     // (owner, 2026-12-22).
     packaging: { weightKg: 0.145, lengthMm: 81, widthMm: 51, heightMm: 51, perMailer: 4 },
-    imageUrl: '/ciano14-40-12-v2.png',
+    imageUrl: '/ciano14-40-12-v2.webp',
     category: 'Air-cooled',
     technology: 'AeroStator Core',
     // Electrical input at the continuous bench point, 1,038 W (table below).
@@ -345,7 +345,7 @@ export const products: Product[] = [
     // 0.18 kg bare (see specs below) + 20 g packaging = 0.20 kg gross. The same
     // box and the same mailer as the 40_12.
     packaging: { weightKg: 0.20, lengthMm: 81, widthMm: 51, heightMm: 51, perMailer: 4 },
-    imageUrl: '/ciano14-40-20.png',
+    imageUrl: '/ciano14-40-20.webp',
     category: 'Air-cooled',
     technology: 'AeroStator Core',
     // Electrical input at the continuous bench point, 1,343.7 W (table below),
@@ -533,7 +533,7 @@ export const products: Product[] = [
     sku: 'CIANO42 150_30',
     title: 'CIANO42 150_30 — Mid-Range Aviation Motor',
     price: '€1,000.00',
-    imageUrl: '/ciano28-150-30.png',
+    imageUrl: '/ciano28-150-30.webp',
     category: 'Air-cooled',
     technology: 'AeroStator Core',
     power: '15 kW',

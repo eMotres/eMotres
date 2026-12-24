@@ -36,7 +36,7 @@ const technologies: Tech[] = [
   {
     title: '切向磁化',
     tagline: '磁通汇聚效果超越标准 Halbach 阵列——无需胶粘，易于重新充磁。',
-    img: '/images/tech-tangential.png',
+    img: '/images/tech-tangential.webp',
     points: [
       {
         h: '磁场提升 1.5×',
@@ -55,7 +55,7 @@ const technologies: Tech[] = [
   {
     title: '扁平铜线',
     tagline: '约 75% 槽满率，相比圆线约 35%——电阻更低、电流密度更高、发热更少。',
-    img: '/images/tech-wire.png',
+    img: '/images/tech-wire.webp',
     points: [
       {
         h: '约 75% 槽满率，相比圆线约 35%',
@@ -74,7 +74,7 @@ const technologies: Tech[] = [
   {
     title: '高效散热系统',
     tagline: '轭部开槽使散热从绕组到环境的路径尽可能最短——风冷或液冷皆可。',
-    img: '/images/tech-cooling.png',
+    img: '/images/tech-cooling.webp',
     points: [
       {
         h: '最短热路径',
@@ -93,7 +93,7 @@ const technologies: Tech[] = [
   {
     title: '单层绕组',
     tagline: '线圈数量比标准设计减少 2×——绕线时间更短、成本更低、可靠性更高。',
-    img: '/images/tech-simplicity.png',
+    img: '/images/tech-simplicity.webp',
     points: [
       {
         h: '线圈数量比标准减少 2×',

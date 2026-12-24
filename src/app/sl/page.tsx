@@ -45,22 +45,22 @@ const technologies = [
   {
     label: "Zračno in tekočinsko hlajenje, najboljše v razredu",
     desc: "Izrezi neposredno nad vsako tuljavo hladilnemu zraku ali tekočini omogočajo najkrajšo možno toplotno pot od navitja do hladilnika — brez debelega jarma vmes. Površina je 2× večja kot pri standardnem statorju.",
-    img: '/images/tech-cooling.png',
+    img: '/images/tech-cooling.webp',
   },
   {
     label: "Tangencialno magnetenje",
     desc: "Koncentracija magnetnega pretoka, ki presega standardne Halbachove razporeditve — brez lepila, preprosto ponovno magnetenje.",
-    img: '/images/tech-tangential.png',
+    img: '/images/tech-tangential.webp',
   },
   {
     label: "Pravokotna bakrena žica",
     desc: "Faktor polnjenja ~75 %. Manjša upornost, večja gostota toka, manj toplote.",
-    img: '/images/tech-wire.png',
+    img: '/images/tech-wire.webp',
   },
   {
     label: "Enoslojno navitje",
     desc: "2× manj tuljav kot pri standardnih zasnovah — krajši čas navijanja, nižji proizvodni stroški, večja zanesljivost.",
-    img: '/images/tech-simplicity.png',
+    img: '/images/tech-simplicity.webp',
   },
 ];
 
@@ -96,7 +96,7 @@ const cianoMotors: {
     price: "100 €",
     priceTag: "vzorec",
     highlight: "≈3× trajna moč motorja razreda 3115",
-    imageUrl: '/ciano14-40-12-v2.png',
+    imageUrl: '/ciano14-40-12-v2.webp',
   },
   {
     slug: 'ciano-40-20',
@@ -111,7 +111,7 @@ const cianoMotors: {
     price: "150 €",
     priceTag: "vzorec",
     highlight: "88,3 % izkoristek sistema (motor + krmilnik) pri trajni delovni točki",
-    imageUrl: '/ciano14-40-20.png',
+    imageUrl: '/ciano14-40-20.webp',
   },
   {
     slug: 'ciano-150-30',
@@ -123,7 +123,7 @@ const cianoMotors: {
     voltage: '47–76 V',
     protection: "Odprta izvedba",
     price: "1.000 €",
-    imageUrl: '/ciano28-150-30.png',
+    imageUrl: '/ciano28-150-30.webp',
   },
 ];
 
@@ -156,7 +156,7 @@ export default function Home() {
             {/* Hero image — between label and heading */}
             <div className="flex justify-center mb-8">
               <img
-                src="/aerostator-core.png"
+                src="/aerostator-core.webp"
                 alt="AeroStator Core — patentirani stator motorja eMotres"
                 className="w-full max-w-xl object-contain select-none drop-shadow-xl"
               />

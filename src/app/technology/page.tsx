@@ -36,7 +36,7 @@ const technologies: Tech[] = [
   {
     title: 'Tangential Magnet Polarization',
     tagline: 'Flux concentration beyond standard Halbach arrays — no adhesive, easy re-magnetization.',
-    img: '/images/tech-tangential.png',
+    img: '/images/tech-tangential.webp',
     points: [
       {
         h: '1.5× higher magnetic field',
@@ -55,7 +55,7 @@ const technologies: Tech[] = [
   {
     title: 'Rectangular Copper Wire',
     tagline: '~75% slot fill factor vs ~35% for round wire — lower resistance, higher current density, less heat.',
-    img: '/images/tech-wire.png',
+    img: '/images/tech-wire.webp',
     points: [
       {
         h: '~75% fill factor vs ~35% round wire',
@@ -74,7 +74,7 @@ const technologies: Tech[] = [
   {
     title: 'High-Efficiency Cooling System',
     tagline: 'Yoke cutouts give cooling the shortest possible path from winding to ambient — air or liquid.',
-    img: '/images/tech-cooling.png',
+    img: '/images/tech-cooling.webp',
     points: [
       {
         h: 'Shortest thermal path',
@@ -93,7 +93,7 @@ const technologies: Tech[] = [
   {
     title: 'Single Layer Winding',
     tagline: '2× fewer coils than standard designs — less winding time, lower cost, higher reliability.',
-    img: '/images/tech-simplicity.png',
+    img: '/images/tech-simplicity.webp',
     points: [
       {
         h: '2× fewer coils than standard',

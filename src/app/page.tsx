@@ -45,22 +45,22 @@ const technologies = [
   {
     label: 'Best-in-class Air & Liquid Cooling',
     desc: 'Cutouts directly above each coil give cooling air or liquid the shortest possible thermal path from winding to cooler — no thick yoke barrier in between. Surface area is 2× larger than a standard stator.',
-    img: '/images/tech-cooling.png',
+    img: '/images/tech-cooling.webp',
   },
   {
     label: 'Tangential Magnetization',
     desc: 'Flux concentration beyond standard Halbach arrays — no adhesive, easy re-magnetization.',
-    img: '/images/tech-tangential.png',
+    img: '/images/tech-tangential.webp',
   },
   {
     label: 'Rectangular Copper Wire',
     desc: '~75% fill factor. Lower resistance, higher current density, less heat.',
-    img: '/images/tech-wire.png',
+    img: '/images/tech-wire.webp',
   },
   {
     label: 'Single Layer Winding',
     desc: '2× fewer coils than standard designs — less winding time, lower production cost, higher reliability.',
-    img: '/images/tech-simplicity.png',
+    img: '/images/tech-simplicity.webp',
   },
 ];
 
@@ -96,7 +96,7 @@ const cianoMotors: {
     price: '€100',
     priceTag: 'sample',
     highlight: '≈3× the continuous power of a 3115-class motor',
-    imageUrl: '/ciano14-40-12-v2.png',
+    imageUrl: '/ciano14-40-12-v2.webp',
   },
   {
     slug: 'ciano-40-20',
@@ -111,7 +111,7 @@ const cianoMotors: {
     price: '€150',
     priceTag: 'sample',
     highlight: '88.3 % system efficiency (motor + controller) at the continuous point',
-    imageUrl: '/ciano14-40-20.png',
+    imageUrl: '/ciano14-40-20.webp',
   },
   {
     slug: 'ciano-150-30',
@@ -123,7 +123,7 @@ const cianoMotors: {
     voltage: '47–76 V',
     protection: 'Open frame',
     price: '€1,000',
-    imageUrl: '/ciano28-150-30.png',
+    imageUrl: '/ciano28-150-30.webp',
   },
 ];
 
@@ -155,7 +155,7 @@ export default function Home() {
             {/* Hero image — between label and heading */}
             <div className="flex justify-center mb-8">
               <img
-                src="/aerostator-core.png"
+                src="/aerostator-core.webp"
                 alt="AeroStator Core — eMotres patented motor stator"
                 className="w-full max-w-xl object-contain select-none drop-shadow-xl"
               />
