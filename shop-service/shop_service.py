@@ -2440,6 +2440,28 @@ def _push_and_record(conn: sqlite3.Connection, row: sqlite3.Row) -> int:
     return 0
 
 
+# How long a request waits for the mails and the ERP hand-off it has queued.
+# They usually take a second or two and are done before the answer, so that the
+# buyer can go straight on to the card. nginx gives up after 30 seconds.
+HAND_ON_WAIT = 8.0
+
+
+def hand_on() -> None:
+    """Send what this request has queued, without letting it wait for long.
+
+    The order is recorded by now. A slow mail server or a sweep that fails must
+    not turn it into an error page; the sending goes on behind the answer."""
+    def sweep() -> None:
+        try:
+            run_outbox_once()
+        except Exception:
+            log.exception("outbox sweep failed")
+
+    worker = threading.Thread(target=sweep, daemon=True)
+    worker.start()
+    worker.join(HAND_ON_WAIT)
+
+
 def outbox_loop(stop: threading.Event) -> None:
     while not stop.wait(OUTBOX_INTERVAL):
         try:
@@ -2670,12 +2692,12 @@ class ShopHandler(BaseHTTPRequestHandler):
                 if form.get("decision") in ("confirm", "decline"):
                     decide_order(reference, key, form["decision"] == "confirm",
                                  _text(form.get("reason"), 1000), form.get("seen", ""))
-                    run_outbox_once()
+                    hand_on()
                 self._staff_page(reference, key)
                 return
             if path == "/api/shop/withdrawals":
                 result = record_withdrawal(self._read_json())
-                run_outbox_once()
+                hand_on()
                 self._send(201, result)
                 return
             if path.startswith("/api/shop/orders/") and path.endswith("/pay"):
@@ -2694,7 +2716,7 @@ class ShopHandler(BaseHTTPRequestHandler):
                 # address the body happened to carry.
                 identity = identity_from_token(token) if token else None
                 result = create_order(body, identity)
-                run_outbox_once()
+                hand_on()
                 self._send(201, result)
                 return
         except AuthError as exc:

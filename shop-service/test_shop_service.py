@@ -2103,6 +2103,27 @@ class WhereAPostMayComeFrom(unittest.TestCase):
                 self.assertNotEqual(status, 403)
                 self.assertNotIn("application/json", text)
 
+    def test_a_slow_mail_server_does_not_keep_the_buyer_waiting(self):
+        """The order is recorded before anything is sent. nginx gives up after 30
+        seconds, and the buyer would read an error about an order that exists."""
+        ours = sorted(svc.ALLOWED_ORIGINS)[0]
+        for path, made_by in (("/orders", "create_order"), ("/withdrawals", "record_withdrawal")):
+            release = threading.Event()
+            with unittest.mock.patch.object(svc, made_by, return_value={"reference": "EM-1"}), \
+                    unittest.mock.patch.object(svc, "HAND_ON_WAIT", 0.3), \
+                    unittest.mock.patch.object(svc, "run_outbox_once", lambda: release.wait(9)):
+                began = time.monotonic()
+                self.assertEqual(self.post(path, Origin=ours), (201, '{"reference": "EM-1"}'))
+                self.assertLess(time.monotonic() - began, 5, path)
+                release.set()
+
+    def test_an_order_that_is_recorded_is_never_answered_with_an_error(self):
+        ours = sorted(svc.ALLOWED_ORIGINS)[0]
+        with unittest.mock.patch.object(svc, "create_order", return_value={"reference": "EM-1"}), \
+                unittest.mock.patch.object(svc, "run_outbox_once", side_effect=OSError("disk")), \
+                self.assertLogs(svc.log, "ERROR"):
+            self.assertEqual(self.post("/orders", Origin=ours)[0], 201)
+
     def test_the_staff_form_works_from_its_own_page(self):
         status, _ = self.post("/staff/orders/EM-1", Origin="null", **{
             "Content-Type": "application/x-www-form-urlencoded"})
