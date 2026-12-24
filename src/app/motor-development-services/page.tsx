@@ -18,7 +18,7 @@ const ServicePage = () => {
       <div className="bg-surface-page py-12">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
           <h1 className="text-4xl font-extrabold text-center mb-12">Motor Development Services</h1>
-          <div className="prose lg:prose-xl max-w-none">
+          <div className="plain-text">
             <p>At Motres, we specialize in the design and development of custom motors and generators tailored to meet your unique requirements and specifications. Whether you need a bespoke solution for your current project or are starting from scratch, our team is equipped to assist you with developing propulsion systems across various applications. We have experience for development motors and generators from 0.5 kW to 1 MW for the different application.</p>
             <h2>Our Comprehensive Motor Development Process:</h2>
             <h3>1. Conceptualization to Prototyping:</h3>

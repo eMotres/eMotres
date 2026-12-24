@@ -50,6 +50,18 @@ test('white text on a button can be read in both schemes', () => {
   assert.ok(contrast('#ffffff', dark['brand-dark']) >= 4.5);
 });
 
+test('a heading without a style of its own stands in a block that gives it one', () => {
+  // "prose" is a class of a plugin this site does not have. The "Services" page
+  // counted on it: seven headings looked like the text between them.
+  const manifest = JSON.parse(readFileSync(new URL('../package.json', root), 'utf8'));
+  assert.ok(!('@tailwindcss/typography' in { ...manifest.dependencies, ...manifest.devDependencies }));
+  for (const file of readdirSync(root, { recursive: true, encoding: 'utf8' }).filter(f => f.endsWith('.tsx'))) {
+    const text = readFileSync(new URL(file.replaceAll('\\', '/').replaceAll('[', '%5B').replaceAll(']', '%5D'), root), 'utf8');
+    if (/<h[23]>/.test(text)) assert.match(text, /className="plain-text/, file);
+  }
+  for (const tag of ['h2', 'h3', 'p']) assert.match(css, new RegExp(`\\.plain-text ${tag} \\{`), tag);
+});
+
 test('no ground keeps its light colour under text that changes', () => {
   const FIXED = /(?<![\w:-])bg-(white|(?:gray|slate|zinc|neutral|blue|sky|green|red|amber|yellow)-(?:50|100|200))(?![\w/-])/;
   const files = readdirSync(root, { recursive: true, encoding: 'utf8' }).filter(f => f.endsWith('.tsx'));

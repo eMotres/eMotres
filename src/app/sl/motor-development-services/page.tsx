@@ -18,7 +18,7 @@ const ServicePage = () => {
       <div className="bg-surface-page py-12">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
           <h1 className="text-4xl font-extrabold text-center mb-12">Storitve razvoja motorjev</h1>
-          <div className="prose lg:prose-xl max-w-none">
+          <div className="plain-text">
             <p>V podjetju Motres smo specializirani za zasnovo in razvoj motorjev ter generatorjev po meri, prilagojenih vašim posebnim zahtevam in specifikacijam. Ne glede na to, ali potrebujete prilagojeno rešitev za obstoječi projekt ali začenjate od začetka, vam naša ekipa lahko pomaga pri razvoju pogonskih sistemov za različna področja uporabe. Imamo izkušnje z razvojem motorjev in generatorjev od 0,5 kW do 1 MW za različne namene.</p>
             <h2>Naš celoviti postopek razvoja motorjev:</h2>
             <h3>1. Od zasnove do prototipa:</h3>
