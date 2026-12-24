@@ -5,7 +5,7 @@ import { localePath } from '@/i18n/locales';
 import Image from 'next/image';
 import Link from 'next/link';
 import type { Locale } from '@/i18n/dictionaries';
-import { useCart } from '@/lib/cart';
+import { MAX_QUANTITY, useCart } from '@/lib/cart';
 import { getProductBySku } from '@/lib/products';
 import { productTitleSl } from '@/lib/products.sl';
 import { productTitleZh } from '@/lib/products.zh';
@@ -141,7 +141,7 @@ export default function CartView({ locale = 'en' }: { locale?: Locale }) {
                 id={`cart-qty-${item.sku}`}
                 type="number"
                 min={1}
-                max={99}
+                max={MAX_QUANTITY}
                 value={item.quantity}
                 onChange={e => setQuantity(item.sku, Number(e.target.value) || 1)}
                 className="w-20 rounded-lg border border-surface-tertiary bg-surface-primary px-3 py-1.5 text-text-primary"

@@ -7,7 +7,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import type { Product } from '@/lib/products';
 import type { Locale } from '@/i18n/dictionaries';
-import { useCart } from '@/lib/cart';
+import { MAX_QUANTITY, useCart } from '@/lib/cart';
 import { catalogPrices } from '@/lib/pricing';
 import { useStock } from '@/lib/stock';
 
@@ -67,7 +67,7 @@ export default function AddToCart({
   const prices = catalogPrices(product.priceNetEur, locale);
   const inCart = items.find(i => i.sku === product.sku)?.quantity ?? 0;
   const cartHref = localePath('/cart/', locale);
-  const most = Math.min(50, stock?.onHand ?? 0);
+  const most = Math.min(MAX_QUANTITY, stock?.onHand ?? 0);
   const canOrder = !!stock?.ordersOpen && most >= 1;
 
   function buy() {

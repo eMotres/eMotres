@@ -1,6 +1,7 @@
 import { beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addToCart, clearCart, readCart, removeFromCart, setCartQuantity } from './cart.ts';
+import { readFileSync } from 'node:fs';
+import { MAX_QUANTITY, addToCart, clearCart, readCart, removeFromCart, setCartQuantity } from './cart.ts';
 import { readPlacedOrders, rememberOrder, tokenFor } from './orders.ts';
 
 /** A browser with a working store, a full one, or one that lets nobody near it. */
@@ -41,6 +42,26 @@ test('the cart adds, changes and removes', () => {
   assert.deepEqual(readCart(), [{ sku: 'A', quantity: 5 }]);
   setCartQuantity('A', 0);
   assert.deepEqual(readCart(), []);
+});
+
+test('the cart takes no more of one motor than the shop accepts', () => {
+  const service = readFileSync(new URL('../../shop-service/shop_service.py', import.meta.url), 'utf8');
+  assert.equal(MAX_QUANTITY, Number(service.match(/^MAX_QTY_PER_LINE = (\d+)/m)?.[1]));
+  browser('open');
+  addToCart('A', 1000);
+  assert.deepEqual(readCart(), [{ sku: 'A', quantity: MAX_QUANTITY }]);
+  addToCart('A', 1);
+  assert.deepEqual(readCart(), [{ sku: 'A', quantity: MAX_QUANTITY }]);
+  setCartQuantity('A', 1000);
+  assert.deepEqual(readCart(), [{ sku: 'A', quantity: MAX_QUANTITY }]);
+  // Also a cart that was filled when more was allowed.
+  window.localStorage.setItem('emotres.cart.v1', '[{"sku":"A","quantity":99}]');
+  assert.deepEqual(readCart(), [{ sku: 'A', quantity: MAX_QUANTITY }]);
+  for (const file of ['CartView', 'AddToCart']) {
+    const view = readFileSync(new URL(`../components/${file}.tsx`, import.meta.url), 'utf8');
+    assert.match(view, /MAX_QUANTITY/, file);
+    assert.doesNotMatch(view, /\b(50|99)\b/, file);
+  }
 });
 
 test('a browser that keeps nothing still has a cart, for as long as the page is open', () => {

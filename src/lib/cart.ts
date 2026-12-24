@@ -13,6 +13,9 @@ import { useMemo, useSyncExternalStore } from 'react';
 const KEY = 'emotres.cart.v1';
 const EVENT = 'emotres:cart';
 
+/** Of one motor. More is refused by shop-service (MAX_QTY_PER_LINE there). */
+export const MAX_QUANTITY = 50;
+
 export interface CartItem {
   sku: string;
   quantity: number;
@@ -29,7 +32,7 @@ function parse(raw: string | null): CartItem[] {
         typeof (e as CartItem).sku === 'string' &&
         Number.isFinite((e as CartItem).quantity),
       )
-      .map(e => ({ sku: e.sku, quantity: Math.max(1, Math.min(99, Math.trunc(e.quantity))) }))
+      .map(e => ({ sku: e.sku, quantity: Math.max(1, Math.min(MAX_QUANTITY, Math.trunc(e.quantity))) }))
       .filter(e => e.sku.length > 0 && e.sku.length < 64);
   } catch {
     return [];
@@ -75,14 +78,14 @@ export function cartCount(items: CartItem[]): number {
 export function addToCart(sku: string, quantity = 1): void {
   const next = readCart();
   const found = next.find(i => i.sku === sku);
-  if (found) found.quantity = Math.min(99, found.quantity + quantity);
-  else next.push({ sku, quantity: Math.max(1, Math.min(99, quantity)) });
+  if (found) found.quantity = Math.min(MAX_QUANTITY, found.quantity + quantity);
+  else next.push({ sku, quantity: Math.max(1, Math.min(MAX_QUANTITY, quantity)) });
   writeCart(next);
 }
 
 export function setCartQuantity(sku: string, quantity: number): void {
   const next = readCart()
-    .map(i => (i.sku === sku ? { ...i, quantity: Math.max(0, Math.min(99, Math.trunc(quantity))) } : i))
+    .map(i => (i.sku === sku ? { ...i, quantity: Math.max(0, Math.min(MAX_QUANTITY, Math.trunc(quantity))) } : i))
     .filter(i => i.quantity > 0);
   writeCart(next);
 }
