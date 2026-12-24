@@ -169,7 +169,7 @@ def append_jsonl(record: dict) -> None:
 def validate(data: dict) -> str | None:
     """Returns an engineer-readable error string, or None if the payload is valid."""
     form = data.get("form")
-    if form not in VALID_FORMS:
+    if not isinstance(form, str) or form not in VALID_FORMS:
         return "form must be 'contact' or 'quote'"
 
     name = data.get("name")
@@ -189,10 +189,16 @@ def validate(data: dict) -> str | None:
         return "message is required and must be 1-5000 characters"
 
     locale = data.get("locale")
-    if locale is not None and locale not in VALID_LOCALES:
+    if locale is not None and (not isinstance(locale, str) or locale not in VALID_LOCALES):
         return "locale must be 'en', 'sl' or 'zh' when present"
 
     return None
+
+
+def clean_text(value: str) -> str:
+    """Half an emoji (a lone surrogate, from a text cut in the wrong place) cannot be
+    written as UTF-8. Replace it; the rest of the message must not be lost over it."""
+    return value.encode("utf-8", "replace").decode("utf-8").strip()
 
 
 # --------------------------------------------------------------------------
@@ -423,10 +429,10 @@ class FormsHandler(BaseHTTPRequestHandler):
             "ts": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z",
             "form": data["form"],
             "locale": locale,
-            "name": data["name"].strip(),
-            "email": data["email"].strip(),
-            "subject": (data.get("subject") or "").strip(),
-            "message": data["message"].strip(),
+            "name": clean_text(data["name"]),
+            "email": clean_text(data["email"]),
+            "subject": clean_text(data.get("subject") or ""),
+            "message": clean_text(data["message"]),
             "ip": ip,
             "user_agent": self.headers.get("User-Agent", ""),
             "referer": self.headers.get("Referer", ""),

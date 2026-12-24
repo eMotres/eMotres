@@ -101,5 +101,21 @@ class Allowance(ServiceTest):
         self.assertEqual(answers, [400] * 10 + [429] * 2)
 
 
+class OddInput(ServiceTest):
+    def test_half_an_emoji_does_not_lose_the_message(self) -> None:
+        # A text cut in the middle of an emoji arrives as a lone surrogate.
+        body = json.dumps({**GOOD, "message": "40 pcs \ud83d"}).encode("ascii")
+        self.assertEqual(self.post(body), (200, {"ok": True}))
+        self.assertEqual([r["message"] for r in self.leads()], ["40 pcs ?"])
+
+    def test_a_field_of_the_wrong_type_is_refused_not_an_internal_error(self) -> None:
+        for field in ("form", "name", "email", "subject", "message", "locale"):
+            for value in (["x"], {"x": 1}, 7):
+                with self.subTest(field=field, value=value):
+                    self.patch("rate_limiter", fs.RateLimiter(5, 3600))
+                    self.assertEqual(self.post({**GOOD, field: value})[0], 400)
+        self.assertEqual(self.leads(), [])
+
+
 if __name__ == "__main__":
     unittest.main()
