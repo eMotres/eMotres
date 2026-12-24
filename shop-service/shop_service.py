@@ -1106,6 +1106,23 @@ def company_details(data: dict, customer: dict, quote: dict) -> dict:
     return details
 
 
+def delivery_address(data: dict, customer: dict) -> dict:
+    """Where the parcel goes: complete, and in the country the order was priced for.
+
+    VAT and carriage follow destinationCountry; the courier, the papers and the
+    ERP follow the address. One order must not say two different things."""
+    given = customer.get("address")
+    given = given if isinstance(given, dict) else {}
+    address = {key: _text(given.get(key), 200)
+               for key in ("line1", "line2", "postcode", "city", "country")}
+    address["country"] = address["country"].upper()
+    if len(address["line1"]) < 3 or not address["postcode"] or not address["city"]:
+        raise Invalid("a complete delivery address is required")
+    if address["country"] != str(data.get("destinationCountry", "")).strip().upper():
+        raise Invalid("the delivery address must be in the country the order was priced for")
+    return {key: value for key, value in address.items() if value}
+
+
 def _reference() -> str:
     return "EM-" + datetime.now(timezone.utc).strftime("%y%m%d") + "-" + uuid.uuid4().hex[:6].upper()
 
@@ -1154,6 +1171,10 @@ def create_order(data: dict, identity: dict | None = None) -> dict:
 
     # No courier takes a parcel without a phone number for the recipient.
     customer["phone"] = normalise_phone(customer.get("phone"))
+    customer["address"] = delivery_address(data, customer)
+    customer["name"] = _text(customer.get("name"), 200)
+    if len(customer["name"]) < 2:
+        raise Invalid("a contact person is required")
 
     # The VAT id lives with the rest of the customer's details in the order
     # body, but the quote reads it from the top level. Carry it across rather

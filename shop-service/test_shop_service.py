@@ -64,9 +64,14 @@ Path(os.environ["SHOP_CATALOGUE_PATH"]).write_text(
 
 import shop_service as svc  # noqa: E402
 
+HOME = {"line1": "Teststrasse 1", "postcode": "10115", "city": "Town"}
+
+
 def place(body, identity=None):
     """Order the way the checkout does: with the total the buyer was shown and,
     for a company, what the form asks of one."""
+    body = {**body, "customer": {
+        "address": {**HOME, "country": body["destinationCountry"]}, **body["customer"]}}
     if body.get("customerType") == "business":
         body = {"purpose": "resale", "businessDeclaration": True,
                 "termsVersion": svc.TERMS_VERSION, **body,
@@ -314,6 +319,33 @@ class Orders(unittest.TestCase):
         body = {**cart(), "requestId": "req-mail-004", "customer": {"email": "nope"}}
         with fake_shipping(), self.assertRaises(svc.Invalid):
             place(body)
+
+    def test_an_order_goes_to_the_country_it_was_priced_for(self):
+        """VAT and carriage follow destinationCountry, the parcel and the papers
+        follow the address. One order cannot be both."""
+        address = {"line1": "Teststrasse 1", "postcode": "10115", "city": "Berlin",
+                   "country": "DE"}
+        with fake_shipping():
+            for wrong in (
+                {**address},                        # priced for Slovenia, sent to Germany
+                {**address, "country": ""},
+                {**address, "country": "SI", "line1": " "},
+                {**address, "country": "SI", "postcode": ""},
+                {**address, "country": "SI", "city": None},
+                "Teststrasse 1, 10115 Berlin",
+                None,
+            ):
+                with self.subTest(address=wrong), self.assertRaises(svc.Invalid):
+                    place({**cart(), "requestId": "req-address-001",
+                           "customer": {**CUSTOMER, "address": wrong}})
+            with self.assertRaises(svc.Invalid):
+                place({**cart(), "requestId": "req-address-001",
+                       "customer": {**CUSTOMER, "name": " "}})
+            made = place({**cart(), "requestId": "req-address-001", "customer": {
+                **CUSTOMER, "address": {**address, "country": "si", "line1": " Ulica  1\n"}}})
+        order = svc.get_order(made["reference"], made["accessToken"])
+        self.assertEqual(order["customer"]["address"], {
+            "line1": "Ulica 1", "postcode": "10115", "city": "Berlin", "country": "SI"})
 
     def test_an_unpayable_cart_is_refused(self):
         body = {**cart(country="US"), "requestId": "req-us-005", "customer": CUSTOMER}
@@ -1430,7 +1462,8 @@ class CompaniesOnly(unittest.TestCase):
             "vatId": "" if country == "US" else f"{country}123456789",
             "lines": [{"sku": "CIANO14 40_12", "quantity": 1}],
             "customer": {**CUSTOMER, "company": "Example GmbH", "application": "survey drone",
-                         "registrationNumber": "HRB 1", **customer},
+                         "registrationNumber": "HRB 1",
+                         "address": {**HOME, "country": country}, **customer},
         }
 
     def ask(self, body, status="valid"):
