@@ -173,7 +173,7 @@ export default function Home() {
             <p className="text-lg text-text-secondary max-w-2xl mx-auto leading-relaxed mb-6">
               
               Šest patentiranih tehnologij v eni arhitekturi motorja — statorska platforma v vsakem motorju{' '}
-              <span className="font-semibold text-text-primary">eMotres</span>  . Elektromotor z najvišjo gostoto navora na trgu, zasnovan za drone, UAV, letalstvo in robotiko.
+              <span className="font-semibold text-text-primary">eMotres</span>. Elektromotor z najvišjo gostoto navora na trgu, zasnovan za drone, UAV, letalstvo in robotiko.
             </p>
 
             <div className="flex justify-center mb-8">

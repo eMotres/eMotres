@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
 import { products as en } from './products.ts';
 import { products as sl } from './products.sl.ts';
 import { withdrawalStatement, shopErrorText } from './shopText.ts';
@@ -39,4 +40,14 @@ test('known shop errors preserve quantities and SKU while English and Chinese re
   assert.equal(shopErrorText(message, 'sl'), 'Količina za CIANO14 40_12 mora biti od 1 do 25.');
   assert.equal(shopErrorText(message, 'en'), message);
   assert.equal(shopErrorText(message, 'zh'), message);
+});
+
+test('no space stands before a full stop or a comma on any page', () => {
+  const app = new URL('../app/', import.meta.url);
+  const found: string[] = [];
+  for (const file of readdirSync(app, { recursive: true, encoding: 'utf8' }).filter(f => f.endsWith('.tsx'))) {
+    const text = readFileSync(new URL(file.replaceAll('\\', '/').replaceAll('[', '%5B').replaceAll(']', '%5D'), app), 'utf8');
+    for (const [hit] of text.matchAll(/[^>]{0,20}<\/(?:span|strong|em|b|a|Link|sup|sub)>\s+[.,;:!?](?=\s|<)/g)) found.push(`${file}: ${hit}`);
+  }
+  assert.deepEqual(found, []);
 });
