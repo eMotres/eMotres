@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
 import { chartTests, products } from '@/lib/products';
-import { categoryZh, getProductZhBySlug, productPriceZh, productTitleZh } from '@/lib/products.zh';
+import { categoryZh, efficiencyLabelZh, getProductZhBySlug, productPriceZh, productTitleZh } from '@/lib/products.zh';
 import DynoTests from '@/components/DynoTests';
 import StockLine from '@/components/StockLine';
 import MotorDocuments from '@/components/MotorDocuments';
@@ -82,13 +82,7 @@ export default async function ProductPageZh({ params }: { params: Promise<{ slug
           peak: ps.peak.current,
         },
         {
-          label: !ps.efficiencyLabel
-            ? '效率'
-            : ps.efficiencyLabel.includes('simulation')
-              ? '效率（电机，仿真）'
-              : ps.efficiencyLabel.includes('motor + controller')
-                ? '效率（电机 + 控制器，实测）'
-                : '效率',
+          label: efficiencyLabelZh(ps.efficiencyLabel),
           cont: ps.continuous.efficiency,
           peak: ps.peak.efficiency ?? '—',
         },
