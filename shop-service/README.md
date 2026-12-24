@@ -204,9 +204,9 @@ would be a second sequence nobody reconciles, and the first VAT return would
 find it. The order reaches the ERP through the outbox; the invoice comes back
 from there.
 
-`documents.py` renders two things, in English and Chinese:
+`documents.py` renders two things, in English, Slovenian and Chinese:
 
-- the **proforma**, at `GET /api/shop/orders/<ref>/proforma?token=…&lang=en|zh`
+- the **proforma**, at `GET /api/shop/orders/<ref>/proforma?token=…&lang=en|sl|zh`
   — the customer's own document, behind the customer's own token, `no-store`
   and `noindex`;
 - the **order confirmation** mail.
@@ -387,7 +387,7 @@ off until `NEXT_PUBLIC_SHOP_ONLINE=true` is set deliberately.
 python -m unittest discover -s shop-service -v
 ```
 
-44 tests, standard library only. They use a temporary database and catalogue
+Standard library only. The tests use a temporary database and catalogue
 and never touch the ERP.
 
 ## Install (on the EU box)
