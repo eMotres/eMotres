@@ -1284,6 +1284,17 @@ class WithdrawalFromTheContract(unittest.TestCase):
         self.assertEqual(receipts, svc.WITHDRAWALS_WITH_LINK)
         self.assertTrue(svc.record_withdrawal({**body, "note": "9"})["replay"])     # the first answer again
 
+    def test_an_address_longer_than_an_address_is_refused_at_once(self):
+        long = "a@" + "." * 60000 + "@"
+        started = time.process_time()
+        with self.assertRaises(svc.Invalid) as refused:
+            svc.record_withdrawal({"reference": "EM-261226-ABCDEF", "name": "Test Buyer", "email": long, "confirm": True})
+        self.assertIn("valid email", str(refused.exception))
+        self.assertLess(time.process_time() - started, 1.0)
+        for text, good in (("buyer@example.com", True), ("a@b.co", True), ("a" * 242 + "@example.com", True),
+                           ("a" * 243 + "@example.com", False), ("buyer@example", False), ("", False)):
+            self.assertEqual(svc.is_email(text), good, text[-20:])
+
     def test_the_name_of_a_declaration_is_a_name(self):
         created = self._order("0077")
         out = svc.record_withdrawal({
