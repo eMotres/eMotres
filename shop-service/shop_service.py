@@ -122,8 +122,8 @@ STAFF_MAIL = os.environ.get("SHOP_STAFF_MAIL", "sales@emotres.com").strip()
 # of it rather than a second account system.
 #
 # AEROSTATOR_USERINFO_URL must return the signed-in user for a bearer token.
-# It is unset until that endpoint exists on the AeroStator side — see README,
-# "Single sign-on". While unset, sign-in is simply unavailable and checkout
+# It stays unset until the shop is a client of its own (the endpoint answers for
+# tokens of other services too) — see README, "Single sign-on". While unset, sign-in is simply unavailable and checkout
 # falls back to the guest flow; it never silently trusts a token.
 AEROSTATOR_ISSUER = os.environ.get("AEROSTATOR_ISSUER", "https://aerostator.com").rstrip("/")
 AEROSTATOR_USERINFO_URL = os.environ.get("AEROSTATOR_USERINFO_URL", "").strip()

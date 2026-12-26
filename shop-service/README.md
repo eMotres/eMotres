@@ -180,19 +180,19 @@ request body. Two deliberate choices:
   order to whatever address the body happened to carry.
 - An AeroStator that cannot be reached is an error too, not "signed out".
 
-**One thing is missing, and it is not in this repository.** AeroStator's
-metadata today advertises no `openid` scope and no userinfo endpoint; every
-scope it publishes is about motors, catalog and projects. So there is nothing
-to ask "who is this token?". AeroStator needs:
+**The shop has no sign-in of its own yet, so `AEROSTATOR_USERINFO_URL` stays
+empty.** AeroStator has the endpoint (`/oauth/userinfo`), but it answers for the
+token of every connected service. An order would then also accept a token that a
+buyer gave to the chat or to another application. The shop needs to be a client
+of its own first:
 
-- an identity scope (say `profile:read`), and
-- an endpoint returning at least `{"sub": "...", "email": "...", "name": "..."}`
-  for a bearer token.
+- registered at AeroStator, with the return address on this site;
+- start and return routes here with state, PKCE and nonce, and an ID token whose
+  audience is the shop;
+- a session cookie of the shop instead of a token in the request.
 
-Set `AEROSTATOR_USERINFO_URL` once that exists and sign-in turns on. Until
-then `signInAvailable` is false and checkout uses the guest flow. That work
-belongs to the AeroStator repository (`Motor_Ai_Simulation`), which this repo
-must not touch.
+Until then `signInAvailable` is false and checkout uses the guest flow. A buyer
+opens the order by the link in the mail.
 
 ## Documents
 
