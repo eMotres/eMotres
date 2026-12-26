@@ -317,7 +317,7 @@ passer-by cancel somebody else's motor.
   and how to confirm or deny it. Otherwise anybody who knows the reference and
   the address could stop a purchase. The ERP marks a payment that arrives while
   such a case is open, and issues no proforma. After five without the link the form points to the link
-  and to sales@emotres.com.
+  and to sales@emotres.com; after ten with the link, to sales@emotres.com.
 
 While an order waits for our own confirmation the ERP does not have it, so a
 notice without the link goes to sales by mail and onto the staff page. The page

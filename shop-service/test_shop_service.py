@@ -1267,7 +1267,31 @@ class WithdrawalFromTheContract(unittest.TestCase):
         shown = svc.get_order(ref, created["accessToken"])["withdrawal"]
         self.assertIn("private words", shown["statement"])
 
-    def test_without_the_link_there_is_an_end_to_it_with_the_link_not(self):
+    def test_with_the_link_there_is_an_end_to_it_too(self):
+        created = self._order("0076")
+        ref = created["reference"]
+        body = {"reference": ref, "token": created["accessToken"], "name": "Test Buyer",
+                "email": "buyer@example.com", "confirm": True}
+        for n in range(svc.WITHDRAWALS_WITH_LINK):
+            self.assertFalse(svc.record_withdrawal({**body, "note": f"{n}"})["replay"])
+        with self.assertRaises(svc.Invalid) as refused:
+            svc.record_withdrawal({**body, "email": "somebody@example.org", "note": "one more"})
+        self.assertIn("sales@emotres.com", str(refused.exception))
+        with svc.connect() as conn:
+            receipts = conn.execute(
+                "SELECT COUNT(*) FROM outbox o JOIN orders r ON r.id = o.order_id"
+                " WHERE r.reference = ? AND o.kind = 'withdrawal.receipt'", (ref,)).fetchone()[0]
+        self.assertEqual(receipts, svc.WITHDRAWALS_WITH_LINK)
+        self.assertTrue(svc.record_withdrawal({**body, "note": "9"})["replay"])     # the first answer again
+
+    def test_the_name_of_a_declaration_is_a_name(self):
+        created = self._order("0077")
+        out = svc.record_withdrawal({
+            "reference": created["reference"], "token": created["accessToken"],
+            "name": "Test " + "x" * 5000, "email": "buyer@example.com", "confirm": True})
+        self.assertLess(len(out["statement"]), 1500)
+
+    def test_without_the_link_the_end_comes_sooner(self):
         created = self._order("0073")
         ref = created["reference"]
         body = {"reference": ref, "name": "Test Buyer", "email": "buyer@example.com",

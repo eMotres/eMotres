@@ -1776,6 +1776,9 @@ def payment_loop(stop: threading.Event) -> None:
 WITHDRAWAL_REPEAT_SECONDS = 3600
 # Without the order link; more than this about one order is not a buyer any more.
 WITHDRAWALS_WITHOUT_LINK = 5
+# With it. Each one is a receipt by mail and a record in the ERP: from here on a
+# person answers.
+WITHDRAWALS_WITH_LINK = 10
 
 
 def record_withdrawal(data: dict) -> dict:
@@ -1795,7 +1798,7 @@ def record_withdrawal(data: dict) -> dict:
     """
     reference = str(data.get("reference", "")).strip().upper()
     token = str(data.get("token", "")).strip()
-    name = str(data.get("name", "")).strip()
+    name = _text(data.get("name"), 200)
     email = str(data.get("email", "")).strip()
     note = str(data.get("note", "")).strip()[:2000]
 
@@ -1849,6 +1852,11 @@ def record_withdrawal(data: dict) -> dict:
             raise Invalid(
                 "we have already recorded a withdrawal of this order several times — "
                 "use the link in your order confirmation, or write to sales@emotres.com"
+            )
+        if by_link and len(earlier) >= WITHDRAWALS_WITH_LINK:
+            raise Invalid(
+                "we have already recorded a withdrawal of this order several times — "
+                "write to sales@emotres.com"
             )
 
         order = get_order(reference, row["access_token"])
