@@ -236,6 +236,7 @@ export default function OrderStatusView({ locale = 'en' }: { locale?: Locale }) 
   const [mine, setMine] = useState<{ reference: string }[]>([]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- what this browser kept is known only here
     setMine(readPlacedOrders().map(o => ({ reference: o.reference })));
   }, []);
 
@@ -245,6 +246,7 @@ export default function OrderStatusView({ locale = 'en' }: { locale?: Locale }) 
     // remember it from when the order was placed.
     const token = tokenParam || tokenFor(reference) || '';
     if (!token) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setError(s.notFound);
       return;
     }

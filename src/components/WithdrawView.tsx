@@ -138,6 +138,7 @@ export default function WithdrawView({ locale = 'en' }: { locale?: Locale }) {
   const tokenParam = params.get('token') || '';
   useEffect(() => {
     const ref = params.get('ref');
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the visitor may change it afterwards
     if (ref) setReference(ref);
   }, [params]);
 
