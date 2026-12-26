@@ -399,8 +399,7 @@ export default function TechnologyPage() {
           <h2 className="text-3xl font-extrabold text-text-primary mt-3 mb-2">Patent portfolio</h2>
           <p className="text-text-secondary mb-10">
             {patents.granted.length} granted / registered · {patents.international.length} international (PCT) applications ·{' '}
-            {patents.pending.length} national / regional applications pending ·
-            EPO inventive step confirmed.
+            {patents.pending.length} national / regional applications pending.
           </p>
 
           <div className="grid md:grid-cols-2 gap-8">
@@ -456,14 +455,6 @@ export default function TechnologyPage() {
                     </div>
                   </div>
                 ))}
-              </div>
-
-              <div className="mt-6 bg-brand/10 border border-brand/20 rounded-xl p-5">
-                <div className="text-sm font-bold text-text-primary mb-1">🏆 EPO inventive step confirmed</div>
-                <p className="text-sm text-text-secondary leading-relaxed">
-                  The European Patent Office independently validated the novelty and inventive step of the
-                  AeroStator Core™ topology.
-                </p>
               </div>
             </div>
           </div>

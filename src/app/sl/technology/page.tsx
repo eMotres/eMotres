@@ -400,7 +400,7 @@ export default function TechnologyPage() {
           <h2 className="text-3xl font-extrabold text-text-primary mt-3 mb-2">Patentni portfelj</h2>
           <p className="text-text-secondary mb-10">
             {patents.granted.length}  podeljenih / registriranih · {patents.international.length}  mednarodnih prijav (PCT) ·{' '}
-            {patents.pending.length}  nacionalnih / regionalnih prijav v postopku · EPO je potrdil inventivno raven.
+            {patents.pending.length}  nacionalnih / regionalnih prijav v postopku.
           </p>
 
           <div className="grid md:grid-cols-2 gap-8">
@@ -459,14 +459,6 @@ export default function TechnologyPage() {
                     </div>
                   </div>
                 ))}
-              </div>
-
-              <div className="mt-6 bg-brand/10 border border-brand/20 rounded-xl p-5">
-                <div className="text-sm font-bold text-text-primary mb-1">🏆 EPO je potrdil inventivno raven</div>
-                <p className="text-sm text-text-secondary leading-relaxed">
-                  
-                  Evropski patentni urad je neodvisno potrdil novost in inventivno raven topologije AeroStator Core™.
-                </p>
               </div>
             </div>
           </div>
