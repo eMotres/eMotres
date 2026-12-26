@@ -99,6 +99,12 @@ class Allowance(ServiceTest):
         self.assertEqual(self.post(GOOD, ip="192.0.2.2")[0], 200)
         self.assertEqual(len(self.leads()), 6)
 
+    def test_one_ipv6_connection_is_one_address(self) -> None:
+        answers = [self.post({**GOOD, "message": f"Hello {i}"}, ip=f"2001:db8:a:b::{i + 1:x}")[0] for i in range(7)]
+        self.assertEqual(answers, [200] * 5 + [429] * 2)
+        self.assertEqual(self.post(GOOD, ip="2001:db8:a:c::1")[0], 200)
+        self.assertEqual(self.leads()[1]["ip"], "2001:db8:a:b::2")          # stored as it came
+
     def test_a_flood_of_refused_forms_is_stopped_too(self) -> None:
         self.patch("attempt_limiter", fs.RateLimiter(10, 3600))
         answers = [self.post({"form": "contact"})[0] for _ in range(12)]

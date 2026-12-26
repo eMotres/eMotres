@@ -15,6 +15,7 @@ install/operate instructions and forms.env.example for configuration.
 
 from __future__ import annotations
 
+import ipaddress
 import json
 import logging
 import os
@@ -421,6 +422,18 @@ class FormsHandler(BaseHTTPRequestHandler):
 
     # -- helpers -----------------------------------------------------------
 
+    def _counted_ip(self) -> str:
+        """The address the limits count: one IPv6 connection has a whole /64,
+        so that is one address; an IPv4 address is counted as it is."""
+        ip = self._client_ip()
+        try:
+            address = ipaddress.ip_address(ip.strip("[]").split("%", 1)[0])
+        except ValueError:
+            return ip
+        if address.version == 6 and not address.ipv4_mapped:
+            return str(ipaddress.ip_network((int(address), 64), strict=False))
+        return str(getattr(address, "ipv4_mapped", None) or address)
+
     def _client_ip(self) -> str:
         # X-Real-IP is set by nginx from $remote_addr and the client cannot
         # forge it. X-Forwarded-For it can: nginx appends to whatever header
@@ -528,7 +541,8 @@ class FormsHandler(BaseHTTPRequestHandler):
 
         raw = self.rfile.read(length) if length > 0 else b""
 
-        if not attempt_limiter.check_and_record(ip):
+        counted = self._counted_ip()
+        if not attempt_limiter.check_and_record(counted):
             self._send_json(429, {"ok": False, "error": "rate_limited"})
             return
 
@@ -577,7 +591,7 @@ class FormsHandler(BaseHTTPRequestHandler):
 
         # Counted here, not on arrival: a visitor who corrects the form a few
         # times must still have his allowance when it is finally right.
-        if not rate_limiter.check_and_record(ip):
+        if not rate_limiter.check_and_record(counted):
             self._send_json(429, {"ok": False, "error": "rate_limited"})
             return
 
