@@ -175,7 +175,6 @@ const patents = {
     { office: 'PCT', number: 'PCT/IB2026/053894', desc: "Osnovna topologija AeroStator Core™ · 20. april 2026" },
   ],
   pending: [
-    { office: 'EP', number: "EP 4287460", desc: "Evropska patentna prijava · V preizkusu" },
     { office: 'ES', number: 'ESU202490013', desc: "Španija · V preizkusu" },
     { office: 'IN', number: '202517116950', desc: "Indija · Vloženo 25. novembra 2025" },
   ],

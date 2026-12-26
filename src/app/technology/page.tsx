@@ -175,7 +175,6 @@ const patents = {
     { office: 'PCT', number: 'PCT/IB2026/053894', desc: 'Core AeroStator Core™ topology · Apr 20 2026' },
   ],
   pending: [
-    { office: 'EP', number: 'EP 4287460', desc: 'European patent application · In examination' },
     { office: 'ES', number: 'ESU202490013', desc: 'Spain · In examination' },
     { office: 'IN', number: '202517116950', desc: 'India · Filed Nov 25 2025' },
   ],
