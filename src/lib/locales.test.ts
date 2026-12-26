@@ -46,3 +46,12 @@ test('Slovenian EUR display changes punctuation, never arithmetic or English/Chi
   assert.equal(formatEur(12200, 'en'), '€122.00');
   assert.equal(formatEur(12200, 'zh'), '€122.00');
 });
+
+test('the way from the cart to the order stays in the language of the visitor', () => {
+  // localePath('') is '', so a prefix taken from it sends everybody to the English page.
+  assert.equal(localePath('', 'sl'), '');
+  for (const view of ['CartView', 'CheckoutView', 'OrderStatusView', 'WithdrawView']) {
+    const source = readFileSync(new URL(`../components/${view}.tsx`, import.meta.url), 'utf8');
+    assert.doesNotMatch(source, /localePath\(\s*(''|"")/, view);
+  }
+});

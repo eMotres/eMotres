@@ -1,5 +1,5 @@
 'use client';
-import { localePath } from '@/i18n/locales';
+import { localeInfo, localePath } from '@/i18n/locales';
 
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -287,7 +287,7 @@ const PURPOSES: Purpose[] = ['integration', 'resale', 'own-use'];
  */
 export default function CheckoutView({ locale = 'en' }: { locale?: Locale }) {
   const s = t[locale];
-  const prefix = localePath('', locale);
+  const { prefix } = localeInfo(locale);
   const { items, ready, clear } = useCart();
 
   const [form, setForm] = useState<CheckoutForm>(EMPTY);
