@@ -1,5 +1,5 @@
 'use client';
-import { localePath } from '@/i18n/locales';
+import { localeInfo } from '@/i18n/locales';
 
 
 import Image from 'next/image';
@@ -66,7 +66,7 @@ const t = {
 export default function CartView({ locale = 'en' }: { locale?: Locale }) {
   const s = t[locale];
   const { items, ready, setQuantity, remove } = useCart();
-  const prefix = localePath('', locale);
+  const { prefix } = localeInfo(locale);
 
   // Until the cart has been read from localStorage, show nothing rather than
   // "empty": an empty cart and an unread cart look the same and mean opposite

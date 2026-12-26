@@ -53,6 +53,10 @@ const WITHDRAWAL_ERRORS: Record<string, { sl: string; zh: string }> = {
     sl: 'Odstop od tega naročila smo že večkrat evidentirali — uporabite povezavo v potrditvi naročila ali pišite na sales@emotres.com',
     zh: '该订单的撤约我们已多次记录 —— 请使用订单确认中的链接，或发送邮件至 sales@emotres.com',
   },
+  'we have already recorded a withdrawal of this order several times — write to sales@emotres.com': {
+    sl: 'Odstop od tega naročila smo že večkrat evidentirali — pišite na sales@emotres.com',
+    zh: '该订单的撤约我们已多次记录 —— 请发送邮件至 sales@emotres.com',
+  },
 };
 
 /** What the service said to a withdrawal; null when it is nothing the visitor can put right. */

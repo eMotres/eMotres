@@ -1,5 +1,5 @@
 'use client';
-import { localePath } from '@/i18n/locales';
+import { localeInfo } from '@/i18n/locales';
 
 
 import { useEffect, useState } from 'react';
@@ -222,7 +222,7 @@ const t = {
 
 export default function OrderStatusView({ locale = 'en' }: { locale?: Locale }) {
   const s = t[locale];
-  const prefix = localePath('', locale);
+  const { prefix } = localeInfo(locale);
   const params = useSearchParams();
   const reference = params.get('ref') || '';
   const tokenParam = params.get('token') || '';
@@ -538,7 +538,7 @@ export default function OrderStatusView({ locale = 'en' }: { locale?: Locale }) 
               </a>
             ) : (
             <a
-              href={`${localePath('', locale)}/withdraw/?ref=${encodeURIComponent(
+              href={`${prefix}/withdraw/?ref=${encodeURIComponent(
                 order.reference,
               )}&token=${encodeURIComponent(tokenParam || tokenFor(order.reference) || '')}`}
               className="text-sm text-brand hover:underline"

@@ -14,7 +14,7 @@ test('what the service answers to a withdrawal is said in the language of the pa
   // Python joins the pieces of a text by itself.
   const messages = [...part.matchAll(/raise Invalid\(\s*((?:"[^"]*"\s*)+)\)/g)]
     .map(([, pieces]) => [...pieces.matchAll(/"([^"]*)"/g)].map(m => m[1]).join(''));
-  assert.equal(messages.length, 6);
+  assert.equal(messages.length, 7);
   for (const message of messages) {
     assert.equal(shopText.withdrawalErrorText(message, 'en'), message);
     assert.match(shopText.withdrawalErrorText(message, 'zh') ?? '', /[一-龥]{4}/, message);
