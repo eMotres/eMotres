@@ -12,6 +12,7 @@ a customer being charged the wrong amount.
 import http.client
 import json
 import os
+import ssl
 import tempfile
 import threading
 import time
@@ -952,6 +953,17 @@ class MailIsOffUntilSwitchedOn(unittest.TestCase):
              "locale": "en"}
         )
         self.assertIsNone(error)
+
+
+class MailConnection(unittest.TestCase):
+    def test_mail_goes_over_tls_with_the_usual_settings(self):
+        with unittest.mock.patch.multiple(svc.mailer, ENABLED=True, MAIL_FROM="shop@example.com", SMTP_NOAUTH=True), \
+                unittest.mock.patch.object(svc.mailer.smtplib, "SMTP") as connect:
+            smtp = connect.return_value.__enter__.return_value
+            svc.mailer.send("buyer@example.com", "s", "t")
+        context = smtp.starttls.call_args.kwargs["context"]
+        self.assertEqual((context.verify_mode, context.check_hostname), (ssl.CERT_REQUIRED, True))
+        self.assertEqual(smtp.send_message.call_count, 1)
 
 
 class WithdrawalFromTheContract(unittest.TestCase):

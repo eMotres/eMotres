@@ -11,6 +11,7 @@ from __future__ import annotations
 import http.client
 import json
 import os
+import ssl
 import sys
 import tempfile
 import threading
@@ -233,6 +234,18 @@ class MailTrouble(ServiceTest):
         self.post(GOOD)
         fs.mail_queue.run_due(time.time())
         self.assertEqual(self.sent, ["Hello"])
+
+
+class MailConnection(unittest.TestCase):
+    def test_mail_goes_over_tls_with_the_usual_settings(self) -> None:
+        for mode, logins in (("auth", 1), ("noauth", 0)):
+            with self.subTest(mode=mode), mock.patch.object(fs, "MAIL_MODE", mode), \
+                    mock.patch.object(fs, "MAIL_FROM", "shop@example.com"), mock.patch.object(fs.smtplib, "SMTP") as connect:
+                smtp = connect.return_value.__enter__.return_value
+                fs.send_mail(GOOD)
+                context = smtp.starttls.call_args.kwargs["context"]
+                self.assertEqual((context.verify_mode, context.check_hostname), (ssl.CERT_REQUIRED, True))
+                self.assertEqual((smtp.login.call_count, smtp.send_message.call_count), (logins, 1))
 
 
 class Repeats(ServiceTest):

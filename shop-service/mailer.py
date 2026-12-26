@@ -16,6 +16,7 @@ from __future__ import annotations
 import logging
 import os
 import smtplib
+import ssl
 from email.message import EmailMessage
 
 log = logging.getLogger("shop.mail")
@@ -82,7 +83,7 @@ def send(to: str, subject: str, text: str, html_body: str | None = None,
         with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=SMTP_TIMEOUT) as smtp:
             smtp.ehlo()
             try:
-                smtp.starttls()
+                smtp.starttls(context=ssl.create_default_context())
                 smtp.ehlo()
             except smtplib.SMTPNotSupportedError:
                 if not SMTP_NOAUTH:

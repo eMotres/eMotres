@@ -20,6 +20,7 @@ import logging
 import os
 import re
 import smtplib
+import ssl
 import sys
 import threading
 import time
@@ -289,12 +290,12 @@ def send_mail(record: dict) -> None:
     with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=10) as smtp:
         smtp.ehlo()
         if MAIL_MODE == "auth":
-            smtp.starttls()
+            smtp.starttls(context=ssl.create_default_context())
             smtp.ehlo()
             smtp.login(SMTP_USER, SMTP_PASS)
         elif MAIL_MODE == "noauth":
             if smtp.has_extn("starttls"):
-                smtp.starttls()
+                smtp.starttls(context=ssl.create_default_context())
                 smtp.ehlo()
         smtp.send_message(msg)
 
