@@ -837,6 +837,12 @@ EMAIL_RE = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
 PHONE_RE = re.compile(r"^\+[1-9]\d{6,14}$")
 
 
+def is_email(text: str) -> bool:
+    """An address has at most 254 characters; that is looked at first, the
+    pattern takes long over a long text."""
+    return len(text) <= 254 and EMAIL_RE.match(text) is not None
+
+
 class PriceChanged(Exception):
     """The total is no longer the one the customer agreed to. Carries the new quote."""
 
@@ -1174,7 +1180,7 @@ def create_order(data: dict, identity: dict | None = None) -> dict:
     )
 
     email = str(customer.get("email", "")).strip()
-    if not EMAIL_RE.match(email):
+    if not is_email(email):
         raise Invalid("a valid customer email is required")
 
     # No courier takes a parcel without a phone number for the recipient.
@@ -1806,7 +1812,7 @@ def record_withdrawal(data: dict) -> dict:
         raise Invalid("an order reference is required")
     if not name:
         raise Invalid("a name is required")
-    if not EMAIL_RE.match(email):
+    if not is_email(email):
         raise Invalid("a valid email is required")
     # Art. 138.a(3): the consumer confirms in a second, explicit step. The
     # server will not take a withdrawal that was never confirmed.
