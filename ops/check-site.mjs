@@ -31,7 +31,9 @@ for (const file of pages) {
   const meta = name => all('meta').find(m => (m.getAttribute('name') ?? m.getAttribute('property')) === name)?.getAttribute('content');
 
   // Taken off the list of applications; it came back once with an older copy of the page.
-  if (/4287460/.test(readFileSync(join(out, file), 'utf8'))) say('names an application that is not on our list');
+  const written = readFileSync(join(out, file), 'utf8');
+  if (/4287460/.test(written)) say('names an application that is not on our list');
+  if (/European Patent Office|Evropsk\p{L}+ patentn\p{L}+ urad|欧洲专利局|\bEPO\b/u.test(written)) say('speaks for the patent office');
 
   // Language, title, address
   const lang = LANGUAGES[path.split('/')[1]] ?? 'en';

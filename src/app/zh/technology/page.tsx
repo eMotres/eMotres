@@ -395,7 +395,7 @@ export default function TechnologyPage() {
           <h2 className="text-3xl font-extrabold text-text-primary mt-3 mb-2">专利组合</h2>
           <p className="text-text-secondary mb-10">
             {patents.granted.length} 项已授权 / 注册 · {patents.international.length} 项国际（PCT）申请 ·{' '}
-            {patents.pending.length} 项国家 / 地区申请审查中 · EPO 创造性步骤已确认。
+            {patents.pending.length} 项国家 / 地区申请审查中。
           </p>
 
           <div className="grid md:grid-cols-2 gap-8">
@@ -451,13 +451,6 @@ export default function TechnologyPage() {
                     </div>
                   </div>
                 ))}
-              </div>
-
-              <div className="mt-6 bg-brand/10 border border-brand/20 rounded-xl p-5">
-                <div className="text-sm font-bold text-text-primary mb-1">🏆 EPO 创造性步骤已确认</div>
-                <p className="text-sm text-text-secondary leading-relaxed">
-                  欧洲专利局独立验证了 AeroStator Core™ 拓扑的新颖性和创造性步骤。
-                </p>
               </div>
             </div>
           </div>
