@@ -30,6 +30,9 @@ for (const file of pages) {
   const all = selector => html.querySelectorAll(selector);
   const meta = name => all('meta').find(m => (m.getAttribute('name') ?? m.getAttribute('property')) === name)?.getAttribute('content');
 
+  // Taken off the list of applications; it came back once with an older copy of the page.
+  if (/4287460/.test(readFileSync(join(out, file), 'utf8'))) say('names an application that is not on our list');
+
   // Language, title, address
   const lang = LANGUAGES[path.split('/')[1]] ?? 'en';
   if (html.querySelector('html')?.getAttribute('lang') !== lang) say(`says it is in "${html.querySelector('html')?.getAttribute('lang')}", not "${lang}"`);
